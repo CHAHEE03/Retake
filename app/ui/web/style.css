@@ -783,3 +783,30 @@ kbd + kbd { margin-left: 2px; }
 .exp-kind { padding: 12px 0 4px; display: flex; align-items: center; gap: 10px; }
 .exp-kind .k { width: 64px; color: var(--text-2); font-size: 13px; }
 .exp-kind select { flex: 1; height: 34px; font-size: 13.5px; }
+
+/* 등장인물 사진 */
+.photo-card { width: min(720px, 94vw); background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.photo-src { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.photo-strip { display: flex; gap: 6px; overflow-x: auto; min-height: 62px; align-items: center; }
+.photo-strip button { flex: none; width: 96px; height: 54px; border-radius: 6px; border: 2px solid transparent; background: #000 center/cover; cursor: pointer; }
+.photo-strip button.on, .photo-strip button:hover { border-color: var(--accent); }
+.photo-stage { position: relative; height: 340px; background: #0b0b0d; border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.photo-stage img { max-width: 100%; max-height: 100%; user-select: none; -webkit-user-drag: none; }
+.photo-stage.empty img, .photo-stage.empty .photo-box { display: none; }
+.photo-empty { display: none; color: var(--text-2); font-size: 13px; }
+.photo-stage.empty .photo-empty { display: block; }
+.photo-box { position: absolute; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; touch-action: none; }
+.photo-size { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
+.exp-cast { margin: 2px 0 8px 14px; display: flex; flex-direction: column; gap: 6px; }
+.ec-row { display: flex; gap: 8px; align-items: flex-start; }
+.ec-row > div { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.ec-row textarea { padding: 5px 7px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; resize: vertical; outline: none; }
+.ec-row textarea:focus { border-color: var(--accent); }
+.ec-ph { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px dashed var(--line-2); background: var(--bg) center/cover; color: var(--text-2); font-size: 18px; cursor: pointer; }
+.ec-ph[style] { border-style: solid; }
+.ec-ph:hover { border-color: var(--accent); }
+.ci-head { display: flex; align-items: center; gap: 8px; }
+.exp-bgm { margin: 2px 0 8px 14px; display: flex; flex-direction: column; gap: 6px; }
+.eb-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.eb-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eb-f { max-width: 40%; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

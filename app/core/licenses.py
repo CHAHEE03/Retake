@@ -21,6 +21,8 @@ EXTRA = [
      "note": "Systran이 faster-whisper용으로 바꾼 모델(MIT)을 처음 실행 때 받아요."},
     {"name": "CAM++ 화자 구분 모델 (3D-Speaker)", "license": "Apache-2.0", "url": "https://github.com/modelscope/3D-Speaker",
      "note": "sherpa-onnx가 배포하는 onnx 파일을 처음 실행 때 받아요."},
+    {"name": "Spleeter 목소리 분리 모델 (Deezer)", "license": "MIT", "url": "https://github.com/deezer/spleeter",
+     "note": "목소리 빼기(MR)를 처음 켤 때 sherpa-onnx가 배포하는 onnx 파일을 받아요."},
     {"name": "Pretendard 글꼴", "license": "OFL-1.1", "url": "https://github.com/orioncactus/pretendard",
      "note": "화면에 쓰는 글꼴", "file": "../ui/web/fonts/OFL.txt"},
     {"name": "uv", "license": "MIT OR Apache-2.0", "url": "https://github.com/astral-sh/uv", "note": "설치와 실행 도구"},

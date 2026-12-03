@@ -4,7 +4,7 @@
 const EXP_DEFAULT = {
   doc: { cast: true, tips: true, dir: true, shots: true, times: false, highlight: true, breath: true, credit: true,
          size: 15, spacing: 1.75, paper: "A4", margin: 16, range: "all" },
-  video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all" },
+  video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all", audio: "orig" },
   srt: { names: true, dirs: false },
   txt: { fmt: "name", credit: true },
 };
@@ -16,9 +16,10 @@ const EXP_NAME = { pdf: "인쇄용", html: "웹페이지 대본", md: "마크다
 const EXP_UI = {
   doc: [
     ["sec", "내용"],
-    ["chk", "cast", "등장인물 · 배역표"], ["chk", "tips", "맨 앞에 Tip"], ["tips"], ["chk", "dir", "지문 (괄호)"],
+    ["chk", "cast", "등장인물 · 배역표"], ["castbox"], ["chk", "tips", "맨 앞에 Tip"], ["tips"], ["chk", "dir", "지문 (괄호)"],
     ["chk", "shots", "장면 사진", null, "pdf html"], ["chk", "highlight", "내 대사 강조", null, "pdf html"], ["chk", "breath", "호흡 표시 ( / )"],
     ["chk", "times", "대사 앞에 시간"], ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"],
+    ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
     ["sec", "모양", null, null, "pdf html"],
@@ -33,6 +34,8 @@ const EXP_UI = {
     ["seg", "pos", "위치", [["bottom", "아래"], ["top", "위"]]],
     ["num", "outline", "테두리", { min: 0, max: 20, k: 5, show: (v) => (v / 5).toFixed(1) }],
     ["chk", "names", "이름 붙이기 (이름: 대사)"],
+    ["sec", "소리"],
+    ["seg", "audio", "", [["orig", "원본"], ["mr", "목소리 뺀 소리 (MR)"]]],
     ["sec", "화질"],
     ["seg", "quality", "인코딩", [["fast", "빠름"], ["normal", "보통"], ["high", "고화질"]]],
     ["seg", "height", "해상도", [[0, "원본"], [1080, "1080p"], [720, "720p"], [480, "480p"]]],
@@ -113,6 +116,8 @@ function renderExpOpts() {
       box.append(sec);
       continue;
     }
+    if (type === "bgmbox") { sec.append(expBgmBox()); continue; }
+    if (type === "castbox") { if (o.cast) sec.append(expCastBox()); continue; }
     if (type === "tips") { if (o.tips) sec.append(expTipsBox()); continue; }
     const row = document.createElement("div");
     row.className = "row";
@@ -321,3 +326,36 @@ $("expPresetDel").onclick = async () => {
   console.assert(expSegs("sel").map((s) => s.text).join() === "2,c", "expSegs sel");
   S.project = keep; S.sel = sel;
 })();
+
+// 배경 음악: ▶M. 줄마다 음악 파일을 붙인다. 웹페이지 대본 안에 같이 담겨서, 줄 앞 ▶ 를 누르면 뒤에서 재생된다
+function expBgmBox() {
+  const box = document.createElement("div");
+  box.className = "exp-bgm";
+  const ms = segs().filter((s) => s.kind === "music" && !["", "■"].includes((s.text || "").trim()));
+  if (!ms.length) box.innerHTML = `<p class="hint">대본에 ▶M. 줄이 없어요. 대사 줄 메뉴에서 "위에 음악(▶M.) 넣기"로 먼저 넣어 주세요.</p>`;
+  for (const s of ms) {
+    const row = document.createElement("div");
+    row.className = "eb-row";
+    row.innerHTML = `<span class="eb-t"></span><span class="eb-f"></span><button class="btn sm"></button>`;
+    row.querySelector(".eb-t").textContent = "▶M. " + s.text;
+    row.querySelector(".eb-f").textContent = s.bgm ? baseName(s.bgm) : "";
+    const b = row.querySelector("button");
+    b.textContent = s.bgm ? "빼기" : "파일 넣기…";
+    b.onclick = async () => {
+      if (s.bgm) { snap(); delete s.bgm; }
+      else {
+        const r = await api.pick_audio();
+        if (!r) return;
+        if (r.error) return toast(r.error, true);
+        snap();
+        s.bgm = r.path;
+      }
+      setDirty(true);
+      renderExpOpts();
+      expPreview();
+    };
+    box.append(row);
+  }
+  if (ms.length) box.insertAdjacentHTML("beforeend", `<p class="hint">파일이 웹페이지 안에 같이 담겨요 (용량이 그만큼 커져요). 인쇄용에는 들어가지 않아요.</p>`);
+  return box;
+}

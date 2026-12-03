@@ -82,6 +82,13 @@ h2 { font-size: 15px; margin: 28px 0 10px; }
 figure { margin: 22px 0 10px; break-inside: avoid; }
 figure img { max-width: 360px; width: 100%; border-radius: 4px; display: block; }
 .end { text-align: center; margin: 48px 0 0; font-weight: 700; }
+.wp { display: flex; align-items: center; gap: 12px; }
+.pp { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; }
+.bgm { width: 26px; height: 26px; margin-right: 6px; border-radius: 50%; border: 1px solid #c9c9d2; background: #fff; color: #555; font-size: 11px; cursor: pointer; vertical-align: middle; }
+.bgm:not(.stop)::before { content: "▶"; }
+.bgm.on { background: #2f6bff; border-color: #2f6bff; color: #fff; }
+.bgm.on::before { content: "❚❚"; }
+@media print { .bgm { display: none; } }
 .credit { margin: 56px 0 0; padding-top: 10px; border-top: 1px solid #e4e4e8; color: #9a9aa3; font-size: 11px; text-align: center; }
 .t { color: #8a8a94; font: 500 .8em Consolas, monospace; margin-right: .5em; }
 @media print { body { margin: 0; max-width: none; } }
@@ -152,10 +159,62 @@ def _cast_html(project):
         c = cast.get(k) or {}
         info = ", ".join(x for x in (c.get("gender"), c.get("age")) if x)
         head = html.escape(project["speakers"][k]) + (f" ({html.escape(info)})" if info else "")
-        if c.get("desc"):
-            who.append(f"<p><b>{head}</b> | {html.escape(c['desc'])}</p>")
+        photo, desc = _photo(c), c.get("desc")
+        if photo:
+            text = f"<b>{head}</b>" + (f" | {html.escape(desc)}" if desc else "")
+            who.append(f"<p class=\"wp\"><img class=\"pp\" src=\"{photo}\" alt=\"\"><span>{text}</span></p>")
+        elif desc:
+            who.append(f"<p><b>{head}</b> | {html.escape(desc)}</p>")
     return ("<h2>- 등장인물 -</h2><div class=\"cast\">" + "".join(out) + "</div>"
             + (f"<div class=\"who\">{''.join(who)}</div>" if who else "<div class=\"who\"></div>"))
+
+
+PHOTO = re.compile(r"data:image/jpeg;base64,[A-Za-z0-9+/]+=*")
+
+
+def _photo(c):
+    """등장인물 사진(castphoto.js 가 만든 jpg data URL). 모양이 다르거나 너무 크면 넣지 않는다"""
+    v = c.get("photo") or ""
+    return v if len(v) < 400_000 and PHOTO.fullmatch(v) else ""
+
+
+AUDIO_MIME = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".ogg": "audio/ogg",
+              ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac"}
+BGM_MAX = 60e6  # 바이트. 이보다 크면 html이 너무 무거워진다
+BGM_JS = """<script>
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".bgm"); if (!b) return;
+  const a = b.dataset.a && document.getElementById(b.dataset.a);
+  for (const x of document.querySelectorAll("audio")) if (x !== a) x.pause();
+  if (a) a.paused ? a.play() : a.pause();
+});
+for (const a of document.querySelectorAll("audio")) {
+  const b = document.querySelector(`[data-a="${a.id}"]`);
+  a.onplay = () => b.classList.add("on"); a.onpause = a.onended = () => b.classList.remove("on");
+}
+</script>"""
+
+
+def bgm_ok(path):
+    """html에 넣을 수 있는 브금 파일인가"""
+    return bool(path) and Path(path).suffix.lower() in AUDIO_MIME and os.path.isfile(path) and os.path.getsize(path) <= BGM_MAX
+
+
+def _bgm_button(s, mode, end, n):
+    """▶M. 줄의 재생 버튼. mode: "embed"(파일을 html 안에) / "preview"(버튼만) / 없음. ■ 줄은 멈춤 버튼"""
+    if not mode:
+        return ""
+    if end:
+        return "<button class=\"bgm stop\" title=\"음악 멈추기\">■</button>"
+    path = s.get("bgm")
+    if not bgm_ok(path):
+        return ""
+    if mode != "embed":
+        return "<button class=\"bgm\" title=\"배경 음악 재생\"></button>"
+    data = base64.b64encode(Path(path).read_bytes()).decode()
+    mime = AUDIO_MIME[Path(path).suffix.lower()]
+    return (f"<audio id=\"bgm{n}\" preload=\"none\" src=\"data:{mime};base64,{data}\"></audio>"
+            f"<button class=\"bgm\" data-a=\"bgm{n}\" title=\"배경 음악 재생 · 멈춤\"></button>")
 
 
 def _codes(project, spk):
@@ -193,7 +252,8 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
             elif kind == "effect":
                 out.append(f"<p class=\"e\">E. {t}</p>")
             elif kind == "music":
-                out.append(f"<p class=\"m\">{'■' if t.strip() in ('', '■') else '▶M. ' + t}</p>")
+                end = t.strip() in ("", "■")
+                out.append(f"<p class=\"m\">{_bgm_button(s, o.get('bgm'), end, len(out))}{'■' if end else '▶M. ' + t}</p>")
             else:
                 out.append(f"<p class=\"memo\">(* {t})</p>")
         if shot and shot.is_file():
@@ -215,6 +275,8 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
             turn = s["speaker"]
     close()
     out.append("<p class=\"end\">- 수고하셨습니다 -</p>")
+    if o.get("bgm") and "class=\"bgm" in "".join(out):
+        out.append(BGM_JS)
     if o["credit"]:
         out.append(f"<p class=\"credit\">{html.escape(credit())}</p>")
     out.append("</body></html>")
@@ -367,4 +429,18 @@ if __name__ == "__main__":
     assert m.startswith("# ") and "## 등장인물" in m and "### # 집 안" in m and "**ㄱa) 지수 :** 왔어" in m, m
     assert "`00:02` **ㄴb) 민지 :** *(웃으며)* 응 / 그래" in m and "<sub>Retake" in m, m
     assert "응 그래" in to_md(p, {"breath": False}) and to_md({"speakers": {}, "segments": [], "title": "a*b"}).startswith("# a\\*b")
+    ph = {**p, "cast": {"SPEAKER_0": {"desc": "주인공", "photo": "data:image/jpeg;base64,QUJD"},
+                        "SPEAKER_1": {"photo": "javascript:x"}}}
+    h = to_html(ph)
+    assert 'src="data:image/jpeg;base64,QUJD"' in h and "javascript" not in h, "photo"
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        mp3 = Path(d) / "a.mp3"
+        mp3.write_bytes(b"ID3abc")
+        pb = {**p, "segments": [{"kind": "music", "text": "테마", "start": 0, "end": 0, "bgm": str(mp3)},
+                                {"kind": "music", "text": "■", "start": 1, "end": 1}, *p["segments"]]}
+        h = to_html(pb, opts={"bgm": "embed"})
+        assert 'src="data:audio/mpeg;base64,SUQzYWJj"' in h and "bgm stop" in h and "<script>" in h, "bgm"
+        assert "<audio" not in to_html(pb, opts={"bgm": "preview"}) and "class=\"bgm\"" in to_html(pb, opts={"bgm": "preview"})
+        assert "bgm" not in to_html(pb).split("<body>")[1], "pdf has no bgm"
     print("export ok")

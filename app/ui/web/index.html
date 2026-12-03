@@ -281,6 +281,7 @@
       <div class="tp-side">
         <button class="btn sm" id="btnAddHere" title="멈춘 위치에 대사 추가 (N) · ←→ 로 0.1초씩 조절">+ 여기에 대사</button>
         <button class="ib toggle txtbtn" id="btnCaption" title="영상 위 자막 (C)">자막</button>
+        <button class="ib toggle txtbtn" id="btnVoice" title="목소리 빼고 듣기 · MR (V) — 처음 켤 때 한 번 만들어요">MR</button>
         <button class="ib toggle" id="btnReturn" title="멈추면 재생을 시작한 곳으로 돌아가기 (R)"><svg><use href="#i-return"/></svg></button>
         <button class="ib toggle" id="btnLoop" title="이 대사 반복 (L)"><svg><use href="#i-loop"/></svg></button>
         <button class="ib toggle" id="btnMute" title="음소거 (M)"><svg><use href="#i-vol" id="muteIcon"/></svg></button>
@@ -388,6 +389,24 @@
   </section>
 </div>
 
+<!-- 등장인물 사진 -->
+<div class="modal" id="photoDlg" hidden>
+  <section class="photo-card">
+    <header class="dlg-head"><h2 id="photoTitle">사진</h2><button class="ib" id="photoClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
+    <div class="photo-src">
+      <button class="btn" id="photoFile">이미지 파일…</button>
+      <button class="btn" id="photoWeb">웹에서 찾기</button>
+      <span class="hint">Ctrl+V로 붙여 넣거나 이미지를 끌어다 놓아도 돼요</span>
+    </div>
+    <div class="photo-strip" id="photoStrip"></div>
+    <div class="photo-stage" id="photoStage"><img id="photoImg" alt=""><div class="photo-box" id="photoBox"></div>
+      <p class="photo-empty">위에서 장면을 고르거나 이미지를 넣어 주세요</p></div>
+    <label class="photo-size">자를 크기 <input type="range" id="photoSize" min="15" max="100" value="60"> <span class="hint">동그라미를 끌어 옮기고, 휠로도 크기를 바꿔요</span></label>
+    <div class="cast-btns"><button class="btn ghost danger" id="photoDel">사진 빼기</button><span class="grow"></span>
+      <button class="btn" id="photoCancel">취소</button><button class="btn primary" id="photoOk">적용</button></div>
+  </section>
+</div>
+
 <datalist id="dirList">
   <option value="웃으며"><option value="화나서"><option value="울먹이며"><option value="속삭이듯">
   <option value="놀라서"><option value="한숨"><option value="비꼬듯"><option value="다급하게">
@@ -415,5 +434,7 @@
 <script src="exportdlg.js"></script>
 <script src="menubar.js"></script>
 <script src="projects.js"></script>
+<script src="castphoto.js"></script>
+<script src="voiceoff.js"></script>
 </body>
 </html>

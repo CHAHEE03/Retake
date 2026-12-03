@@ -253,6 +253,7 @@ document.addEventListener("drop", (e) => { e.preventDefault(); $("drop").classLi
 
 window.onDropFiles = (paths) => {
   const p = paths[0];
+  if (window.photoDrop?.(p)) return;  // 사진 창이 열려 있으면 그쪽으로
   if (/\.json$/i.test(p)) return openProjectPath(p);
   if (!$("overlay").hidden) return;
   if (paths.length > 1) toast("여러 파일은 아직 한 번에 하나씩 변환해요. 첫 번째 파일을 골랐어요.");
@@ -870,7 +871,7 @@ document.addEventListener("keydown", (e) => {
   const k = {
     Space: togglePlay, ArrowUp: () => step(-1), ArrowDown: () => step(1), KeyL: toggleLoop, KeyM: toggleMute,
     ArrowLeft: () => nudge(-fine), ArrowRight: () => nudge(fine),
-    KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyR: toggleReturn,
+    KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyR: toggleReturn, KeyV: toggleVoiceOff,
   }[e.code];
   if (k && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); }
 });

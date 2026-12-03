@@ -58,6 +58,7 @@ function menuItems(name) {
     { label: "멈추면 제자리로", key: "R", fn: toggleReturn, disabled: np },
     { label: "자막 보이기", key: "C", fn: toggleCaption, disabled: np },
     { label: "소리 끄기", key: "M", fn: toggleMute, disabled: np },
+    { label: S.voiceOff ? "목소리 빼고 듣기 끄기" : "목소리 빼고 듣기 (MR)", key: "V", fn: toggleVoiceOff, disabled: np },
   ];
   return [
     { label: "단축키 목록", fn: () => openSettings("keys") },

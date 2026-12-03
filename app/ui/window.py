@@ -22,18 +22,22 @@ from urllib.parse import parse_qs, urlparse
 import webview
 from webview.dom import DOMEventHandler
 
-from app.core import audio, capture, export, models, pipeline
+from app.core import audio, capture, export, models, pipeline, separate
 from app.core.audio import ffmpeg_path
 from app.core.models import APP_NAME, app_dir
 
 WEB = Path(__file__).parent / "web"
 TOKEN = secrets.token_urlsafe(16)  # 다른 프로그램/웹페이지가 영상 주소를 추측하지 못하게
-_state = {"media": None, "dirty": False, "busy": None}  # 서버는 지금 열린 영상 하나만 내보낸다
+_state = {"media": None, "mr": None, "dirty": False, "busy": None}  # 서버는 지금 열린 영상 하나만 내보낸다
 
 # 설명에는 글자·숫자·공백만 쓸 것. "·" 같은 기호가 있으면 pywebview가 대화상자를 열지 않는다
 MEDIA_TYPES = ("영상 음성 파일 (*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.webm;*.m4v;*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg)",
                "모든 파일 (*.*)")
 PROJECT_TYPES = ("Retake 작업 파일 (*.json)",)
+AUDIO_TYPES = ("음악 파일 (*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.wav;*.flac)",)
+IMAGE_TYPES = ("이미지 (*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif)",)
+IMAGE_MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+              ".bmp": "image/bmp", ".gif": "image/gif"}
 RECENT_MAX = 30
 
 
@@ -208,7 +212,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
-        if url.path not in ("/media", "/thumb", "/shot"):
+        if url.path not in ("/media", "/mr", "/thumb", "/shot"):
             return super().do_GET()
         q = parse_qs(url.query)
         if q.get("t") != [TOKEN]:
@@ -220,6 +224,8 @@ class Handler(SimpleHTTPRequestHandler):
         elif url.path == "/thumb":
             m = q.get("m", [""])[0]
             path = str(app_dir() / "thumbs" / f"{m}.jpg") if re.fullmatch(r"[0-9a-f]{32}", m) else None
+        elif url.path == "/mr":
+            path = _state["mr"]
         else:
             path = _state["media"]
         if not path or not os.path.isfile(path):
@@ -495,6 +501,67 @@ class Api:
     def auto_targets(self, segments):
         return capture.auto_targets(segments)
 
+    def cast_frames(self, media, times):
+        """등장인물 사진 후보: times(초)마다 한 장씩 jpg data URL. 영상이 없으면 []"""
+        if not (isinstance(media, str) and os.path.isfile(media)):
+            return []
+
+        def grab(t):
+            r = subprocess.run([ffmpeg_path(), "-nostdin", "-v", "error", "-ss", f"{max(float(t), 0):.2f}", "-i", media,
+                                "-frames:v", "1", "-vf", "scale='min(960,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg",
+                                "-q:v", "3", "-"], capture_output=True, creationflags=_NO_WINDOW)
+            return "data:image/jpeg;base64," + base64.b64encode(r.stdout).decode() if r.returncode == 0 and r.stdout else None
+
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(4) as ex:
+            return [x for x in ex.map(grab, list(times)[:12]) if x]
+
+    def voice_off(self, media, duration=0):
+        """목소리 뺀 소리: 처음 한 번 만들고(모델도 처음 한 번 받는다) 재생 주소를 돌려준다. {"url"} / {"error"}"""
+        if not (isinstance(media, str) and os.path.isfile(media)):
+            return {"error": "원본 영상을 찾지 못했어요."}
+        _state["busy"] = "목소리를 빼는 중이에요"
+        try:
+            _state["mr"] = separate.make_mr(media, float(duration or 0), self._progress)
+        except RuntimeError as e:
+            return {"error": str(e)}
+        except Exception:
+            traceback.print_exc()
+            return {"error": "목소리를 빼지 못했어요."}
+        finally:
+            _state["busy"] = None
+        return {"url": f"/mr?t={TOKEN}&v={_md5(_state['mr'])[:8]}"}
+
+    def voice_off_ready(self, media):
+        """이미 만들어 둔 목소리 뺀 소리가 있나 (있으면 켤 때 기다리지 않는다)"""
+        try:
+            return separate.mr_path(media).exists()
+        except OSError:
+            return False
+
+    def _progress(self, stage, frac):
+        self._window.evaluate_js(f"onProgress({json.dumps(stage)}, {frac:.4f})")
+
+    def pick_audio(self):
+        """▶M. 줄에 붙일 브금 파일. {"path","name"} / {"error"} / None(취소)"""
+        path = self._dialog(webview.FileDialog.OPEN, AUDIO_TYPES)
+        if not path:
+            return None
+        if not export.bgm_ok(path):
+            return {"error": f"{int(export.BGM_MAX / 1e6)}MB 이하의 mp3 · m4a · ogg · wav · flac 파일만 넣을 수 있어요."}
+        return {"path": path, "name": Path(path).name}
+
+    def pick_image(self):
+        path = self._dialog(webview.FileDialog.OPEN, IMAGE_TYPES)
+        return self.image_data(path) if path else None
+
+    def image_data(self, path):
+        """이미지 파일 → data URL (사진 자르기 창에서 쓴다). 이미지가 아니거나 너무 크면 None"""
+        mime = IMAGE_MIME.get(Path(path or "").suffix.lower())
+        if not mime or not os.path.isfile(path) or os.path.getsize(path) > 20e6:
+            return None
+        return f"data:{mime};base64," + base64.b64encode(Path(path).read_bytes()).decode()
+
     def set_media_source(self, media_path):
         """캡처는 미리보기 파일이 아닌 원본 영상에서 뜬다"""
         _state["project"] = {"media_path": media_path}
@@ -602,7 +669,8 @@ class Api:
         """내보내기 창 미리보기: 문서면 html, srt/txt면 글"""
         try:
             if kind in ("pdf", "html"):
-                return {"html": export.to_html(project, capture.shot_dir(project_path) if project_path else None, opts=opts)}
+                o = {**opts, "bgm": "preview" if kind == "html" else None}
+                return {"html": export.to_html(project, capture.shot_dir(project_path) if project_path else None, opts=o)}
             if kind == "md":
                 return {"text": export.to_md(project, opts)}
             return {"text": _export_text(kind, project, opts)}
@@ -618,7 +686,8 @@ class Api:
             return {"error": "저장할 폴더를 찾지 못했어요."}
         try:
             if kind in ("pdf", "html"):
-                text = export.to_html(project, capture.shot_dir(project_path) if project_path else None, opts=opts)
+                o = {**opts, "bgm": "embed" if kind == "html" else None}
+                text = export.to_html(project, capture.shot_dir(project_path) if project_path else None, opts=o)
                 if kind == "pdf":
                     export.to_pdf(text, path)
                 else:
@@ -641,15 +710,24 @@ class Api:
 
     def _export_video(self, project, o, path):
         """자막을 입힌 mp4. 실패하면 오류 글, 되면 None.
-        o: size, pos(bottom/top), outline, names, quality(fast/normal/high), height(0=원본), start, end"""
+        o: size, pos(bottom/top), outline, names, quality(fast/normal/high), height(0=원본), start, end,
+           audio("mr"=목소리 뺀 소리)"""
         media = project.get("media_path")
         v, a = _codecs(media)
         if not v:
             return "영상이 없는 파일이라 자막을 입힐 수 없어요."
+        mr = []
+        if o.get("audio") == "mr":
+            try:
+                mr = ["-i", separate.make_mr(media, float(o.get("duration") or 0), self._progress)]
+            except RuntimeError as e:
+                return str(e)
         start, end = float(o.get("start") or 0), float(o.get("end") or 0)
         duration = (end - start) if end else float(o.get("duration") or 0)
         cut = (["-ss", f"{start:.3f}"] if start else []) + (["-to", f"{end:.3f}"] if end else [])
-        acodec = ["-c:a", "copy"] if a in ("aac", "mp3") and not cut else ["-c:a", "aac", "-b:a", "192k"]
+        acodec = ["-c:a", "copy"] if (mr or a in ("aac", "mp3")) and not cut else ["-c:a", "aac", "-b:a", "192k"]
+        if mr:  # 영상은 원본, 소리는 목소리 뺀 것. 자를 때는 두 입력 모두 같은 구간
+            mr = [*cut, *mr, "-map", "0:v:0", "-map", "1:a:0"]
         style = _sub_style(o)
         crf, preset = {"fast": ("23", "veryfast"), "high": ("17", "slow")}.get(o.get("quality"), ("19", "veryfast"))
         h = int(o.get("height") or 0)
@@ -662,7 +740,7 @@ class Api:
                 out = Path(tmp, "out.mp4")
                 # 자막 파일은 작업 폴더 기준 상대 경로로 (윈도우 경로의 : \\ 를 필터가 잘못 읽는다)
                 # -ss를 -i 앞에 두면 잘라낸 영상 시간이 0부터 시작해서 자막도 shift 만큼 당긴다
-                p = subprocess.Popen([ffmpeg_path(), "-nostdin", "-v", "error", "-y", *cut, "-i", media,
+                p = subprocess.Popen([ffmpeg_path(), "-nostdin", "-v", "error", "-y", *cut, "-i", media, *mr,
                                       "-vf", vf, "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
                                       *acodec, "-movflags", "+faststart", "-progress", "pipe:1", str(out)],
                                      cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,

@@ -252,8 +252,11 @@ function openCastInfo(id, anchor) {
   menu.textContent = "";
   const box = document.createElement("div");
   box.className = "cast-info";
-  box.innerHTML = `<b></b><input placeholder="나이 (예: 47세)"><textarea rows="4" placeholder="인물 소개 (대본 맨 앞 등장인물에 들어가요)"></textarea>`;
+  box.innerHTML = `<div class="ci-head"><button class="ec-ph" title="사진 넣기 · 바꾸기"></button><b></b></div><input placeholder="나이 (예: 47세)"><textarea rows="4" placeholder="인물 소개 (대본 맨 앞 등장인물에 들어가요)"></textarea>`;
   box.querySelector("b").textContent = spkName(id);
+  const ph = box.querySelector(".ec-ph");
+  if (c.photo) ph.style.backgroundImage = `url('${c.photo}')`; else ph.textContent = "+";
+  ph.onclick = () => { menu.hidden = true; openPhoto(id); };
   const [age, desc] = [box.querySelector("input"), box.querySelector("textarea")];
   age.value = c.age || "";
   desc.value = c.desc || "";
