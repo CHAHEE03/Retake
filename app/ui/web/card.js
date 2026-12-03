@@ -119,13 +119,9 @@ function openCard(i, t = 0) {
       } else r.append(btn("파일 넣기…", pickBgm, "on"), mk("span", "cd-file", "웹페이지 대본에서 이 줄 앞 ▶ 로 틀 수 있어요"));
     } else if (v.kind === "stop") row(mk("span", "cd-label", "여기서 배경 음악이 끝나요 (■)"));
     else row(mainInput());
-    // 발: 사진 · GIF · 지우기 (있는 줄) ··· 취소 · 완료
+    // 발: 지우기 (있는 줄) ··· 취소 · 완료. 사진 · GIF 는 줄 옆에 늘 있다
     const foot = mk("div", "cd-foot");
-    if (!isNew) {
-      foot.append(btn("사진", (e) => shootHere(e, "jpg")));
-      if (!v.kind) foot.append(btn("GIF", (e) => shootHere(e, "gif")));
-      foot.append(btn("지우기", () => { const k = CARD.i; closeCard(); deleteRows([k]); }, "danger"));
-    }
+    if (!isNew) foot.append(btn("지우기", () => { const k = CARD.i; closeCard(); deleteRows([k]); }, "danger"));
     foot.append(mk("span", "grow"), btn("취소", closeCard), btn(isNew ? "넣기 (Enter)" : "완료 (Enter)", commit, "ok"));
     card.append(foot);
   };
@@ -194,11 +190,6 @@ function openCard(i, t = 0) {
     bgmAudio.onended = () => { bgmAudio = null; draw(); };
     bgmAudio.play().catch(() => {});
     draw();
-  }
-  function shootHere(e, kind) {
-    const b = e.currentTarget;
-    b.disabled = true;
-    shoot(CARD.i, kind).finally(() => (b.disabled = false));
   }
   function commit() {
     const stop = v.kind === "stop", kind = stop ? "music" : v.kind;
