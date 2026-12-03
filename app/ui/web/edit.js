@@ -407,7 +407,6 @@ $("findIn").onkeydown = (e) => {
   if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); goHit(e.shiftKey ? -1 : 1); }
   if (e.key === "ArrowUp") { e.preventDefault(); goHit(-1); }
   if (e.key === "Escape") { e.preventDefault(); clearFind(); }
-  e.stopPropagation();
 };
 $("findNext").onclick = (e) => { e.preventDefault(); goHit(1); };
 $("findPrev").onclick = (e) => { e.preventDefault(); goHit(-1); };
@@ -712,6 +711,13 @@ $("bulkRedo").onclick = async () => {
 })();
 
 /* ── 화자 더하기 · 지우기 · 다시 나누기 (배역 칸) ── */
+// 배역 칸은 화면 아래쪽이라, 아래 자리가 모자라면 단추 위로 띄운다
+function placeMenu(menu, anchor) {
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect(), h = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top = Math.max(8, r.bottom + 4 + h > innerHeight - 8 ? r.top - h - 4 : r.bottom + 4) + "px";
+}
 function newSpeaker(gender) {
   const ids = Object.keys(S.project.speakers);
   const id = `SPEAKER_${Math.max(-1, ...ids.map(spkNum)) + 1}`;
@@ -763,10 +769,7 @@ function removeSpeaker(id, anchor) {
     menu.append(b);
   }
   if (menu.children.length < 2) return toast("넘길 다른 화자가 없어요. + 화자로 먼저 만들어 주세요");
-  menu.hidden = false;
-  const r = anchor.getBoundingClientRect();
-  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
-  menu.style.top = Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8) + "px";
+  placeMenu(menu, anchor);
 }
 
 /* 다시 나눈 묶음 → 화자: 줄이 가장 많이 겹치는 원래 화자 이름·배역을 이어받는다 (한 화자는 한 묶음에만).
@@ -803,10 +806,11 @@ $("btnRediar").onclick = (e) => {
     b.onclick = () => { menu.hidden = true; rediarize(k); };
     menu.append(b);
   }
-  menu.hidden = false;
-  const r = e.currentTarget.getBoundingClientRect();
-  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
-  menu.style.top = r.bottom + 4 + "px";
+  const grid = document.createElement("div");
+  grid.className = "menu-grid";
+  grid.append(...[...menu.querySelectorAll("button")]);
+  menu.append(grid);
+  placeMenu(menu, e.currentTarget);
 };
 
 async function rediarize(count) {

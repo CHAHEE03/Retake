@@ -979,3 +979,7 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .card .cd-x { color: #7a7a85; }
 .p-script.doc .card .cd-x:hover { background: rgba(0, 0, 0, .06); color: #1b1b1f; }
 .popover .menu-note { padding: 4px 8px 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.popover .menu-grid { display: grid; grid-template-columns: repeat(5, auto); gap: 2px; }
+.popover .menu-grid button { justify-content: center; padding: 6px 10px; white-space: nowrap; }
+.panel-head > * { flex: none; white-space: nowrap; }
+.panel-head > .head-meta { flex: 0 1 auto; min-width: 0; }
