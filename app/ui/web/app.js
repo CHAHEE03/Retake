@@ -897,6 +897,10 @@ document.addEventListener("keydown", (e) => {
     nudgeEdge(e.altKey ? "start" : "end", e.code === "ArrowLeft" ? -0.05 : 0.05);
     return;
   }
+  if (e.code === "Delete") {  // 고른 줄들, 없으면 지금 줄 (Ctrl+Z로 되돌림)
+    e.preventDefault();
+    return deleteRows(S.sel.size ? selList() : S.active >= 0 ? [S.active] : []);
+  }
   const fine = e.shiftKey ? 1 : 0.1;  // ←→ 0.1초, Shift+←→ 1초
   const k = {
     Space: togglePlay, ArrowUp: () => step(-1), ArrowDown: () => step(1), KeyL: toggleLoop, KeyM: toggleMute,
