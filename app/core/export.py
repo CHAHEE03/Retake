@@ -1,0 +1,316 @@
+"""SRT / TXT / 대본 문서(HTML·PDF) 내보내기, JSON 프로젝트 저장·불러오기."""
+import base64
+import html
+import json
+import os
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+
+def _name(project, seg):
+    return project["speakers"].get(seg["speaker"], seg["speaker"])
+
+
+def _ts(sec):
+    ms = round(sec * 1000)
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def _lines(project):
+    return [s for s in project["segments"] if not s.get("kind")]
+
+
+def _plain(text):
+    """호흡 표시 / 를 뺀 글"""
+    return " ".join(text.replace("/", " ").split())
+
+
+def to_srt(project, names=True, burn=False, dirs=False, shift=0.0) -> str:
+    """burn: 영상에 입힐 자막용 (호흡 표시 / 를 뺀다). dirs: (지문) 붙이기. shift: 시간을 앞당길 초 (구간만 내보낼 때)"""
+    def text(s):
+        t = _plain(s["text"]) if burn else s["text"]
+        if dirs and (s.get("dir") or "").strip():
+            t = f"({s['dir'].strip()}) {t}"
+        return f"{_name(project, s)}: {t}" if names else t
+    return "\n".join(f"{i}\n{_ts(max(s['start'] - shift, 0))} --> {_ts(max(s['end'] - shift, 0))}\n{text(s)}\n"
+                     for i, s in enumerate(_lines(project), 1))
+
+
+def credit():
+    """출력물 맨 아래 한 줄: 만든 프로그램 · 만든이 · GitHub · 저작권 안내"""
+    from app.core.licenses import AUTHOR, GITHUB
+    who = " · ".join(x for x in ("Retake", AUTHOR and f"만든이 {AUTHOR}", GITHUB.removeprefix("https://")) if x)
+    return f"{who} · 원작의 저작권은 권리자에게 있으며, 개인 연습용으로 만든 대본이에요."
+
+
+def to_txt(project, fmt="name", footer=False) -> str:
+    """fmt: name "이름: 대사" / time "[00:01] 이름: 대사" / text "대사" """
+    def row(s):
+        if fmt == "text":
+            return s["text"]
+        t = f"{_name(project, s)}: {s['text']}"
+        return f"[{int(s['start']) // 60:02}:{int(s['start']) % 60:02}] {t}" if fmt == "time" else t
+    return "".join(row(s) + "\n" for s in _lines(project)) + (f"\n-- {credit()}\n" if footer else "")
+
+
+# 내보내기 창에서 바꿀 수 있는 문서 옵션 (export.js 기본값과 같게)
+DOC_OPTS = {"cast": True, "tips": True, "dir": True, "shots": True, "times": False, "highlight": True,
+            "breath": True, "credit": True, "size": 15, "spacing": 1.75, "paper": "A4", "margin": 16}
+
+DOC_CSS = """
+body { font-family: "Pretendard", "Malgun Gothic", sans-serif; color: #1b1b1f;
+  max-width: 760px; margin: 40px auto; padding: 0 20px; }
+h1 { font-size: 24px; margin: 0 0 24px; letter-spacing: -.02em; }
+h2 { font-size: 15px; margin: 28px 0 10px; }
+.cast p { margin: 2px 0; }
+.cast .grp { margin-top: 14px; }
+.tip { margin: 0 0 14px; color: #3b3b44; }
+.who { margin: 14px 0 28px; padding-bottom: 20px; border-bottom: 1px solid #e4e4e8; }
+.who p { margin: 0 0 8px; }
+.scene { font-weight: 700; margin: 34px 0 14px; }
+.e { font-weight: 700; margin: 0 0 16px; }
+.m { color: #3557c5; font-weight: 700; margin: 0 0 16px; }
+.memo { color: #d04a4a; margin: 0 0 8px; }
+.turn { margin: 0 0 16px; break-inside: avoid; }
+.turn b { font-weight: 700; }
+.turn.me { background: #fff3b0; box-shadow: -6px 0 0 #fff3b0, 6px 0 0 #fff3b0; }
+.dir { color: #6b6b75; }
+.br { color: #d04a4a; font-weight: 700; margin: 0 .2em; }
+figure { margin: 22px 0 10px; break-inside: avoid; }
+figure img { max-width: 360px; width: 100%; border-radius: 4px; display: block; }
+.end { text-align: center; margin: 48px 0 0; font-weight: 700; }
+.credit { margin: 56px 0 0; padding-top: 10px; border-top: 1px solid #e4e4e8; color: #9a9aa3; font-size: 11px; text-align: center; }
+.t { color: #8a8a94; font: 500 .8em Consolas, monospace; margin-right: .5em; }
+@media print { body { margin: 0; max-width: none; } }
+"""
+
+
+def _esc_text(text, breath=True):
+    if not breath:
+        return html.escape(_plain(text))
+    return "<span class=\"br\">/</span>".join(html.escape(x.strip()) for x in text.split("/"))
+
+
+def _line_html(seg, o=DOC_OPTS):
+    d = (seg.get("dir") or "").strip() if o["dir"] else ""
+    return (f"<span class=\"dir\">({html.escape(d)})</span> " if d else "") + _esc_text(seg["text"], o["breath"])
+
+
+def _spk_order(project):
+    ids = {s["speaker"] for s in _lines(project)}
+    return [k for k in sorted(project["speakers"], key=lambda k: int(str(k).split("_")[-1]))
+            if k in ids]
+
+
+CODE_SETS = {"ㄱ": "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌ", "a": "abcdefghijkl", "1": "123456789"}  # edit.js 와 같게
+DEFAULT_TIPS = ""  # 사용자가 쓴 Tip만 넣는다
+
+
+def _schemes(project):
+    """읽는 인원 구성들. 예전 파일(readers + cast[화자].reader)은 구성 하나로 본다"""
+    if "schemes" in project:
+        return project["schemes"] or []
+    rs = project.get("readers") or []
+    if not rs:
+        return []
+    men = sum(r.get("gender") == "남" for r in rs)
+    assign = {k: c["reader"] for k, c in (project.get("cast") or {}).items() if c.get("reader")}
+    return [{"style": "ㄱ", "men": men, "women": len(rs) - men, "assign": assign}]
+
+
+def _readers(sc):
+    """[(기호, 성별)] 남자 먼저, 여자 다음"""
+    gs = ["남"] * sc["men"] + ["여"] * sc["women"]
+    return [(CODE_SETS[sc["style"]][n], g) for n, g in enumerate(gs)]
+
+
+def _code_label(sc, code):
+    return code if sc["style"] == "ㄱ" else code + ")"
+
+
+def _tips_html(project):
+    if project.get("tipsOn") is False:
+        return ""
+    tips = [t.strip() for t in (project.get("tips", DEFAULT_TIPS) or "").splitlines() if t.strip()]
+    return "".join(f"<p class=\"tip\"><b>- Tip {n}</b><br>{html.escape(t)}</p>" for n, t in enumerate(tips, 1))
+
+
+def _cast_html(project):
+    """등장인물: 읽는 인원 구성마다 배역 나누기 표 + 인물 소개"""
+    cast, out = project.get("cast") or {}, []
+    order = _spk_order(project)
+    for sc in _schemes(project):
+        out.append(f"<p class=\"grp\"><b>[ {sc['men']}남 {sc['women']}녀 ]</b></p>")
+        for code, g in _readers(sc):
+            who = [project["speakers"][k] for k in order if (sc.get("assign") or {}).get(k) == code]
+            out.append(f"<p>{g} - {html.escape(_code_label(sc, code))} {html.escape(', '.join(who))}</p>")
+    who = []
+    for k in order:
+        c = cast.get(k) or {}
+        info = ", ".join(x for x in (c.get("gender"), c.get("age")) if x)
+        head = html.escape(project["speakers"][k]) + (f" ({html.escape(info)})" if info else "")
+        if c.get("desc"):
+            who.append(f"<p><b>{head}</b> | {html.escape(c['desc'])}</p>")
+    return ("<h2>- 등장인물 -</h2><div class=\"cast\">" + "".join(out) + "</div>"
+            + (f"<div class=\"who\">{''.join(who)}</div>" if who else "<div class=\"who\"></div>"))
+
+
+def _codes(project, spk):
+    """대사 앞 기호: 모든 구성의 기호를 이어 붙인다 (ㄱ + a → "ㄱa)")"""
+    codes = "".join((sc.get("assign") or {}).get(spk, "") for sc in _schemes(project))
+    return codes + ")" if codes else ""
+
+
+def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
+    """블로그 대본 형식: 등장인물, # 장면, E. 효과, ▶M. 음악, '코드) 이름 : (지문) 대사'. opts: DOC_OPTS 중 바꿀 것"""
+    o = {**DOC_OPTS, "highlight": highlight, **(opts or {})}
+    title = project.get("title") or Path(project.get("media_path", "대본")).stem
+    me = set(project.get("me") or []) if o["highlight"] else set()
+    page = (f"@page {{ size: {o['paper']}; margin: 18mm {int(o['margin'])}mm; }}\n"
+            f"body {{ font-size: {float(o['size']):g}px; line-height: {float(o['spacing']):g}; }}")
+    out = [f"<!doctype html><html lang=\"ko\"><meta charset=\"utf-8\"><title>{html.escape(title)}</title>",
+           f"<style>{DOC_CSS}\n{page}</style><body><h1>{html.escape(title)}</h1>",
+           _tips_html(project) if o["tips"] else "", _cast_html(project) if o["cast"] else ""]
+    turn = None  # 지금 쓰는 사람
+
+    def close():
+        nonlocal turn
+        if turn is not None:
+            out.append("</p>")
+            turn = None
+
+    for s in project["segments"]:
+        shot = o["shots"] and shots_dir and s.get("shot") and Path(shots_dir) / s["shot"]
+        kind = s.get("kind")
+        if kind:
+            close()
+            t = _esc_text(s.get("text", ""), o["breath"])
+            if kind == "scene":
+                out.append(f"<p class=\"scene\"># {t}</p>")
+            elif kind == "effect":
+                out.append(f"<p class=\"e\">E. {t}</p>")
+            elif kind == "music":
+                out.append(f"<p class=\"m\">{'■' if t.strip() in ('', '■') else '▶M. ' + t}</p>")
+            else:
+                out.append(f"<p class=\"memo\">(* {t})</p>")
+        if shot and shot.is_file():
+            close()
+            mime = "image/gif" if shot.suffix == ".gif" else "image/jpeg"
+            data = base64.b64encode(shot.read_bytes()).decode()
+            out.append(f"<figure><img src=\"data:{mime};base64,{data}\" alt=\"\"></figure>")
+        if kind:
+            continue
+        stamp = f"<span class=\"t\">{int(s['start']) // 60:02}:{int(s['start']) % 60:02}</span>" if o["times"] else ""
+        if s["speaker"] == turn:
+            out.append("<br>" + stamp + _line_html(s, o))
+        else:
+            close()
+            code = _codes(project, s["speaker"])
+            label = (f"{html.escape(code)} " if code else "") + html.escape(_name(project, s))
+            cls = "turn me" if s["speaker"] in me else "turn"
+            out.append(f"<p class=\"{cls}\">{stamp}<b>{label} :</b> {_line_html(s, o)}")
+            turn = s["speaker"]
+    close()
+    out.append("<p class=\"end\">- 수고하셨습니다 -</p>")
+    if o["credit"]:
+        out.append(f"<p class=\"credit\">{html.escape(credit())}</p>")
+    out.append("</body></html>")
+    return "\n".join(out)
+
+
+def _edge():
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
+        if base and (p := Path(base) / "Microsoft/Edge/Application/msedge.exe").is_file():
+            return str(p)
+    return None
+
+
+def to_pdf(html_text, pdf_path):
+    """윈도우에 기본으로 깔린 Edge로 인쇄한다 (따로 설치할 것 없음)."""
+    edge = _edge()
+    if not edge:
+        raise RuntimeError("PDF로 만들려면 Microsoft Edge가 필요해요. HTML로 내보낸 뒤 인쇄해 주세요.")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        src = Path(tmp) / "script.html"
+        src.write_text(html_text, encoding="utf-8")
+        out = Path(tmp) / "script.pdf"
+        # 사용자가 쓰는 Edge와 섞이지 않게 임시 프로필로
+        r = subprocess.run([edge, "--headless", "--disable-gpu", "--no-first-run", f"--user-data-dir={tmp}/edge",
+                            "--no-pdf-header-footer", f"--print-to-pdf={out}", src.as_uri()],
+                           capture_output=True, timeout=120, creationflags=0x08000000)
+        # msedge.exe는 일을 다른 프로세스에 넘기고 먼저 끝난다. 파일이 다 써질 때까지 기다린다
+        size, deadline = -1, time.time() + 60
+        while time.time() < deadline:
+            now = out.stat().st_size if out.is_file() else 0
+            if now and now == size:
+                break
+            size = now
+            time.sleep(0.5)
+        if not out.is_file() or out.stat().st_size == 0:
+            raise RuntimeError("PDF를 만들지 못했어요. HTML로 내보낸 뒤 인쇄해 주세요.")
+        Path(pdf_path).write_bytes(out.read_bytes())
+
+
+def save_json(project, path):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(project, f, ensure_ascii=False, indent=2)
+
+
+def load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            project = json.load(f)
+        assert project.get("version") == 1 and isinstance(project["segments"], list)
+        return project
+    except (OSError, ValueError, KeyError, AssertionError) as e:
+        raise RuntimeError("작업 파일을 열지 못했어요. 이 프로그램으로 저장한 파일인지 확인해 주세요.") from e
+
+
+def write_text(text, path):
+    # utf-8-sig: 메모장/자막 프로그램에서 한글이 깨지지 않게
+    with open(path, "w", encoding="utf-8-sig") as f:
+        f.write(text)
+
+
+if __name__ == "__main__":
+    p = {"speakers": {"SPEAKER_0": "지수"},
+         "segments": [{"id": 0, "start": 3661.5, "end": 3662.004, "speaker": "SPEAKER_0", "text": "안녕"},
+                      {"id": 1, "start": 0, "end": 1, "speaker": "SPEAKER_1", "text": "네"}]}
+    assert to_srt(p).startswith("1\n01:01:01,500 --> 01:01:02,004\n지수: 안녕\n")
+    assert to_txt(p) == "지수: 안녕\nSPEAKER_1: 네\n"
+    p["segments"] += [{"id": 2, "start": 2, "end": 3, "speaker": "SPEAKER_1", "text": "응 / 그래", "dir": "웃으며"},
+                      {"id": 3, "kind": "scene", "start": 3, "end": 3, "text": "집 안"},
+                      {"id": 4, "start": 3, "end": 4, "speaker": "SPEAKER_0", "text": "왔어"}]
+    p["cast"] = {"SPEAKER_0": {"gender": "남", "reader": "ㄱ", "desc": "주인공"}}
+    p["readers"] = [{"code": "ㄱ", "gender": "남"}]  # 예전 형식도 읽힌다
+    p["me"] = ["SPEAKER_0"]
+    h = to_html(p)
+    assert "<br><span class=\"dir\">(웃으며)</span> 응<span class=\"br\">/</span>그래" in h, h
+    assert "<p class=\"scene\"># 집 안</p>" in h and "<p class=\"turn me\"><b>ㄱ) 지수 :</b> 왔어" in h, h
+    assert "남 - ㄱ 지수" in h and "<b>지수 (남)</b> | 주인공" in h, h
+    assert to_txt(p).count("\n") == 4
+    assert "Tip" not in h, h  # 기본 Tip 없음
+    p["tips"] = "기호로 찾기\n쉼 표시는 /"
+    h = to_html(p)
+    assert "- Tip 1</b><br>기호로 찾기" in h and "- Tip 2" in h, h
+    # 새 형식: 구성 둘 → 등장인물에 둘 다, 대사 앞 기호는 이어 붙인다
+    del p["readers"]
+    p["schemes"] = [{"style": "ㄱ", "men": 1, "women": 1, "assign": {"SPEAKER_0": "ㄱ", "SPEAKER_1": "ㄴ"}},
+                    {"style": "a", "men": 2, "women": 0, "assign": {"SPEAKER_0": "a", "SPEAKER_1": "b"}}]
+    p["tipsOn"] = False
+    p["speakers"]["SPEAKER_1"] = "민지"
+    h = to_html(p)
+    assert "[ 1남 1녀 ]" in h and "[ 2남 0녀 ]" in h and "남 - a) 지수" in h and "여 - ㄴ 민지" in h, h
+    assert "<b>ㄱa) 지수 :</b>" in h and "<b>ㄴb) 민지 :</b>" in h and "Tip" not in h, h
+    # 옵션: 끄면 빠지고, 모양 값은 CSS로
+    h = to_html(p, opts={"cast": False, "dir": False, "breath": False, "times": True, "size": 18, "paper": "B5"})
+    assert "등장인물" not in h and "(웃으며)" not in h and "응 그래" in h and "class=\"br\"" not in h, h
+    assert "<span class=\"t\">00:03</span>" in h and "font-size: 18px" in h and "size: B5" in h, h
+    assert to_srt(p, names=False, burn=True, dirs=True, shift=1).split("\n\n")[2].endswith("(웃으며) 응 그래"), to_srt(p, False, True, True, 1)
+    assert "00:00:01,000 --> 00:00:02,000" in to_srt(p, shift=1)
+    assert to_txt(p, "time").startswith("[61:01] 지수: 안녕") and to_txt(p, "text").startswith("안녕\n")
+    assert "class=\"credit\">Retake" in to_html(p) and "credit\">" not in to_html(p, opts={"credit": False}), "credit"
+    assert to_txt(p, footer=True).rstrip().endswith("개인 연습용으로 만든 대본이에요.") and "Retake" not in to_txt(p)
+    print("export ok")

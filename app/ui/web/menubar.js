@@ -1,0 +1,105 @@
+/* ── 위쪽 메뉴 막대 (Adobe식): 파일 · 편집 · 재생 · 도움말. 모든 기능을 단축키와 함께 여기서 찾는다 ──
+   메뉴가 하나 열려 있으면 다른 이름 위로 마우스만 옮겨도 그 메뉴로 바뀐다. 다른 스크립트 다음에 불러온다. */
+const MB = { open: null };
+const noProj = () => !S.project || $("editor").hidden;
+
+async function saveAs() {
+  if (!S.project) return;
+  const r = await api.save_project(S.project, null);
+  if (r.error) return toast(r.error, true);
+  if (!r.path) return;
+  S.projectPath = r.path;
+  setDirty(false);
+  setSaveState("저장됨");
+  renderTitle();
+  toast(`${baseName(r.path)} 로 저장했어요`);
+}
+async function openProjectPick() {
+  const p = await api.pick_project();
+  if (p) openProjectPath(p);
+}
+
+function menuItems(name) {
+  const np = noProj();
+  if (name === "file") return [
+    { label: "새 대본 만들기…", key: "Ctrl+N", fn: () => openNew() },
+    { label: "작업 열기…", key: "Ctrl+O", fn: openProjectPick },
+    "hr",
+    { label: "저장", key: "Ctrl+S", fn: () => save(), disabled: np },
+    { label: "다른 이름으로 저장…", key: "Ctrl+Shift+S", fn: saveAs, disabled: np },
+    "hr",
+    { label: `빠른 내보내기 (${EXP_NAME[SET.exportKind] || "인쇄용"})`, key: "Ctrl+E", fn: quickExport, disabled: np },
+    { label: "내보내기…", key: "Ctrl+Shift+E", fn: openExport, disabled: np },
+    "hr",
+    { label: "설정…", key: "Ctrl+,", fn: () => openSettings() },
+    { label: "홈으로", fn: () => $("btnHome").click(), disabled: np },
+  ];
+  if (name === "edit") return [
+    { label: "되돌리기", key: "Ctrl+Z", fn: undo, disabled: np || !S.undo.length },
+    { label: "다시 하기", key: "Ctrl+Y", fn: redo, disabled: np || !S.redo.length },
+    "hr",
+    { label: "검색", key: "Ctrl+F", fn: openFind, disabled: np },
+    { label: "여기에 대사 넣기", key: "N", fn: addLineHere, disabled: np },
+    { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start"), disabled: np },
+    { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end"), disabled: np },
+    "hr",
+    { label: "고른 줄 다시 인식", fn: () => $("bulkRedo").click(), disabled: np || !S.sel.size },
+    { label: "배역 나누기…", fn: openCast, disabled: np },
+    { label: "장면 자동 캡처", fn: () => $("btnAutoShot").click(), disabled: np },
+  ];
+  if (name === "play") return [
+    { label: "재생 / 멈춤", key: "Space", fn: togglePlay, disabled: np },
+    { label: "이전 대사", key: "↑", fn: () => step(-1), disabled: np },
+    { label: "다음 대사", key: "↓", fn: () => step(1), disabled: np },
+    { label: "0.1초 뒤로 / 앞으로", key: "← →", fn: () => {}, disabled: true },
+    "hr",
+    { label: "한 줄 반복", key: "L", fn: toggleLoop, disabled: np },
+    { label: "멈추면 제자리로", key: "R", fn: toggleReturn, disabled: np },
+    { label: "자막 보이기", key: "C", fn: toggleCaption, disabled: np },
+    { label: "소리 끄기", key: "M", fn: toggleMute, disabled: np },
+  ];
+  return [
+    { label: "단축키 목록", fn: () => openSettings("keys") },
+    { label: "Retake 정보", fn: () => openSettings("about") },
+  ];
+}
+
+function openMbar(btn) {
+  MB.open = btn.dataset.m;
+  for (const b of $("mbar").children) b.classList.toggle("on", b === btn);
+  openMenu(btn, menuItems(MB.open));
+  $("spkMenu").classList.add("mb");
+}
+function closeMbar() {
+  MB.open = null;
+  for (const b of $("mbar").children) b.classList.remove("on");
+  $("spkMenu").classList.remove("mb");
+}
+$("mbar").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  e.stopPropagation();
+  if (MB.open === b.dataset.m && !$("spkMenu").hidden) { $("spkMenu").hidden = true; return closeMbar(); }
+  openMbar(b);
+};
+$("mbar").onmouseover = (e) => {
+  const b = e.target.closest("button");
+  if (b && MB.open && MB.open !== b.dataset.m && !$("spkMenu").hidden) openMbar(b);
+};
+// 메뉴가 닫히면(항목 클릭·바깥 클릭·Esc) 막대 강조도 끈다
+new MutationObserver(() => { if ($("spkMenu").hidden && MB.open) closeMbar(); })
+  .observe($("spkMenu"), { attributes: true, attributeFilter: ["hidden"] });
+
+document.addEventListener("keydown", (e) => {
+  if (!e.ctrlKey || document.querySelector(".modal:not([hidden])") || !$("overlay").hidden) return;
+  if (e.code === "KeyN") { e.preventDefault(); openNew(); }
+  if (e.code === "KeyO") { e.preventDefault(); openProjectPick(); }
+  if (e.code === "KeyS" && e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); saveAs(); }
+}, true);
+
+// 설정 › 단축키: 메뉴에 적힌 단축키를 그대로 표로
+function renderKeys() {
+  const rows = ["file", "edit", "play"].flatMap((m) => menuItems(m)).filter((it) => it.key);
+  $("keysList").innerHTML = rows.map((it) => `<li><span>${esc(it.label.replace("…", ""))}</span><kbd>${esc(it.key)}</kbd></li>`).join("")
+    + "<li><span>대사 시작 / 끝 0.05초 조정</span><kbd>Alt / Ctrl + ← →</kbd></li><li><span>1초 뒤로 / 앞으로</span><kbd>Shift + ← →</kbd></li>";
+}

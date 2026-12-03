@@ -1,0 +1,23 @@
+[project]
+name = "retake"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "faster-whisper",
+    "sherpa-onnx",
+    "numpy",
+    "pywebview",
+]
+
+[project.optional-dependencies]
+# NVIDIA GPU(드라이버 528 이상)일 때만 Retake.bat이 --extra gpu로 설치한다
+gpu = [
+    "nvidia-cublas-cu12",
+    "nvidia-cudnn-cu12>=9,<10",
+]
+
+[tool.uv]
+package = false
+# Windows 64비트 전용. 이게 없으면 Windows용 휠이 없는 nvidia 버전이 잠길 수 있다
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]

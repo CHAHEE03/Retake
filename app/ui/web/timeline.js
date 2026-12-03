@@ -1,0 +1,339 @@
+"use strict";
+/* 파형 타임라인: 영상 아래에 소리 파형과 대사 블록을 그린다. 프리미어 타임라인 방식을 따른다.
+   - 바늘(재생 위치) 머리: 잡고 끌면 재생 위치 이동. 대사 끝에 붙고, 가장자리로 가면 화면이 따라 넘어간다
+   - 눈금 줄: 끌면 좌우로 넘기기, 누르면 재생 위치 이동 / 빈 곳: 누르고 끌면 재생 위치 이동, 선택 해제
+   - 손으로 맞춘 끝은 흰 손잡이로 보이고, 다시 인식해도 그 시간은 그대로다
+   - 블록: 누르면 선택하고 그 자리로 재생 위치 이동, 끌면 통째로 이동 / 블록 끝: 끌면 시간 맞추기 (맞닿은 옆 대사 끝도 같이, Shift: 혼자만)
+   - 끌 때 재생 위치·다른 대사 끝에 자석처럼 붙는다 (Alt: 안 붙음)
+   - 더블클릭: 그 대사 재생 / 우클릭: 다시 인식·나누기·합치기·지우기
+   - 휠: 확대·축소, Shift+휠: 좌우 이동. app.js, edit.js 다음에 불러온다. */
+const TL = { peaks: null, rate: 100, view: 20, left: 0, drag: null, userAt: 0 };
+const tlBox = $("tl"), tlCv = $("tlCanvas"), tlCtx = tlCv.getContext("2d");
+const TL_RULER = 16, TL_EDGE = 6, TL_SNAP = 8, TL_TOUCH = 0.05, TL_HEAD = 8;
+// 바늘 잡기: 눈금 줄의 머리는 넉넉히, 아래 블록 위에서는 선 근처만
+const tlOnHead = (e) => Math.abs(tlTime(e) - video.currentTime) * tlPx() <= (e.offsetY <= TL_RULER ? TL_HEAD : 4);
+
+async function loadPeaks(path) {
+  TL.peaks = null;
+  if (!window.pywebview || !path) return;
+  const r = await api.peaks(path);
+  if (!r.data || S.project?.media_path !== path) return;  // 그 사이 다른 작업을 열었으면 버린다
+  const b = atob(r.data);
+  TL.peaks = Uint8Array.from(b, (c) => c.charCodeAt(0));
+  TL.rate = r.rate;
+}
+
+const tlDur = () => video.duration || (segs().length ? Math.max(...segs().map((s) => s.end)) : 0);
+const tlPx = () => tlCv.width / devicePixelRatio / TL.view;  // 1초당 화면 픽셀
+const tlTime = (e) => TL.left + (e.clientX - tlCv.getBoundingClientRect().left) / tlPx();
+
+// 화면 x 근처의 블록 끝 (지금 고른 줄을 먼저)
+function tlEdgeAt(e) {
+  const t = tlTime(e), tol = TL_EDGE / tlPx();
+  let best = null;
+  segs().forEach((s, i) => {
+    if (s.kind) return;
+    for (const which of ["start", "end"]) {
+      const d = Math.abs(s[which] - t);
+      const pref = S.sel.has(i) || i === S.active;
+      if (d <= tol && (!best || d < best.d - 1e-6 || (pref && d <= best.d + 1e-6))) best = { s, which, d };
+    }
+  });
+  return best;
+}
+// 화면 x 아래 블록 번호 (겹치면 짧은 쪽)
+function tlBlockAt(e) {
+  const t = tlTime(e), a = segs();
+  let best = -1;
+  a.forEach((s, i) => {
+    if (!s.kind && s.start <= t && t <= s.end && (best < 0 || s.end - s.start < a[best].end - a[best].start)) best = i;
+  });
+  return best;
+}
+// s의 which 끝과 맞닿은 옆 대사 (롤링: 둘이 같이 움직인다)
+function tlPartner(s, which) {
+  return segs().find((p) => p !== s && !p.kind &&
+    Math.abs((which === "end" ? p.start : p.end) - s[which]) <= TL_TOUCH) || null;
+}
+// 재생 위치·다른 대사 끝 가까이면 그 시간으로 붙인다. {t, hit}
+function tlSnap(t, skip, e) {
+  if (e.altKey) return { t, hit: false };
+  let best = t, bd = TL_SNAP / tlPx();
+  const pts = TL.drag?.seek ? [] : [TL.drag?.play0 ?? video.currentTime];  // 바늘을 끌 때는 자기 자신에 안 붙게
+  for (const s of segs()) if (!s.kind && !skip.includes(s)) pts.push(s.start, s.end);
+  for (const p of pts) { const d = Math.abs(p - t); if (d < bd) { bd = d; best = p; } }
+  return { t: best, hit: best !== t };
+}
+
+tlCv.addEventListener("pointerdown", (e) => {
+  if (!S.project || e.button !== 0) return;
+  tlCv.setPointerCapture(e.pointerId);
+  const play0 = video.currentTime;
+  if (e.offsetY <= TL_RULER && tlOnHead(e)) return tlScrub(e);
+  if (e.offsetY <= TL_RULER) {
+    TL.drag = { pan: true, x0: e.clientX, left0: TL.left, moved: false };
+    return;
+  }
+  const edge = tlEdgeAt(e);
+  if (!edge && tlOnHead(e)) return tlScrub(e);
+  if (edge) {
+    video.pause();
+    const partner = e.shiftKey ? null : tlPartner(edge.s, edge.which);
+    TL.drag = { edge: true, s: edge.s, which: edge.which, partner, play0, moved: false };
+    return;
+  }
+  const i = tlBlockAt(e);
+  if (i >= 0) {
+    const s = segs()[i];
+    TL.drag = { body: true, i, s, x0: e.clientX, t0: tlTime(e), s0: s.start, e0: s.end, play0, add: e.ctrlKey || e.shiftKey, moved: false };
+    return;
+  }
+  clearSel();
+  tlScrub(e);
+});
+// 바늘 끌기: 끄는 동안은 멈추고, 놓으면 재생 중이었으면 이어서
+function tlScrub(e) {
+  TL.drag = { seek: true, playing: !video.paused, x: e.clientX, alt: e.altKey, moved: false };
+  video.pause();
+  tlSeek(e);
+}
+
+tlCv.addEventListener("pointermove", (e) => {
+  const d = TL.drag;
+  if (!d) {
+    if (!S.project) return;
+    const edge = e.offsetY > TL_RULER && tlEdgeAt(e);
+    TL.hoverHead = !edge && tlOnHead(e);
+    tlCv.style.cursor = TL.hoverHead ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
+      : edge ? (!e.shiftKey && tlPartner(edge.s, edge.which) ? "col-resize" : "ew-resize")
+      : tlBlockAt(e) >= 0 ? "grab" : "default";
+    return;
+  }
+  if (d.seek) { d.x = e.clientX; d.alt = e.altKey; d.moved = true; return tlSeek(e); }
+  if (d.pan) {
+    const dx = e.clientX - d.x0;
+    if (Math.abs(dx) > 3) { d.moved = true; tlCv.style.cursor = "grabbing"; }
+    if (d.moved) {
+      TL.left = Math.min(Math.max(d.left0 - dx / tlPx(), 0), Math.max(tlDur() - TL.view, 0));
+      TL.userAt = Date.now();
+    }
+    return;
+  }
+  if (d.edge) {
+    const { s, which, partner } = d;
+    const sn = tlSnap(tlTime(e), [s, partner], e);
+    let t = sn.t;
+    if (which === "start") t = Math.min(Math.max(t, partner ? partner.start + 0.1 : 0), s.end - 0.1);
+    else t = Math.max(Math.min(t, partner ? partner.end - 0.1 : tlDur() || t), s.start + 0.1);
+    t = +t.toFixed(2);
+    d.snapT = sn.hit && t === +sn.t.toFixed(2) ? t : null;
+    if (t === s[which]) return;
+    if (!d.moved) { snap(); d.moved = true; }
+    s[which] = t;
+    pin(s, which);
+    if (partner) { partner[which === "start" ? "end" : "start"] = t; pin(partner, which === "start" ? "end" : "start"); }
+    video.currentTime = t;  // 끄는 자리의 화면을 보면서 맞추게
+    return;
+  }
+  // 블록 통째로 옮기기
+  if (!d.moved && Math.abs(e.clientX - d.x0) <= 4) return;
+  if (!d.moved) { snap(); d.moved = true; video.pause(); tlCv.style.cursor = "grabbing"; }
+  const len = d.e0 - d.s0, raw = d.s0 + tlTime(e) - d.t0;
+  const a = tlSnap(raw, [d.s], e), b = tlSnap(raw + len, [d.s], e);
+  let ns = a.hit && (!b.hit || Math.abs(a.t - raw) <= Math.abs(b.t - raw - len)) ? a.t : b.hit ? b.t - len : raw;
+  d.snapT = a.hit && ns === a.t ? a.t : b.hit && ns === b.t - len ? b.t : null;
+  ns = Math.min(Math.max(ns, 0), Math.max((tlDur() || ns + len) - len, 0));
+  d.s.start = +ns.toFixed(2);
+  d.s.end = +(ns + len).toFixed(2);
+  pin(d.s, "start", "end");
+});
+
+tlCv.addEventListener("pointerup", (e) => {
+  const d = TL.drag;
+  TL.drag = null;
+  if (!d) return;
+  if (d.seek) { if (d.playing) video.play(); return; }
+  if (d.pan) { tlCv.style.cursor = "grab"; if (!d.moved) tlSeek(e); return; }
+  if (d.body && !d.moved) {  // 블록 클릭: 그 줄 선택 + 누른 자리로 재생 위치 (Ctrl·Shift로 더 고를 때는 그대로)
+    if (!d.add) { S.sel.clear(); tlSeek(e); }
+    toggleSel(d.i);
+    document.querySelector(`.line[data-i="${d.i}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    S.userScrollAt = Date.now();
+    return;
+  }
+  if (!d.moved) return;
+  commitLine(d.s);
+  if (d.body) video.currentTime = d.s.start;
+});
+tlCv.addEventListener("pointerleave", () => { TL.hoverHead = false; });
+tlCv.addEventListener("lostpointercapture", () => { if (TL.drag && !TL.drag.moved) TL.drag = null; });
+function tlSeek(e) {
+  const sn = tlSnap(tlTime(e), [], e);
+  if (TL.drag?.seek) TL.drag.snapT = sn.hit ? sn.t : null;
+  video.currentTime = Math.min(Math.max(sn.t, 0), tlDur());
+  S.loopIdx = findIdx(video.currentTime);
+}
+
+tlCv.addEventListener("dblclick", (e) => {
+  const i = e.offsetY > TL_RULER ? tlBlockAt(e) : -1;
+  if (i >= 0) playOnce(i);
+});
+
+// 우클릭 메뉴
+tlCv.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  const i = e.offsetY > TL_RULER ? tlBlockAt(e) : -1;
+  if (i < 0) return;
+  S.sel.clear();
+  toggleSel(i);
+  const a = segs(), s = a[i], t = video.currentTime;
+  const near = (d) => { let k = i + d; while (a[k]?.kind) k += d; return a[k]; };
+  const prev = near(-1), next = near(1);
+  const merge = (o) => () => { S.sel = new Set([i, a.indexOf(o)]); renderBulk(); $("bulkMerge").click(); };
+  const at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) };
+  openMenu(at, [
+    isEdited(s) ? { label: "고친 대사에 맞춰 시간 맞추기", fn: () => $("bulkRedo").click() }
+                : { label: "이 구간 다시 인식", fn: () => $("bulkRedo").click() },
+    "hr",
+    { label: "시작을 재생 위치로 (I)", fn: () => setEdge("start") },
+    { label: "끝을 재생 위치로 (O)", fn: () => setEdge("end") },
+    ...(t > s.start + 0.1 && t < s.end - 0.1 ? [{ label: "재생 위치에서 나누기", fn: () => splitLine(i, t) }] : []),
+    ...(prev && prev.speaker === s.speaker ? [{ label: "앞 대사와 합치기", fn: merge(prev) }] : []),
+    ...(next && next.speaker === s.speaker ? [{ label: "뒤 대사와 합치기", fn: merge(next) }] : []),
+    ...(s.fix?.start || s.fix?.end ? [{ label: "손으로 맞춘 시간 고정 풀기", fn: () => {
+      snap(); delete s.fix; setDirty(true); toast("이제 다시 인식하면 이 대사 시간도 새로 맞춰요");
+    } }] : []),
+    "hr",
+    { label: "이 대사 지우기", fn: () => deleteRows([i]), cls: "danger" },
+  ]);
+});
+
+tlCv.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  TL.userAt = Date.now();
+  if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    TL.left += ((e.deltaX || e.deltaY) / 100) * TL.view * 0.15;
+  } else {
+    const at = tlTime(e), f = e.deltaY > 0 ? 1.25 : 0.8;
+    TL.view = Math.min(Math.max(TL.view * f, 2), Math.max(tlDur(), 10));
+    TL.left = at - (at - TL.left) * f;  // 마우스 아래 시간은 그대로
+  }
+  TL.left = Math.min(Math.max(TL.left, 0), Math.max(tlDur() - TL.view, 0));
+}, { passive: false });
+
+function tlDraw() {
+  const w = tlCv.clientWidth, h = tlCv.clientHeight, dpr = devicePixelRatio;
+  if (!w || !h) return;
+  if (tlCv.width !== Math.round(w * dpr) || tlCv.height !== Math.round(h * dpr)) {
+    tlCv.width = Math.round(w * dpr);
+    tlCv.height = Math.round(h * dpr);
+  }
+  const g = tlCtx, px = w / TL.view, now = video.currentTime, dur = tlDur();
+  // 재생 위치가 움직이다 화면 밖으로 나가면 따라간다. 멈춰 있을 때 넘겨 본 화면은 그대로 둔다
+  const moving = now !== TL.lastNow;
+  TL.lastNow = now;
+  if (moving && !TL.drag && Date.now() - TL.userAt > 1500 && (now < TL.left || now > TL.left + TL.view * 0.92)) {
+    TL.left = Math.min(Math.max(now - TL.view * 0.1, 0), Math.max(dur - TL.view, 0));
+  }
+  // 바늘을 가장자리까지 끌면 화면이 그쪽으로 넘어간다
+  const sd = TL.drag;
+  if (sd?.seek) {
+    const r = tlCv.getBoundingClientRect(), dir = sd.x < r.left + 24 ? -1 : sd.x > r.right - 24 ? 1 : 0;
+    if (dir) {
+      TL.left = Math.min(Math.max(TL.left + dir * TL.view * 0.02, 0), Math.max(dur - TL.view, 0));
+      TL.userAt = Date.now();
+      tlSeek({ clientX: Math.min(Math.max(sd.x, r.left), r.right), altKey: sd.alt });
+    }
+  }
+  const x = (t) => (t - TL.left) * px;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = "#16161a";
+  g.fillRect(0, 0, w, h);
+
+  // 눈금
+  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => s * px >= 70) || 1200;
+  g.fillStyle = "#212125";
+  g.fillRect(0, 0, w, TL_RULER);
+  g.font = "10px Consolas, monospace";
+  g.textBaseline = "middle";
+  for (let t = Math.floor(TL.left / step) * step; t < TL.left + TL.view; t += step) {
+    const X = Math.round(x(t)) + 0.5;
+    g.fillStyle = "#36363c";
+    g.fillRect(X, TL_RULER - 5, 1, 5);
+    g.fillStyle = "#7d7d87";
+    g.fillText(fmt(t).replace(/\.0$/, ""), X + 3, TL_RULER / 2);
+  }
+
+  // 파형
+  const mid = (TL_RULER + h) / 2, amp = (h - TL_RULER) / 2 - 3;
+  if (TL.peaks) {
+    g.fillStyle = "#4a4a54";
+    const n = TL.peaks.length;
+    for (let X = 0; X < w; X++) {
+      const a = Math.floor((TL.left + X / px) * TL.rate), b = Math.max(Math.floor((TL.left + (X + 1) / px) * TL.rate), a + 1);
+      let m = 0;
+      for (let k = Math.max(a, 0); k < Math.min(b, n); k++) if (TL.peaks[k] > m) m = TL.peaks[k];
+      const hh = (m / 255) * amp;
+      if (hh > 0.3) g.fillRect(X, mid - hh, 1, hh * 2);
+    }
+  }
+
+  // 대사 블록
+  const top = TL_RULER + 4, bh = h - TL_RULER - 8;
+  g.font = "11px 'Malgun Gothic', sans-serif";
+  g.textBaseline = "top";
+  segs().forEach((s, i) => {
+    if (s.kind || s.end < TL.left || s.start > TL.left + TL.view) return;
+    const X0 = x(s.start), X1 = x(s.end), c = color(s.speaker), sel = S.sel.has(i);
+    const on = sel || i === S.active || (TL.drag && (TL.drag.s === s || TL.drag.partner === s));
+    g.globalAlpha = sel ? 0.42 : on ? 0.32 : 0.18;
+    g.fillStyle = c;
+    g.fillRect(X0, top, X1 - X0, bh);
+    g.globalAlpha = 1;
+    g.fillRect(X0, top, 2, bh);  // 시작·끝 손잡이
+    g.fillRect(X1 - 2, top, 2, bh);
+    g.fillStyle = "#fff";  // 손으로 맞춘 끝: 흰 굵은 손잡이 (다시 인식해도 그대로)
+    if (s.fix?.start) g.fillRect(X0, top, 3, bh);
+    if (s.fix?.end) g.fillRect(X1 - 3, top, 3, bh);
+    if (isMe(s.speaker)) { g.fillStyle = "#f5c542"; g.fillRect(X0, top, X1 - X0, 3); }  // 내 대사
+    if (on) { g.strokeStyle = sel ? "#fff" : c; g.lineWidth = sel ? 1.5 : 1; g.strokeRect(X0 + 0.5, top + 0.5, X1 - X0 - 1, bh - 1); }
+    if (X1 - X0 > 30) {
+      g.save();
+      g.beginPath();
+      g.rect(X0 + 4, top, X1 - X0 - 8, bh);
+      g.clip();
+      g.fillStyle = c;
+      g.fillText(spkName(s.speaker), Math.max(X0, 0) + 6, top + 4);
+      g.fillStyle = "#ececef";
+      g.fillText(s.text, Math.max(X0, 0) + 6, top + 19);
+      g.restore();
+    }
+  });
+
+  // 끄는 중: 붙은 자리 표시 + 시간
+  const d = TL.drag;
+  if (d && d.moved && (d.edge || d.body || d.seek)) {
+    if (d.snapT != null) { g.fillStyle = "#f5c542"; g.fillRect(Math.round(x(d.snapT)), TL_RULER, 1, h - TL_RULER); }
+    const label = d.seek ? fmt(now) : d.edge ? fmt(d.s[d.which]) : `${fmt(d.s.start)} ~ ${fmt(d.s.end)}`;
+    const lx = Math.min(Math.max(x(d.seek ? now : d.edge ? d.s[d.which] : d.s.start) + 6, 2), w - g.measureText(label).width - 10);
+    g.font = "11px Consolas, monospace";
+    g.fillStyle = "rgba(0,0,0,.8)";
+    g.fillRect(lx - 4, h - 20, g.measureText(label).width + 8, 16);
+    g.fillStyle = "#fff";
+    g.textBaseline = "middle";
+    g.fillText(label, lx, h - 12);
+  }
+
+  // 재생 위치: 눈금 줄에 잡을 수 있는 머리 (잡을 때·올렸을 때 밝게)
+  const P = Math.round(x(now)) + 0.5, hot = TL.hoverHead || d?.seek;
+  g.fillStyle = hot ? "#8fb6ff" : "#4b8bff";
+  g.fillRect(P - 1, 0, 2, h);
+  g.beginPath();
+  g.moveTo(P - 6, 0); g.lineTo(P + 6, 0); g.lineTo(P + 6, TL_RULER - 6); g.lineTo(P, TL_RULER); g.lineTo(P - 6, TL_RULER - 6);
+  g.fill();
+}
+
+(function loop() {
+  if (S.project && !$("editor").hidden) tlDraw();
+  requestAnimationFrame(loop);
+})();

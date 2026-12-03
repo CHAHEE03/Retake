@@ -1,0 +1,328 @@
+/* ── 내보내기 (Premiere 내보내기 창 방식): 왼쪽 미리보기, 오른쪽 형식·옵션, 아래 파일 이름·폴더 ──
+   옵션은 형식 묶음(doc=pdf·html, video, srt, txt)마다 settings.json 의 exportOpts 에 남는다.
+   newdlg.js(scrubby, esc), edit.js(withProgress), settings.js(SET) 다음에 불러온다. */
+const EXP_DEFAULT = {
+  doc: { cast: true, tips: true, dir: true, shots: true, times: false, highlight: true, breath: true, credit: true,
+         size: 15, spacing: 1.75, paper: "A4", margin: 16, range: "all" },
+  video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all" },
+  srt: { names: true, dirs: false },
+  txt: { fmt: "name", credit: true },
+};
+const EXP_GROUP = { pdf: "doc", html: "doc", video: "video", srt: "srt", txt: "txt" };
+const EXP_SUFFIX = { pdf: " 대본.pdf", html: " 대본.html", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
+const EXP_NAME = { pdf: "인쇄용", html: "웹페이지 대본", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
+
+// 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
+const EXP_UI = {
+  doc: [
+    ["sec", "내용"],
+    ["chk", "cast", "등장인물 · 배역표"], ["chk", "tips", "맨 앞에 Tip"], ["tips"], ["chk", "dir", "지문 (괄호)"],
+    ["chk", "shots", "장면 사진"], ["chk", "highlight", "내 대사 강조"], ["chk", "breath", "호흡 표시 ( / )"],
+    ["chk", "times", "대사 앞에 시간"], ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"],
+    ["sec", "범위"],
+    ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
+    ["sec", "모양"],
+    ["num", "size", "글자 크기", { min: 11, max: 24, show: (v) => v + "px" }],
+    ["num", "spacing", "줄 간격", { min: 24, max: 50, k: 20, show: (v) => (v / 20).toFixed(2) }],
+    ["sel", "paper", "용지", [["A4", "A4"], ["B5", "B5"], ["letter", "Letter"]], "pdf"],
+    ["num", "margin", "좌우 여백", { min: 6, max: 30, show: (v) => v + "mm" }, "pdf"],
+  ],
+  video: [
+    ["sec", "자막"],
+    ["num", "size", "글자 크기", { min: 10, max: 48 }],
+    ["seg", "pos", "위치", [["bottom", "아래"], ["top", "위"]]],
+    ["num", "outline", "테두리", { min: 0, max: 20, k: 5, show: (v) => (v / 5).toFixed(1) }],
+    ["chk", "names", "이름 붙이기 (이름: 대사)"],
+    ["sec", "화질"],
+    ["seg", "quality", "인코딩", [["fast", "빠름"], ["normal", "보통"], ["high", "고화질"]]],
+    ["seg", "height", "해상도", [[0, "원본"], [1080, "1080p"], [720, "720p"], [480, "480p"]]],
+    ["sec", "범위"],
+    ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄 구간"]]],
+  ],
+  srt: [["sec", "자막"], ["chk", "names", "이름 붙이기"], ["chk", "dirs", "지문 넣기"]],
+  txt: [["sec", "형식"], ["seg", "fmt", "", [["name", "이름: 대사"], ["time", "시간 이름: 대사"], ["text", "대사만"]]],
+        ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"]],
+};
+
+const EXP = { kind: "pdf", opts: structuredClone(EXP_DEFAULT), dir: "" };
+const expO = () => EXP.opts[EXP_GROUP[EXP.kind]];
+const expBase = () => S.project.title || docName().replace(/\.[a-z0-9]{2,4}$/i, "");  // 저장 안 한 작업은 영상 이름에서 확장자를 뗀다
+
+/* 범위: 고른 줄 / 내 배역 장면(내 대사 + 바로 앞 대사 = 신호) 만 남긴다. 장면 머리말은 남는 줄이 있을 때만 */
+function expSegs(range) {
+  const a = segs();
+  if (range !== "sel" && range !== "me") return a;
+  const keep = new Set();
+  a.forEach((s, i) => {
+    if (range === "sel" ? !S.sel.has(i) : s.kind || !isMe(s.speaker)) return;
+    keep.add(i);
+    if (range === "me") { let k = i - 1; while (k >= 0 && a[k].kind) k--; if (k >= 0) keep.add(k); }
+  });
+  let scene = -1;
+  a.forEach((s, i) => { if (s.kind === "scene") scene = i; else if (keep.has(i) && scene >= 0) keep.add(scene); });
+  return a.filter((_, i) => keep.has(i));
+}
+// 파이썬에 보낼 작업과 옵션
+function expJob(kind = EXP.kind, o = expO()) {
+  const proj = { ...S.project, segments: expSegs(o.range) };
+  const send = { ...o };
+  if (kind === "video") {
+    send.duration = video.duration || 0;
+    if (o.range === "sel") {
+      const ls = proj.segments.filter((s) => !s.kind);
+      if (ls.length) { send.start = Math.min(...ls.map((s) => s.start)); send.end = Math.max(...ls.map((s) => s.end)); }
+    }
+  }
+  return { proj, send };
+}
+
+/* ── 열기 ── */
+async function openExport() {
+  if (!S.project) return;
+  const saved = SET.exportOpts || {};
+  for (const g in EXP_DEFAULT) EXP.opts[g] = { ...EXP_DEFAULT[g], ...saved[g] };
+  EXP.kind = SET.exportKind || "pdf";
+  EXP.dir = await api.export_dir(S.project.media_path);
+  $("expDlg").hidden = false;
+  renderExpPresets();
+  renderExp(true);
+}
+function closeExport() { $("expDlg").hidden = true; }
+
+function renderExp(rename) {
+  for (const b of $("expKinds").children) b.classList.toggle("on", b.dataset.k === EXP.kind);
+  if (rename || !$("expName").value) $("expName").value = expBase() + EXP_SUFFIX[EXP.kind];
+  else $("expName").value = $("expName").value.replace(/( 대본| 자막)?\.(pdf|html|mp4|srt|txt)$/i, "") + EXP_SUFFIX[EXP.kind];
+  $("expDir").textContent = "📁 " + EXP.dir;
+  $("expDir").title = EXP.dir + " · 눌러서 바꾸기";
+  renderExpOpts();
+  expPreview();
+}
+
+function renderExpOpts() {
+  const box = $("expOpts"), o = expO();
+  box.innerHTML = "";
+  let sec = null;
+  for (const [type, key, label, arg, only] of EXP_UI[EXP_GROUP[EXP.kind]]) {
+    if (type === "sec") {
+      sec = document.createElement("details");
+      sec.className = "sec";
+      sec.open = true;
+      sec.innerHTML = `<summary>${key}</summary>`;
+      box.append(sec);
+      continue;
+    }
+    if (only && only !== EXP.kind) continue;
+    if (type === "tips") { if (o.tips) sec.append(expTipsBox()); continue; }
+    const row = document.createElement("div");
+    row.className = "row";
+    if (type === "chk") {
+      row.innerHTML = `<label class="chk"><input type="checkbox"> ${esc(key === "highlight" && !(S.project.me || []).length ? label + " (내 배역 없음)" : label)}</label>`;
+      const c = row.querySelector("input");
+      c.checked = !!o[key];
+      c.onchange = () => expSet(key, c.checked);
+    } else if (type === "seg") {
+      row.innerHTML = (label ? `<span class="k">${label}</span>` : "") + `<div class="seg">${arg.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>`;
+      const seg = row.querySelector(".seg");
+      seg.style.gridTemplateColumns = `repeat(${arg.length}, 1fr)`;
+      for (const b of seg.children) {
+        b.classList.toggle("on", String(o[key]) === b.dataset.v);
+        b.onclick = () => {
+          for (const x of seg.children) x.classList.toggle("on", x === b);
+          expSet(key, typeof EXP_DEFAULT[EXP_GROUP[EXP.kind]][key] === "number" ? +b.dataset.v : b.dataset.v);
+        };
+      }
+      if (key === "range") row.append(expRangeNote(o[key]));
+    } else if (type === "sel") {
+      row.innerHTML = `<span class="k">${label}</span><select>${arg.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
+      const sel = row.querySelector("select");
+      sel.value = o[key];
+      sel.onchange = () => expSet(key, sel.value);
+    } else if (type === "num") {
+      row.innerHTML = `<span class="k">${label}</span><span class="num" tabindex="0"></span>`;
+      const k = arg.k || 1;
+      scrubby(row.querySelector(".num"), {
+        min: () => arg.min, max: () => arg.max, get: () => Math.round(o[key] * k),
+        set: (v) => expSet(key, v / k, true), show: arg.show || String,
+      });
+    }
+    sec.append(row);
+  }
+}
+// Tip 글: 작업 파일에 남는다 (배역 나누기 창의 Tip 칸과 같은 값). 한 줄이 Tip 하나
+function expTipsBox() {
+  const t = document.createElement("textarea");
+  t.className = "exp-tips";
+  t.rows = 3;
+  t.spellcheck = false;
+  t.placeholder = "한 줄에 Tip 하나 (예: 내 기호를 Ctrl+F로 찾으면 내 대사만 따라가요)";
+  t.value = S.project.tips || "";
+  t.oninput = () => { S.project.tips = t.value; S.project.tipsOn = true; setDirty(true); expPreview(); };
+  t.onkeydown = (e) => e.stopPropagation();
+  return t;
+}
+// 범위 아래 한 줄: 지금 고른 줄 수 / 내 배역 수
+function expRangeNote(range) {
+  const n = expSegs(range).filter((s) => !s.kind).length;
+  const p = document.createElement("span");
+  p.className = "note";
+  p.textContent = range === "all" ? "" : n ? `대사 ${n}줄` : range === "sel" ? "대본에서 줄을 먼저 골라 주세요" : "배역 패널에서 ☆로 내 배역을 정해 주세요";
+  return p;
+}
+
+function expSet(key, value, keepOpts) {
+  expO()[key] = value;
+  expSave();
+  if (!keepOpts) renderExpOpts();
+  $("expPreset").value = "";
+  expPreview();
+}
+function expSave() { saveSetting("exportOpts", EXP.opts); }
+
+$("expKinds").onclick = (e) => {
+  const k = e.target.closest("button")?.dataset.k;
+  if (!k || k === EXP.kind) return;
+  EXP.kind = k;
+  renderExp(false);
+};
+$("expDir").onclick = async () => {
+  const d = await api.pick_folder(EXP.dir);
+  if (d) { EXP.dir = d; renderExp(false); }
+};
+$("expClose").onclick = $("expCancel").onclick = closeExport;
+$("btnExport").onclick = quickExport;
+$("btnExportMore").onclick = openExport;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("expDlg").hidden) closeExport();
+  if (e.ctrlKey && e.code === "KeyE" && S.project && !$("editor").hidden) { e.preventDefault(); e.shiftKey ? openExport() : quickExport(); }
+});
+
+/* ── 미리보기 ── */
+let expTimer = 0, expSeq = 0;
+function expPreview() {
+  clearTimeout(expTimer);
+  expTimer = setTimeout(drawExpPreview, 200);  // 숫자를 끄는 동안 너무 자주 만들지 않게
+}
+async function drawExpPreview() {
+  const view = $("expView"), seq = ++expSeq, kind = EXP.kind, o = expO();
+  const { proj, send } = expJob();
+  const lines = proj.segments.filter((s) => !s.kind);
+  if (kind === "video") {
+    view.className = "exp-view vid";
+    view.innerHTML = '<canvas></canvas><div class="sub"></div>';
+    const cv = view.querySelector("canvas"), w = video.videoWidth || 16, h = video.videoHeight || 9;
+    cv.width = 640; cv.height = Math.round(640 * h / w);
+    try { cv.getContext("2d").drawImage(video, 0, 0, cv.width, cv.height); } catch {}
+    const at = lines.find((s) => s.end >= video.currentTime) || lines[0];
+    const sub = view.querySelector(".sub");
+    sub.textContent = at ? (o.names ? spkName(at.speaker) + ": " : "") + at.text.replace(/\s*\/\s*/g, " ") : "자막 예시";
+    // 자막 크기는 영상 높이 288을 기준으로 한 값이라 미리보기 높이에 맞춰 줄인다
+    requestAnimationFrame(() => {
+      const ph = cv.getBoundingClientRect().height;
+      sub.style.fontSize = (o.size * ph / 288).toFixed(1) + "px";
+      sub.style.webkitTextStroke = `${(o.outline * ph / 288).toFixed(2)}px #000`;
+      sub.style[o.pos === "top" ? "top" : "bottom"] = (24 * ph / 288).toFixed(1) + "px";
+    });
+    const len = send.end ? send.end - (send.start || 0) : video.duration || 0;
+    $("expSum").textContent = `길이 ${fmt(len)} · ${o.height && video.videoHeight > o.height ? o.height + "p" : (video.videoHeight || "?") + "p"} · 자막 ${lines.length}줄`
+      + (video.videoWidth ? "" : " · 영상이 없는 파일은 만들 수 없어요");
+    return;
+  }
+  const r = await api.export_preview(kind, proj, S.projectPath, send);
+  if (seq !== expSeq) return;  // 그사이 옵션이 또 바뀌었다
+  if (r.error) { view.className = "exp-view"; view.textContent = r.error; return; }
+  if (r.html) {
+    view.className = "exp-view doc";
+    view.innerHTML = "<iframe sandbox title=\"미리보기\"></iframe>";
+    view.querySelector("iframe").srcdoc = r.html;
+    const shots = (r.html.match(/<figure>/g) || []).length;
+    $("expSum").textContent = `대사 ${lines.length}줄 · 사진 ${shots}장 · 약 ${Math.max(1, Math.round(r.html.length / 1024))}KB`;
+  } else {
+    view.className = "exp-view text";
+    view.innerHTML = "<pre></pre>";
+    view.firstChild.textContent = r.text.split("\n").slice(0, 80).join("\n");
+    $("expSum").textContent = `${lines.length}줄`;
+  }
+}
+
+/* ── 내보내기 ── */
+async function doExport(kind, o, path) {
+  const { proj, send } = expJob(kind, o);
+  if (!proj.segments.some((s) => !s.kind)) return toast(o.range === "me" ? "내 배역 대사가 없어요" : "내보낼 대사가 없어요", true);
+  const run = (overwrite) => api.export_to(kind, proj, S.projectPath, send, path, overwrite);
+  const stage = { pdf: "PDF 만드는 중", video: "자막 입히는 중" }[kind];
+  const wrap = (overwrite) => stage ? withProgress(baseName(path), stage, () => run(overwrite)) : run(overwrite);
+  let r = await wrap(false);
+  if (r.exists) {
+    if (!confirm(`${baseName(path)} 파일이 이미 있어요. 바꿀까요?`)) return;
+    r = await wrap(true);
+  }
+  if (r.error) return toast(r.error, true);
+  closeExport();
+  toast(`${baseName(r.path)} 파일로 내보냈어요`, false, { label: "폴더 열기", fn: () => api.open_folder(r.path) });
+}
+$("expGo").onclick = () => {
+  let name = $("expName").value.trim().replace(/[\\/:*?"<>|]/g, "");
+  const ext = EXP_SUFFIX[EXP.kind].split(".").pop();
+  if (!name) return toast("파일 이름을 적어 주세요", true);
+  if (!name.toLowerCase().endsWith("." + ext)) name += "." + ext;
+  saveSetting("exportKind", EXP.kind);  // 창에서 고른 형식이 다음 빠른 내보내기의 기본이 된다
+  doExport(EXP.kind, expO(), EXP.dir.replace(/[\\/]$/, "") + "\\" + name);
+};
+$("expName").onkeydown = (e) => { if (e.key === "Enter") $("expGo").click(); e.stopPropagation(); };
+
+// 빠른 내보내기: 창 없이 설정의 기본 형식 + 마지막 옵션으로
+async function quickExport() {
+  if (!S.project) return;
+  const kind = SET.exportKind || "pdf", g = EXP_GROUP[kind];
+  const o = { ...EXP_DEFAULT[g], ...(SET.exportOpts || {})[g] };
+  const dir = await api.export_dir(S.project.media_path);
+  doExport(kind, o, dir.replace(/[\\/]$/, "") + "\\" + expBase() + EXP_SUFFIX[kind]);
+}
+// 버튼 글자에 기본 형식을 보여 준다
+function renderExportBtn() { $("btnExport").textContent = `${EXP_NAME[SET.exportKind] || "인쇄용"} 내보내기`; }
+renderExportBtn();
+
+/* ── 프리셋: settings.json 의 exportPresets {이름: {kind, o}} ── */
+function renderExpPresets() {
+  const ps = SET.exportPresets || {};
+  $("expPreset").innerHTML = '<option value="">사용자 설정</option>'
+    + Object.keys(ps).map((k) => `<option value="${esc(k)}">${esc(k)} · ${EXP_NAME[ps[k].kind]}</option>`).join("");
+  const cur = JSON.stringify([EXP.kind, expO()]);
+  $("expPreset").value = Object.keys(ps).find((k) => JSON.stringify([ps[k].kind, ps[k].o]) === cur) ?? "";
+  $("expPresetDel").disabled = !$("expPreset").value;
+}
+$("expPreset").onchange = () => {
+  const p = (SET.exportPresets || {})[$("expPreset").value];
+  if (!p) return;
+  EXP.kind = p.kind;
+  EXP.opts[EXP_GROUP[p.kind]] = { ...EXP_DEFAULT[EXP_GROUP[p.kind]], ...structuredClone(p.o) };
+  expSave();
+  renderExp(false);
+  $("expPreset").value = Object.keys(SET.exportPresets).find((k) => SET.exportPresets[k] === p);
+  $("expPresetDel").disabled = false;
+};
+$("expPresetSave").onclick = async () => {
+  const name = prompt("프리셋 이름 (예: 연습용 PDF 큰 글씨)", $("expPreset").value);
+  if (!name?.trim()) return;
+  await saveSetting("exportPresets", { ...(SET.exportPresets || {}), [name.trim()]: { kind: EXP.kind, o: structuredClone(expO()) } });
+  renderExpPresets();
+  toast(`프리셋 "${name.trim()}" 저장됨`);
+};
+$("expPresetDel").onclick = async () => {
+  const ps = { ...(SET.exportPresets || {}) };
+  delete ps[$("expPreset").value];
+  await saveSetting("exportPresets", ps);
+  renderExpPresets();
+};
+
+// 자체 점검: 범위 거르기
+(() => {
+  const keep = S.project, sel = S.sel;
+  S.project = { me: ["A"], segments: [{ kind: "scene", text: "1" }, { speaker: "B", text: "b" }, { speaker: "A", text: "a" },
+    { kind: "scene", text: "2" }, { speaker: "B", text: "c" }] };
+  S.sel = new Set([4]);
+  console.assert(expSegs("me").map((s) => s.text).join() === "1,b,a", "expSegs me", expSegs("me"));
+  console.assert(expSegs("sel").map((s) => s.text).join() === "2,c", "expSegs sel");
+  S.project = keep; S.sel = sel;
+})();

@@ -1,0 +1,33 @@
+# Retake
+
+영상에서 **화자별 대본**을 자동으로 만들어, 성우 지망생이 따라 읽으며 연습할 수 있게 돕는 Windows 프로그램이에요.
+
+- 영상이나 음성 파일을 넣으면 대사와 말한 사람을 나눠 `시간 | 화자 | 대사` 대본을 만들어요.
+- 대사를 누르면 그 장면부터 재생, 한 줄 반복, 멈추면 제자리로 돌아가기
+- 파형 타임라인에서 대사 시간 맞추기, 고친 대사에 맞춰 다시 인식
+- 배역 나누기 (예: 2남 1녀 `ㄱ ㄴ ㄷ`, 3남 1녀 `a) b) c) d)`)
+- 내보내기: 인쇄용(PDF), 웹페이지 대본(HTML), 자막 넣은 영상(MP4), 자막(SRT), 텍스트(TXT)
+
+## 받기 · 실행
+
+1. [Releases](https://github.com/CHAHEE03/Retake/releases)에서 `Retake.zip`을 받아 압축을 풀어요.
+2. `Retake.bat`을 더블클릭해요. 처음 실행 때 필요한 파일(파이썬, 음성 인식 모델)을 받느라 몇 분 걸려요.
+3. 영상을 창에 끌어다 놓거나 `Retake.bat` 위에 놓으면 바로 시작돼요.
+
+NVIDIA 그래픽카드(드라이버 528 이상)가 있으면 자동으로 GPU를 써서 더 빨라요.
+
+## 개발
+
+```powershell
+uv sync
+uv run python -m app.main
+```
+
+배포 zip 만들기: `powershell -ExecutionPolicy Bypass -File build\make_dist.ps1`
+(PC에 `uv`와 `ffmpeg`가 설치돼 있어야 해요.)
+
+## 오픈소스 · 면책
+
+음성 인식은 [faster-whisper](https://github.com/SYSTRAN/faster-whisper), 화자 구분은 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), 영상 처리는 [FFmpeg](https://ffmpeg.org)(GPLv3, 별도 프로그램으로 실행)를 써요. 전체 목록과 라이선스 전문은 프로그램의 **설정 › 정보**에 있어요.
+
+이 프로그램은 있는 그대로 제공되며 어떤 보증도 하지 않아요. 불러온 영상과 만든 대본·자막의 저작권은 원래 권리자에게 있으니, 개인 연습 용도로 쓰고 공개·배포할 때는 권리자의 허락을 받으세요.

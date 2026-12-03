@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retake</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M18 6.2v11.6a.8.8 0 0 1-1.25.66L9 12.66a.8.8 0 0 1 0-1.32l7.75-5.8A.8.8 0 0 1 18 6.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M6 6.2v11.6a.8.8 0 0 0 1.25.66L15 12.66a.8.8 0 0 0 0-1.32L7.25 5.54A.8.8 0 0 0 6 6.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-return" viewBox="0 0 24 24"><path d="M5 5v5h5M5.6 10A7.5 7.5 0 1 1 6 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4m0 0L7.5 8.5M12 4l4.5 4.5M4.5 14.5v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1.5M6.5 8v8M10 4.5v15M13.5 7.5v9M17 10v4M20.5 12h.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1v-8.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4.5h11l3 3V19a.5.5 0 0 1-.5.5h-13A.5.5 0 0 1 4.5 19V5a.5.5 0 0 1 .5-.5Zm3 0v5h7v-5M7.5 19.5v-6h9v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.7-1.8L20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.5 7.5 0 0 0-2.6-1.5L14 2.6h-4l-.5 2.5A7.5 7.5 0 0 0 6.9 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.5 7.5 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.5 7.5 0 0 0 2.6-1.5l2.3 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11m0-11-11 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<!-- 앱 이름과 아이콘은 Windows 제목 표시줄에 있으니 여기서는 작업 도구만 (대본 화면에서만 보임) -->
+<header class="topbar" id="topbar" hidden>
+  <nav class="actions">
+    <button class="btn ghost" id="btnHome"><svg class="ico"><use href="#i-home"/></svg>홈</button>
+    <button class="ib" id="btnSettings" title="설정 (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
+    <nav class="mbar" id="mbar"><button data-m="file">파일</button><button data-m="edit">편집</button><button data-m="play">재생</button><button data-m="help">도움말</button></nav>
+  </nav>
+  <div class="doc" id="docTitle"></div>
+  <nav class="actions">
+    <button class="ib" id="btnSaveQ" title="저장 (Ctrl+S)"><svg><use href="#i-save"/></svg></button>
+    <button class="ib" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled><svg><use href="#i-undo"/></svg></button>
+    <button class="ib" id="btnRedo" title="다시 하기 (Ctrl+Y)" disabled><svg><use href="#i-redo"/></svg></button>
+    <span class="save-state" id="saveState"></span>
+    <div class="split" id="exportSplit">
+      <button class="btn primary" id="btnExport" title="설정의 기본 형식으로 바로 저장 (Ctrl+E)">내보내기</button>
+      <button class="btn primary" id="btnExportMore" title="형식·옵션 고르기 (Ctrl+Shift+E)"><svg class="ico sm"><use href="#i-chev"/></svg></button>
+    </div>
+  </nav>
+</header>
+
+<!-- 홈 -->
+<main class="home" id="home">
+  <aside class="rail">
+    <button class="btn primary rail-new" id="homeNew"><svg class="ico"><use href="#i-plus"/></svg>새로 만들기</button>
+    <button class="rail-item" id="homeOpen"><svg class="ico"><use href="#i-folder"/></svg>작업 열기</button>
+    <button class="rail-item" id="homeSettings"><svg class="ico"><use href="#i-gear"/></svg>설정</button>
+    <div class="rail-foot">영상을 창에 끌어다 놓아도 시작돼요</div>
+  </aside>
+  <section class="home-main">
+    <div class="home-inner">
+      <header class="home-head">
+        <h1 id="homeTitle">어서 오세요</h1>
+        <p id="homeSub">영상을 넣으면 화자별 대본을 만들어 드려요.</p>
+      </header>
+
+      <div class="resume" id="resume" hidden>
+        <div class="resume-thumb" id="resumeThumb"></div>
+        <div class="resume-body">
+          <span class="eyebrow">이어서 하기</span>
+          <h2 id="resumeName"></h2>
+          <p id="resumeMeta"></p>
+          <button class="btn primary" id="resumeBtn">이어하기</button>
+        </div>
+      </div>
+
+      <div class="first" id="first" hidden>
+        <button class="first-card" id="firstNew">
+          <svg><use href="#i-plus"/></svg>
+          <b>새 대본 만들기</b>
+          <span>영상이나 음성 파일을 골라 대본을 만들어요</span>
+        </button>
+        <button class="first-card" id="firstOpen">
+          <svg><use href="#i-folder"/></svg>
+          <b>작업 파일 열기</b>
+          <span>저장해 둔 .json 작업을 불러와요</span>
+        </button>
+      </div>
+
+      <ol class="steps" id="steps" hidden>
+        <li><b>영상 넣기</b><span>연습할 장면의 영상이나 음성 파일을 넣어요</span></li>
+        <li><b>대본 만들기</b><span>대사와 화자를 자동으로 나눠 대본을 만들어요</span></li>
+        <li><b>따라 말하기</b><span>대사를 클릭해 듣고, 반복하며 연습해요</span></li>
+      </ol>
+
+      <div class="recent-head" id="recentHead" hidden><h3>최근 작업</h3><span id="recentCount"></span></div>
+      <div class="recent" id="recent"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 새로 만들기 대화상자: 왼쪽 원본, 오른쪽 설정 (Adobe 미디어 인코더 방식) -->
+<div class="modal" id="newDlg" hidden>
+  <section class="nd" role="dialog" aria-labelledby="newTitle">
+    <header class="nd-head">
+      <h2 id="newTitle">새 대본 만들기</h2>
+      <div class="nd-preset">
+        <span class="nd-k">프리셋</span>
+        <select id="ndPreset" title="자주 쓰는 설정 묶음"></select>
+        <button class="ib sm" id="ndPresetSave" title="지금 설정을 프리셋으로 저장"><svg><use href="#i-save"/></svg></button>
+        <button class="ib sm" id="ndPresetDel" title="이 프리셋 지우기"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <button class="ib" id="newClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button>
+    </header>
+    <div class="nd-body">
+      <!-- 원본 -->
+      <div class="nd-src">
+        <div class="nd-pane-t">원본</div>
+        <div class="drop" id="drop">
+          <svg class="drop-ico"><use href="#i-upload"/></svg>
+          <p class="drop-title">영상이나 음성 파일을<br>여기에 끌어다 놓으세요</p>
+          <p class="drop-sub">mp4 · mkv · avi · mov · mp3 · wav</p>
+          <button class="btn" id="btnPick">파일 선택</button>
+        </div>
+        <div class="src" id="src" hidden>
+          <div class="src-thumb" id="srcThumb"><svg><use href="#i-wave"/></svg></div>
+          <p class="src-name" id="srcName"></p>
+          <dl class="src-info" id="srcInfo"></dl>
+          <p class="src-warn" id="srcWarn" hidden></p>
+          <button class="btn sm" id="btnRepick">다른 파일…</button>
+        </div>
+      </div>
+      <!-- 설정 -->
+      <div class="nd-set">
+        <details class="sec" open>
+          <summary>인식</summary>
+          <div class="row"><span class="k">언어</span>
+            <select id="ndLang"><option value="ko">한국어</option><option value="auto">자동 감지</option><option value="ja">일본어</option><option value="en">영어</option></select></div>
+          <div class="row"><span class="k">정확도</span>
+            <div class="seg" id="ndQuality" role="radiogroup"><button data-v="빠름">빠름</button><button data-v="보통">보통</button><button data-v="정확">정확</button></div></div>
+        </details>
+        <details class="sec" open>
+          <summary>화자</summary>
+          <div class="row"><span class="k">화자 수</span><span class="num" id="ndSpeakers" tabindex="0"></span>
+            <span class="note">끌어서 바꾸기 · 0이면 자동</span></div>
+        </details>
+        <details class="sec" open>
+          <summary>배역 구성 <span class="note">대본을 만든 뒤 배역까지 자동으로 나눠요 · 나중에 정해도 돼요</span></summary>
+          <div class="rd-list" id="ndReaders"></div>
+          <button class="btn ghost sm" id="ndAddReader">+ 구성 추가</button>
+        </details>
+      </div>
+    </div>
+    <footer class="nd-foot">
+      <span class="nd-est" id="ndEst">대본은 문서\Retake 에 자동 저장돼요</span>
+      <button class="btn" id="ndCancel">취소</button>
+      <button class="btn primary" id="btnConvert" disabled>대본 만들기</button>
+    </footer>
+  </section>
+</div>
+
+<!-- 설정: 왼쪽 항목, 오른쪽 내용 (Adobe 환경 설정 방식). 바꾸면 바로 저장 -->
+<div class="modal" id="setDlg" hidden>
+  <section class="nd prefs" role="dialog" aria-labelledby="setTitle">
+    <header class="nd-head"><h2 id="setTitle">설정</h2>
+      <button class="ib" id="setClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
+    <div class="nd-body">
+      <nav class="prefs-nav" id="setNav">
+        <button data-p="general" class="on">일반</button>
+        <button data-p="export">내보내기</button>
+        <button data-p="keys">단축키</button>
+        <button data-p="about">정보</button>
+      </nav>
+      <div class="nd-set">
+        <div class="prefs-page" data-p="general">
+          <div class="row"><span class="k">시작할 때</span>
+            <div class="seg" id="setStartup" data-key="startup"><button data-v="home">홈 화면</button><button data-v="last">마지막 작업 열기</button></div></div>
+        </div>
+        <div class="prefs-page" data-p="export" hidden>
+          <div class="row"><span class="k">기본 형식</span>
+            <select id="setKind" data-key="exportKind">
+              <option value="pdf">인쇄용 (.pdf)</option><option value="html">웹페이지 대본 (.html)</option>
+              <option value="video">자막 넣은 영상 (.mp4)</option><option value="srt">자막 파일 (.srt)</option><option value="txt">텍스트 (.txt)</option>
+            </select>
+            <span class="note">내보내기 버튼을 누르면 이 형식으로 바로 저장돼요</span></div>
+          <div class="row"><span class="k">저장 위치</span>
+            <div class="seg" id="setDir" data-key="exportDir"><button data-v="media">영상 옆</button><button data-v="docs">문서\Retake</button><button data-v="last">마지막 위치</button></div></div>
+        </div>
+        <div class="prefs-page" data-p="keys" hidden><ul class="keys" id="keysList"></ul></div>
+        <div class="prefs-page about" data-p="about" hidden id="about"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- 내보내기: 왼쪽 미리보기, 오른쪽 형식·옵션 (Premiere 내보내기 방식) -->
+<div class="modal" id="expDlg" hidden>
+  <section class="nd exp" role="dialog" aria-labelledby="expTitle">
+    <header class="nd-head">
+      <h2 id="expTitle">내보내기</h2>
+      <div class="nd-preset">
+        <span class="nd-k">프리셋</span>
+        <select id="expPreset" title="자주 쓰는 내보내기 설정"></select>
+        <button class="ib sm" id="expPresetSave" title="지금 설정을 프리셋으로 저장"><svg><use href="#i-save"/></svg></button>
+        <button class="ib sm" id="expPresetDel" title="이 프리셋 지우기"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <button class="ib" id="expClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button>
+    </header>
+    <div class="nd-body">
+      <div class="nd-src exp-prev">
+        <div class="nd-pane-t">미리보기</div>
+        <div class="exp-view" id="expView"></div>
+        <p class="exp-sum" id="expSum"></p>
+      </div>
+      <div class="nd-set">
+        <div class="exp-kinds" id="expKinds" role="radiogroup">
+          <button data-k="pdf"><b>인쇄용</b><span>PDF</span></button>
+          <button data-k="html"><b>웹페이지 대본</b><span>HTML</span></button>
+          <button data-k="video"><b>자막 영상</b><span>MP4</span></button>
+          <button data-k="srt"><b>자막 파일</b><span>SRT</span></button>
+          <button data-k="txt"><b>텍스트</b><span>TXT</span></button>
+        </div>
+        <div id="expOpts"></div>
+      </div>
+    </div>
+    <footer class="nd-foot exp-foot">
+      <span class="nd-k">파일</span>
+      <input id="expName" spellcheck="false">
+      <button class="btn ghost sm exp-dir" id="expDir" title="저장할 폴더 바꾸기"></button>
+      <span class="grow"></span>
+      <button class="btn" id="expCancel">취소</button>
+      <button class="btn primary" id="expGo">내보내기</button>
+    </footer>
+  </section>
+</div>
+
+<!-- 대본 화면 -->
+<main class="editor" id="editor" hidden>
+  <section class="panel p-player">
+    <header class="panel-head"><span>미리보기</span><span class="head-meta" id="mediaMeta"></span></header>
+    <div class="stage">
+      <video id="video" preload="auto"></video>
+      <div class="caption" id="caption" hidden></div>
+      <div class="audio-only" id="audioOnly" hidden><svg><use href="#i-wave"/></svg><span>음성 파일</span></div>
+      <div class="video-msg" id="videoMsg" hidden><p id="videoMsgText"></p><button class="btn" id="btnRelink" hidden>영상 다시 찾기</button></div>
+    </div>
+    <div class="scrub" id="scrub"><div class="scrub-segs" id="scrubSegs"></div><div class="scrub-fill" id="scrubFill"></div><div class="scrub-head" id="scrubHead"></div></div>
+    <div class="transport">
+      <div class="tc"><span id="tcNow">00:00.0</span><span class="tc-sep">/</span><span id="tcDur">00:00.0</span></div>
+      <div class="tp-main">
+        <button class="ib" id="btnPrev" title="이전 대사 (↑)"><svg><use href="#i-prev"/></svg></button>
+        <button class="ib play" id="btnPlay" title="재생 / 일시정지 (Space)"><svg><use href="#i-play" id="playIcon"/></svg></button>
+        <button class="ib" id="btnNext" title="다음 대사 (↓)"><svg><use href="#i-next"/></svg></button>
+      </div>
+      <div class="tp-side">
+        <button class="btn sm" id="btnAddHere" title="멈춘 위치에 대사 추가 (N) · ←→ 로 0.1초씩 조절">+ 여기에 대사</button>
+        <button class="ib toggle txtbtn" id="btnCaption" title="영상 위 자막 (C)">자막</button>
+        <button class="ib toggle" id="btnReturn" title="멈추면 재생을 시작한 곳으로 돌아가기 (R)"><svg><use href="#i-return"/></svg></button>
+        <button class="ib toggle" id="btnLoop" title="이 대사 반복 (L)"><svg><use href="#i-loop"/></svg></button>
+        <button class="ib toggle" id="btnMute" title="음소거 (M)"><svg><use href="#i-vol" id="muteIcon"/></svg></button>
+      </div>
+    </div>
+    <div class="tl" id="tl" title="블록 끝 끌기: 시간 맞추기 (Shift: 혼자만, Alt: 안 붙음) · 블록 끌기: 통째로 이동 · 더블클릭: 재생 · 우클릭: 메뉴 · 눈금 줄 끌기: 좌우 이동 · 휠: 확대·축소 · 고른 대사 Alt+←→: 시작, Ctrl+←→: 끝 0.05초씩"><canvas id="tlCanvas"></canvas></div>
+    <div class="now" id="now">
+      <span class="chip" id="nowChip"></span>
+      <p class="now-text" id="nowText"></p>
+    </div>
+  </section>
+
+  <section class="panel p-speakers">
+    <header class="panel-head"><span>배역</span><span class="head-meta">☆ 내 배역 · 이름을 바꾸면 모든 줄에 적용돼요</span>
+      <button class="btn ghost sm head-btn" id="btnCast" title="제목, 읽는 사람 수, 배역 자동 배정">배역 나누기</button></header>
+    <div class="spk-list" id="spkList"></div>
+  </section>
+
+  <section class="panel p-script">
+    <header class="panel-head"><span>대본</span><span class="head-meta" id="lineCount"></span>
+      <label class="search head-btn" title="대사·지문·이름 검색 (Ctrl+F) · Enter 다음, Shift+Enter 이전, Esc 지우기">
+        <svg><use href="#i-search"/></svg><input id="findIn" placeholder="검색" spellcheck="false" autocomplete="off">
+        <span class="find-cnt" id="findCnt"></span>
+        <button class="ib xs flip" id="findPrev" title="이전 (Shift+Enter)" hidden><svg><use href="#i-chev"/></svg></button>
+        <button class="ib xs" id="findNext" title="다음 (Enter)" hidden><svg><use href="#i-chev"/></svg></button>
+        <button class="ib xs" id="findClose" title="지우기 (Esc)" hidden><svg><use href="#i-x"/></svg></button>
+      </label>
+      <button class="btn ghost sm" id="btnAutoShot" title="장면이 바뀌는 곳마다 사진을 자동으로 넣어요">장면 자동 캡처</button></header>
+    <div class="bulkbar" id="bulkBar" hidden>
+      <b id="bulkCnt"></b>
+      <button class="btn sm" id="bulkSpk">화자 바꾸기</button>
+      <button class="btn sm" id="bulkDir">지문 넣기</button>
+      <button class="btn sm" id="bulkMerge" title="같은 화자 줄을 한 줄로">한 줄로 합치기</button>
+      <button class="btn sm" id="bulkRedo" title="고른 구간만 더 정확한 모델로 다시 인식해요">다시 인식</button>
+      <button class="btn sm danger" id="bulkDel">지우기</button>
+      <button class="btn ghost sm" id="bulkClear">선택 해제</button>
+    </div>
+    <div class="cols"><span>#</span><span>시간</span><span>화자</span><span>대사<em>클릭 재생 · 더블클릭 수정 · 대사에 / 를 넣으면 호흡 표시</em></span></div>
+    <div class="lines" id="lines"></div>
+  </section>
+</main>
+
+<div class="status" id="status">
+  <span id="statusLeft">준비됨</span>
+  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 여기에 대사 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 <kbd>L</kbd> 반복 <kbd>C</kbd> 자막 <kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
+</div>
+
+<!-- 시작 화면: 소개 슬라이드 + 구성 요소 검사 · 빠진 모델 내려받기 -->
+<div class="setup" id="setup">
+  <section class="setup-card">
+    <div class="splash-brand"><img src="logo.png" alt=""><span>Retake</span></div>
+    <div class="slides" id="slides">
+      <figure class="slide">
+        <div class="art"><div class="art-badge"><svg><use href="#i-upload"/></svg></div><div class="mk"><div class="mk-row"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
+        <figcaption><b>영상을 넣으면 대본이 완성돼요</b><span>대사와 말한 사람을 알아서 나눠 적어줘요</span></figcaption>
+      </figure>
+      <figure class="slide">
+        <div class="art"><div class="art-badge"><svg><use href="#i-play"/></svg></div><div class="mk"><div class="mk-row"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row on"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
+        <figcaption><b>대사를 누르면 그 장면부터</b><span>클릭 한 번으로 해당 장면을 바로 재생해요</span></figcaption>
+      </figure>
+      <figure class="slide">
+        <div class="art"><div class="art-badge"><svg><use href="#i-loop"/></svg></div><div class="mk"><div class="mk-row"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row on"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
+        <figcaption><b>한 대사만 계속 반복</b><span>L 키로 구간 반복하며 따라 읽어 보세요</span></figcaption>
+      </figure>
+      <figure class="slide">
+        <div class="art"><div class="art-badge"><svg><use href="#i-wave"/></svg></div><div class="mk"><div class="mk-row on"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
+        <figcaption><b>화자 이름 바꾸고 내보내기</b><span>SRT · TXT 자막 파일로 저장할 수 있어요</span></figcaption>
+      </figure>
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="setup-need" id="setupNeed" hidden>
+      <h2 id="setupTitle">처음 한 번만 준비할게요</h2>
+      <p class="setup-desc" id="setupDesc"></p>
+    </div>
+    <div class="setup-now"><span id="setupNow">구성 요소 확인 중…</span><b id="setupPct"></b></div>
+    <div class="bar"><div class="bar-fill" id="setupBar"></div></div>
+    <p class="setup-foot" id="setupFoot"></p>
+    <button class="linkbtn" id="setupMore" hidden>자세히 보기</button>
+    <ul class="setup-list" id="setupList" hidden></ul>
+    <button class="btn primary big" id="setupRetry" hidden>다시 시도</button>
+  </section>
+</div>
+
+<!-- 배역 나누기 -->
+<div class="modal" id="castDlg" hidden>
+  <section class="cast-card">
+    <header class="dlg-head"><h2>배역 나누기</h2><button class="ib" id="castClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
+    <label class="opt"><span class="opt-label">대본 제목</span><input id="castTitle" spellcheck="false"></label>
+    <div class="opt"><span class="opt-label">읽는 인원 구성 · 여러 개 만들면 대본에 기호가 "ㄱa)" 처럼 같이 붙어요</span>
+      <div class="cast-tabs" id="castTabs"></div></div>
+    <div class="cast-body" id="castBody">
+      <div class="cast-row">
+        <label class="opt"><span class="opt-label">남</span><select id="castMen"></select></label>
+        <label class="opt"><span class="opt-label">여</span><select id="castWomen"></select></label>
+        <label class="opt"><span class="opt-label">기호</span><select id="castStyle"></select></label>
+      </div>
+      <ul class="cast-prev" id="castPrev"></ul>
+      <details class="cast-each"><summary>배역마다 직접 정하기</summary><ul class="cast-pick" id="castPick"></ul></details>
+      <p class="hint">자동 배정은 성별을 맞추고, 바로 주고받는 배역은 다른 사람에게, 대사 양은 비슷하게 나눠요.</p>
+      <div class="cast-btns"><button class="btn ghost danger" id="castDel">이 구성 빼기</button><span class="grow"></span><button class="btn" id="castAuto">자동 배정</button></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="tipsOn"> 대본 문서 맨 앞에 Tip 넣기</label>
+    <textarea id="tipsText" rows="3" spellcheck="false" placeholder="한 줄에 Tip 하나"></textarea>
+    <div class="cast-btns"><span class="grow"></span><button class="btn primary" id="castOk">적용</button></div>
+  </section>
+</div>
+
+<datalist id="dirList">
+  <option value="웃으며"><option value="화나서"><option value="울먹이며"><option value="속삭이듯">
+  <option value="놀라서"><option value="한숨"><option value="비꼬듯"><option value="다급하게">
+  <option value="혼잣말"><option value="크게 숨 들이쉬고"><option value="N"><option value="E"><option value="F">
+  <option value="OL"><option value="동시에"><option value="회상"><option value="멀리서"><option value="작게">
+</datalist>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="progress-card">
+    <p class="pc-file" id="pcFile"></p>
+    <p class="pc-stage" id="pcStage">준비 중</p>
+    <div class="bar"><div class="bar-fill" id="pcBar"></div></div>
+    <p class="pc-pct" id="pcPct">0%</p>
+  </div>
+</div>
+
+<div class="popover" id="spkMenu" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+<script src="edit.js"></script>
+<script src="timeline.js"></script>
+<script src="newdlg.js"></script>
+<script src="settings.js"></script>
+<script src="exportdlg.js"></script>
+<script src="menubar.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# 파이썬 환경 · 캐시
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 빌드 결과 (배포 zip은 GitHub Releases로)
+dist/
+build/*.zip
+
+# 빌드할 때 넣는 외부 프로그램
+app/resources/ffmpeg.exe
+app/resources/ffmpeg-LICENSE.txt
+uv.exe
+uvw.exe
+
+# 내 로컬 파일: 영상·음성, 작업 파일, 설정, 비밀 값
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.wmv
+*.webm
+*.m4v
+*.mp3
+*.wav
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.srt
+*.pdf
+.env
+.env.*
+settings.json
+recent.json
+*.log
+
+# 편집기 · OS
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini

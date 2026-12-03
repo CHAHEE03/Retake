@@ -1,0 +1,1008 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+// window.pywebview.api.<이름>() 을 api.<이름>() 으로
+const api = new Proxy({}, { get: (_, name) => (...args) => window.pywebview.api[name](...args) });
+const COLORS = ["#4b8bff", "#ff8a4c", "#3ecf8e", "#e26bd6", "#f5c542", "#4cc9f0", "#ff6b81", "#a78bfa"];
+const LANG_NAMES = { ko: "한국어", en: "영어", ja: "일본어", zh: "중국어" };
+
+const S = {
+  file: null,          // 시작 화면에서 고른 파일
+  project: null,       // { version, media_path, language, speakers, segments }
+  projectPath: null,   // 저장한 적 있으면 그 경로 (다음 저장은 묻지 않음)
+  dirty: false,
+  active: -1,          // 지금 재생 중인 줄
+  loopIdx: -1,         // 반복할 줄
+  loop: false,
+  triedPreview: false,
+  userScrollAt: 0,
+  shotBase: "",        // 캡처 이미지 주소 앞부분 (토큰 포함)
+  shotVer: {},         // 다시 캡처한 줄은 새로 불러오게
+  capturing: false,
+  sel: new Set(),      // 선택한 줄 번호 (일괄 수정용)
+  undo: [],            // 되돌리기용 이전 상태들
+};
+const KIND_NAMES = { scene: "장면", effect: "효과", music: "음악", memo: "메모" };
+const video = $("video");
+
+/* ── 작은 도우미 ── */
+function fmt(t) {
+  if (!isFinite(t) || t < 0) t = 0;
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = Math.floor(t % 60), d = Math.floor((t % 1) * 10);
+  return (h ? h + ":" : "") + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0") + "." + d;
+}
+const baseName = (p) => (p || "").split(/[\\/]/).pop();
+const segs = () => S.project.segments;
+const spkNum = (id) => parseInt(String(id).split("_").pop(), 10) || 0;
+const color = (id) => COLORS[spkNum(id) % COLORS.length];
+const spkName = (id) => S.project.speakers[id] ?? id;
+const isEdited = (s) => !s.kind && s.asr !== undefined && s.text !== s.asr;  // 사용자가 대사를 고친 줄
+const busy = () => {
+  const el = document.activeElement;
+  return el && (el.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
+};
+
+let toastTimer;
+function toast(msg, err = false, action = null) {
+  const t = $("toast");
+  t.textContent = msg;
+  if (action) {  // 예: 내보낸 뒤 '폴더 열기'
+    const b = document.createElement("button");
+    b.textContent = action.label;
+    b.onclick = () => { t.hidden = true; action.fn(); };
+    t.append(b);
+  }
+  t.classList.toggle("err", err);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), err || action ? 5000 : 2600);
+}
+
+function setChip(el, id) {
+  el.style.setProperty("--c", color(id));
+  el.textContent = spkName(id);
+  el.dataset.spk = id;
+}
+
+// 고친 내용은 잠시 뒤 자동 저장 (작업 파일 경로가 있을 때)
+let saveTimer;
+function setDirty(v) {
+  S.dirty = v;
+  if (window.pywebview) api.set_dirty(v);
+  renderTitle();
+  clearTimeout(saveTimer);
+  if (v && S.projectPath) {
+    setSaveState("변경됨");
+    saveTimer = setTimeout(() => save(true), 1200);
+  }
+}
+
+function setSaveState(text, err = false) {
+  $("saveState").textContent = text;
+  $("saveState").classList.toggle("err", err);
+}
+
+function renderTitle() {
+  const t = $("docTitle");
+  t.textContent = "";
+  if (!S.project || $("editor").hidden) return;
+  const b = document.createElement("b");
+  b.textContent = docName();
+  t.append(b);
+  if (S.dirty) {
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.title = "저장하지 않은 변경";
+    t.append(dot);
+  }
+}
+
+function confirmDiscard() {
+  return !S.dirty || confirm("저장하지 않은 변경 내용이 있어요. 저장하지 않고 넘어갈까요?");
+}
+
+function showView(name) {
+  $("home").hidden = name !== "home";
+  $("editor").hidden = name !== "editor";
+  $("topbar").hidden = name !== "editor";
+  document.querySelector(".status-keys").hidden = name !== "editor";
+  if (name === "home") {
+    video.pause();
+    loadRecent();
+  }
+  renderTitle();
+  renderStatus();
+  if (window.pywebview) api.set_title(name === "editor" && S.project ? docName() : "");
+}
+
+const docName = () => baseName(S.projectPath || S.project.media_path).replace(/\.json$/i, "");
+
+function renderStatus() {
+  const p = S.project;
+  $("statusLeft").textContent = p && !$("editor").hidden
+    ? `대사 ${p.segments.filter((x) => !x.kind).length}줄 · 화자 ${Object.keys(p.speakers).length}명 · ${LANG_NAMES[p.language] || p.language}`
+    : "준비됨";
+}
+
+/* ── 홈 ── */
+function ago(sec) {
+  const d = Date.now() / 1000 - sec;
+  if (d < 60) return "방금 전";
+  if (d < 3600) return `${Math.floor(d / 60)}분 전`;
+  if (d < 86400) return `${Math.floor(d / 3600)}시간 전`;
+  if (d < 86400 * 7) return `${Math.floor(d / 86400)}일 전`;
+  const t = new Date(sec * 1000);
+  return `${t.getFullYear()}. ${t.getMonth() + 1}. ${t.getDate()}.`;
+}
+
+function thumbEl(r, cls) {
+  const el = document.createElement("div");
+  el.className = cls;
+  if (r.thumb) {
+    el.classList.add("has");
+    el.style.backgroundImage = `url("${r.thumb}")`;
+  }
+  el.innerHTML += '<svg><use href="#i-wave"/></svg>';
+  return el;
+}
+
+async function loadRecent() {
+  const items = window.pywebview ? await api.recent_list() : [];
+  const box = $("recent");
+  box.textContent = "";
+  const top = items.find((r) => r.exists);
+  $("resume").hidden = !top;
+  $("first").hidden = !!top;
+  $("steps").hidden = !!top;
+  $("recentHead").hidden = !items.length;
+  $("recentCount").textContent = items.length ? `${items.length}개` : "";
+  $("homeTitle").textContent = top ? "다시 연습해 볼까요?" : "어서 오세요";
+  $("homeSub").textContent = top ? "마지막으로 하던 작업을 이어서 하거나 새 영상으로 시작하세요."
+                                 : "영상을 넣으면 화자별 대본을 만들어 드려요.";
+  if (top) {
+    const th = thumbEl(top, "resume-thumb");
+    $("resumeThumb").replaceWith(th);
+    th.id = "resumeThumb";
+    $("resumeName").textContent = top.name;
+    $("resumeMeta").textContent = `${ago(top.updated)} · 대사 ${top.lines}줄 · 화자 ${top.speakers}명`;
+    $("resumeBtn").onclick = () => openProjectPath(top.path);
+  }
+  for (const r of items) {
+    const card = document.createElement("div");
+    card.className = "card" + (r.exists ? "" : " missing");
+    card.tabIndex = 0;
+    card.title = r.path;
+    card.append(thumbEl(r, "thumb"));
+    const body = document.createElement("div");
+    body.className = "card-body";
+    const title = document.createElement("span");
+    title.className = "card-title";
+    title.textContent = r.name;
+    const meta = document.createElement("span");
+    meta.className = "card-meta";
+    meta.textContent = r.exists ? `${ago(r.updated)} · ${r.lines}줄 · ${r.speakers}명` : "작업 파일을 찾을 수 없어요";
+    body.append(title, meta);
+    card.append(body);
+    if (!r.exists) {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = "파일 없음";
+      card.append(badge);
+    }
+    const x = document.createElement("button");
+    x.className = "card-x";
+    x.title = "목록에서 빼기 (파일은 지우지 않아요)";
+    x.innerHTML = '<svg><use href="#i-x"/></svg>';
+    x.onclick = async (e) => { e.stopPropagation(); await api.recent_remove(r.path); loadRecent(); };
+    card.append(x);
+    const open = () => (r.exists ? openProjectPath(r.path) : toast("작업 파일이 옮겨졌거나 지워졌어요. 목록에서 빼려면 ✕를 누르세요.", true));
+    card.onclick = open;
+    card.onkeydown = (e) => { if (e.key === "Enter") open(); };
+    box.append(card);
+  }
+}
+
+$("homeNew").onclick = $("firstNew").onclick = () => openNew();
+$("homeOpen").onclick = $("firstOpen").onclick = async () => {
+  const p = await api.pick_project();
+  if (p) openProjectPath(p);
+};
+
+/* 새로 만들기 대화상자는 newdlg.js */
+
+window.onProgress = (stage, f) => {
+  $("pcStage").textContent = stage;
+  // 아직 잴 수 없는 동안(모델 불러오기, 짧은 구간)은 멈춘 0% 대신 흐르는 막대 (Adobe 방식)
+  $("pcBar").parentElement.classList.toggle("indet", f <= 0);
+  $("pcBar").style.width = f > 0 ? (f * 100).toFixed(1) + "%" : "";
+  $("pcPct").textContent = f > 0 ? Math.round(f * 100) + "%" : " ";
+};
+
+$("btnConvert").onclick = async () => {
+  if (!S.file) return;
+  closeNew();
+  $("pcFile").textContent = baseName(S.file);
+  onProgress("준비 중", 0);
+  // 작업 화면을 먼저 띄우고(영상까지) 그 위에 흐린 막을 덮어 진행 상황을 보여 준다
+  openProject({ version: 1, media_path: S.file, speakers: {}, segments: [] }, null);
+  $("overlay").classList.add("soft");
+  $("overlay").hidden = false;
+  let r;
+  try {
+    r = await api.transcribe(S.file, String(NEW.speakers), NEW.quality, NEW.lang);
+  } finally {
+    $("overlay").hidden = true;
+    $("overlay").classList.remove("soft");
+  }
+  if (r.error && !r.project) { showView("home"); return toast(r.error, true); }
+  S.undo = [];
+  openProject(r.project, r.path || null);
+  const cast = applyNewSchemes(NEW.schemes);  // 미리 고른 읽는 인원대로 배역까지
+  setDirty(!r.path || cast);
+  if (r.path && !cast) setSaveState("저장됨");
+  if (r.error) toast(r.error, true);
+  else toast(`대본을 만들었어요 · 문서\\Retake 에 저장됨`);
+};
+
+// 파일 놓기: 전체 경로는 파이썬(pywebview)이 받아서 onDropFiles 로 넘겨준다
+for (const ev of ["dragenter", "dragover"]) {
+  document.addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+}
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("drop").classList.remove("over"); });
+document.addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
+
+window.onDropFiles = (paths) => {
+  const p = paths[0];
+  if (/\.json$/i.test(p)) return openProjectPath(p);
+  if (!$("overlay").hidden) return;
+  if (paths.length > 1) toast("여러 파일은 아직 한 번에 하나씩 변환해요. 첫 번째 파일을 골랐어요.");
+  openNew(p);
+};
+
+/* ── 작업 열기 / 저장 / 내보내기 ── */
+$("btnHome").onclick = async () => {
+  if (S.dirty && S.projectPath) await save(true);  // 자동 저장 대기 중이면 먼저 저장
+  if (confirmDiscard()) showView("home");
+};
+
+async function openProjectPath(path) {
+  const r = await api.load_project(path);
+  if (r.error) return toast(r.error, true);
+  if (!confirmDiscard()) return;
+  openProject(r.project, r.path);
+  setDirty(false);
+  setSaveState("저장됨");
+}
+
+async function save(auto = false) {
+  if (!S.project) return;
+  clearTimeout(saveTimer);
+  if (auto) setSaveState("저장 중…");
+  const r = await api.save_project(S.project, S.projectPath);
+  if (r.error) { setSaveState("저장 실패", true); return toast(r.error, true); }
+  if (!r.path) return;
+  S.projectPath = r.path;
+  S.dirty = false;
+  api.set_dirty(false);
+  renderTitle();
+  setSaveState("저장됨");
+  if (!auto) toast("저장했어요");
+}
+
+/* 내보내기는 exportdlg.js */
+
+/* ── 대본 화면 ── */
+function openProject(p, path) {
+  migrateCast(p);
+  S.project = p;
+  S.projectPath = path;
+  S.active = -1;
+  S.loopIdx = -1;
+  S.undo = [];
+  S.redo = [];
+  renderUndo();
+  S.triedPreview = false;
+  showView("editor");
+  renderSpeakers();
+  renderLines();
+  renderScrubSegs();
+  setActive(-1);
+  api.set_media_source(p.media_path);
+  loadMedia(p.media_path);
+  loadPeaks(p.media_path);
+}
+
+function renderLines() {
+  const box = $("lines");
+  box.textContent = "";
+  const frag = document.createDocumentFragment();
+  S.sel.clear();
+  let n = 0;
+  segs().forEach((seg, i) => {
+    const row = document.createElement("div");
+    row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isEdited(seg) ? " edited" : "");
+    row.dataset.i = i;
+    const idx = document.createElement("span");
+    idx.className = "idx";
+    idx.title = "눌러서 선택 (Shift: 범위)";
+    idx.textContent = seg.kind ? "" : ++n;
+    const time = document.createElement("span");
+    time.className = "time";
+    time.textContent = seg.kind ? "" : fmt(seg.start);
+    let chip;
+    if (seg.kind) {
+      chip = document.createElement("span");
+      chip.className = "kind";
+      chip.textContent = KIND_NAMES[seg.kind];
+    } else {
+      chip = document.createElement("button");
+      chip.className = "chip";
+      chip.title = "화자 바꾸기";
+      setChip(chip, seg.speaker);
+      if (isMe(seg.speaker)) row.classList.add("me");
+    }
+    const body = document.createElement("div");
+    body.className = "body";
+    fillBody(body, seg);
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    acts.innerHTML = (seg.kind ? "" : '<button data-act="dir" title="감정·지문 넣기">지문</button>')
+      + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
+      + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
+      + '<button data-act="more" title="줄 넣기 · 지우기">⋯</button>';
+    row.append(idx, time, chip, body, acts);
+    frag.append(row);
+  });
+  box.append(frag);
+  $("lineCount").textContent = `${n}줄`;
+  markFind();
+  renderBulk();
+  renderStatus();
+}
+
+// 대사 칸: (지문) 대사 + 캡처
+function fillBody(body, seg) {
+  body.textContent = "";
+  if (seg.dir) {
+    const d = document.createElement("span");
+    d.className = "dir";
+    d.title = "눌러서 고치기";
+    d.textContent = `(${seg.dir})`;
+    body.append(d);
+  }
+  const txt = document.createElement("p");
+  txt.className = "txt";
+  fillTxt(txt, seg.text);
+  body.append(txt);
+  if (seg.shot && S.projectPath) {
+    const box = document.createElement("div");
+    box.className = "shot";
+    const img = document.createElement("img");
+    img.src = `${S.shotBase}&p=${encodeURIComponent(S.projectPath)}&f=${encodeURIComponent(seg.shot)}&v=${S.shotVer[seg.id] || 0}`;
+    img.alt = "";
+    const x = document.createElement("button");
+    x.className = "x";
+    x.title = "캡처 빼기";
+    x.textContent = "×";
+    box.append(img, x);
+    body.append(box);
+  }
+}
+
+// "/" 는 호흡(끊어 읽기) 표시로 빨갛게
+function fillTxt(p, text) {
+  p.textContent = "";
+  text.split("/").forEach((part, k) => {
+    if (k) {
+      const b = document.createElement("span");
+      b.className = "br";
+      b.textContent = "/";
+      p.append(b);
+    }
+    p.append(part);
+  });
+}
+
+function rowBody(i) {
+  return document.querySelector(`.line[data-i="${i}"] .body`);
+}
+
+function editDir(i) {
+  const seg = segs()[i];
+  const body = rowBody(i);
+  const input = document.createElement("input");
+  input.className = "dirin";
+  input.setAttribute("list", "dirList");
+  input.placeholder = "예: 웃으며, 한숨";
+  input.value = seg.dir || "";
+  const old = body.querySelector(".dir");
+  if (old) old.replaceWith(input); else body.prepend(input);
+  input.focus();
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    const v = input.value.replace(/^\(|\)$/g, "").trim();
+    if (keep && v !== (seg.dir || "")) {
+      snap();
+      if (v) seg.dir = v; else delete seg.dir;
+      setDirty(true);
+    }
+    fillBody(body, seg);
+  };
+  input.onblur = () => finish(true);
+  input.onkeydown = (e) => {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  };
+}
+
+async function shoot(i, kind) {
+  const seg = segs()[i];
+  const inLine = S.active === i && video.currentTime >= seg.start && video.currentTime <= seg.end;
+  const t = inLine ? video.currentTime : (seg.start + seg.end) / 2;
+  const r = await api.capture(S.projectPath, { id: seg.id, start: seg.start, end: seg.end }, kind, t);
+  if (r.error) { toast(r.error, true); return false; }
+  snap();
+  seg.shot = r.file;
+  S.shotVer[seg.id] = Date.now();
+  fillBody(rowBody(i), seg);
+  setDirty(true);
+  return true;
+}
+
+$("btnAutoShot").onclick = async () => {
+  if (S.capturing || !S.project) return;
+  const targets = await api.auto_targets(segs());
+  if (!targets.length) return toast("더 넣을 장면이 없어요");
+  if (!confirm(`장면이 바뀌는 ${targets.length}곳에 사진을 넣을까요?`)) return;
+  S.capturing = true;
+  const btn = $("btnAutoShot");
+  btn.disabled = true;
+  let ok = 0;
+  for (const [n, i] of targets.entries()) {
+    btn.textContent = `캡처 중 ${n + 1}/${targets.length}`;
+    if (!(await shoot(i, "jpg"))) break;
+    ok++;
+  }
+  btn.textContent = "장면 자동 캡처";
+  btn.disabled = false;
+  S.capturing = false;
+  if (ok) toast(`${ok}곳에 사진을 넣었어요`);
+};
+
+function renderSpeakers() {
+  const box = $("spkList");
+  box.textContent = "";
+  const ids = Object.keys(S.project.speakers).sort((a, b) => spkNum(a) - spkNum(b));
+  for (const id of ids) {
+    const n = segs().filter((s) => !s.kind && s.speaker === id).length;
+    const c = castOf(id);
+    const row = document.createElement("div");
+    row.className = "spk" + (isMe(id) ? " me" : "");
+    row.style.setProperty("--c", color(id));
+    const star = document.createElement("button");
+    star.className = "star";
+    star.title = isMe(id) ? "내 배역 (눌러서 해제)" : "내 배역으로 정하기 — 대본에서 강조돼요";
+    star.textContent = isMe(id) ? "★" : "☆";
+    star.onclick = () => toggleMe(id);
+    const input = document.createElement("input");
+    input.value = spkName(id);
+    input.spellcheck = false;
+    input.onfocus = () => snap();
+    input.oninput = () => {
+      S.project.speakers[id] = input.value.trim() || id;
+      document.querySelectorAll(`[data-spk="${id}"]`).forEach((el) => (el.textContent = spkName(id)));
+      setDirty(true);
+    };
+    input.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") input.blur(); };
+    const gender = document.createElement("button");
+    gender.className = "gender";
+    gender.title = "성별 (눌러서 바꾸기)";
+    gender.textContent = c.gender || "성별";
+    gender.onclick = () => {
+      snap();
+      c.gender = { 남: "여", 여: "", "": "남" }[c.gender || ""];
+      setDirty(true);
+      renderSpeakers();
+    };
+    row.append(star, input, gender);
+    if (S.project.schemes?.length) {  // 읽는 사람 기호 (구성마다 하나씩, 예: ㄱa)
+      const codes = document.createElement("button");
+      codes.className = "codes";
+      codes.title = "읽는 사람 기호 · 눌러서 배역 나누기";
+      codes.textContent = codesOf(id) ? codesOf(id) + ")" : "—";
+      codes.onclick = openCast;
+      row.append(codes);
+    }
+    const cnt = document.createElement("span");
+    cnt.className = "cnt";
+    cnt.textContent = `${n}줄`;
+    const info = document.createElement("button");
+    info.className = "info" + (c.desc ? " has" : "");
+    info.title = "인물 소개 (대본 맨 앞 등장인물에 들어가요)";
+    info.textContent = "소개";
+    info.onclick = () => openCastInfo(id, info);
+    row.append(cnt, info);
+    box.append(row);
+  }
+  renderStatus();
+}
+
+function renderScrubSegs() {
+  const box = $("scrubSegs");
+  box.textContent = "";
+  const dur = video.duration || (segs().length ? segs()[segs().length - 1].end : 0);
+  if (!dur) return;
+  for (const s of segs()) {
+    if (s.kind) continue;
+    const i = document.createElement("i");
+    i.style.left = (s.start / dur) * 100 + "%";
+    i.style.width = Math.max(((s.end - s.start) / dur) * 100, 0.15) + "%";
+    i.style.setProperty("--c", color(s.speaker));
+    box.append(i);
+  }
+}
+
+// 대본 목록 클릭: 화자 칩 → 화자 바꾸기, 그 외 → 그 줄부터 재생
+$("lines").addEventListener("click", (e) => {
+  const row = e.target.closest(".line");
+  if (!row) return;
+  const i = +row.dataset.i;
+  const chip = e.target.closest(".chip");
+  if (chip) return openSpkMenu(i, chip);
+  const act = e.target.closest(".acts button");
+  if (act) {
+    if (act.dataset.act === "dir") return editDir(i);
+    if (act.dataset.act === "more") return openRowMenu(i, act);
+    act.disabled = true;
+    shoot(i, act.dataset.act).finally(() => (act.disabled = false));
+    return;
+  }
+  if (e.target.closest(".dir")) return editDir(i);
+  if (e.target.closest(".dirin")) return;
+  if (e.target.closest(".shot .x")) {
+    snap();
+    delete segs()[i].shot;
+    fillBody(rowBody(i), segs()[i]);
+    return setDirty(true);
+  }
+  if (e.target.closest(".idx")) return toggleSel(i, e.shiftKey);
+  if (e.target.isContentEditable) return;
+  playLine(i);
+});
+$("lines").addEventListener("dblclick", (e) => {
+  const txt = e.target.closest(".txt");
+  if (!txt) return;
+  const i = +txt.closest(".line").dataset.i;
+  if (!segs()[i].kind) playOnce(i);  // 고치면서 그 대사를 한 번 듣고 끝에서 멈춘다
+  startEdit(txt, i);
+});
+$("lines").addEventListener("wheel", () => (S.userScrollAt = Date.now()), { passive: true });
+
+function startEdit(p, i) {
+  if (p.isContentEditable) return;
+  p.textContent = segs()[i].text;
+  p.contentEditable = "true";
+  p.focus();
+  const r = document.createRange();
+  r.selectNodeContents(p);
+  const sel = getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  const done = (keep) => {
+    p.removeEventListener("blur", onBlur);
+    p.removeEventListener("keydown", onKey);
+    p.contentEditable = "false";
+    const seg = segs()[i];
+    const t = p.textContent.replace(/\s+/g, " ").trim();
+    if (!t && !seg.text && !seg.kind) {  // 새로 넣고 아무것도 안 쓴 줄은 없앤다
+      S.undo.pop();
+      segs().splice(i, 1);
+      renderLines();
+      renderScrubSegs();
+      return;
+    }
+    if (keep && t && t !== seg.text) {
+      snap();
+      if (seg.asr === undefined && !seg.kind) seg.asr = seg.text;  // 처음 인식된 글을 남겨 둔다 (다시 인식 때 구분)
+      seg.text = t;
+      p.closest(".line").classList.add("edited");
+      setDirty(true);
+      if (S.active === i) $("nowText").textContent = t;
+    }
+    fillTxt(p, seg.text);
+  };
+  const onBlur = () => done(true);
+  const onKey = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); done(true); }
+    else if (e.key === "Escape") { e.preventDefault(); done(false); }
+  };
+  p.addEventListener("blur", onBlur);
+  p.addEventListener("keydown", onKey);
+}
+
+function openSpkMenu(i, anchor) {
+  const menu = $("spkMenu");
+  menu.textContent = "";
+  const seg = segs()[i];
+  const ids = Object.keys(S.project.speakers).sort((a, b) => spkNum(a) - spkNum(b));
+  // 선택한 줄들 중 하나를 눌렀으면 선택한 줄 전부 바꾼다
+  const many = S.sel.has(i) && S.sel.size > 1 ? [...S.sel].filter((k) => !segs()[k].kind) : [i];
+  const pick = (id) => {
+    snap();
+    for (const k of many) segs()[k].speaker = id;
+    menu.hidden = true;
+    renderSpeakers();
+    renderLines();
+    renderScrubSegs();
+    setActive(S.active);
+    setDirty(true);
+  };
+  for (const id of ids) {
+    const b = document.createElement("button");
+    if (id === seg.speaker) b.className = "cur";
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    setChip(chip, id);
+    b.append(chip);
+    b.onclick = () => pick(id);
+    menu.append(b);
+  }
+  menu.append(document.createElement("hr"));
+  const add = document.createElement("button");
+  add.textContent = "+ 새 화자로";
+  add.onclick = () => {
+    const n = Math.max(-1, ...ids.map(spkNum)) + 1;
+    const id = `SPEAKER_${n}`;
+    S.project.speakers[id] = `화자${ids.length + 1}`;
+    pick(id);
+  };
+  menu.append(add);
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const h = menu.offsetHeight;
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
+  menu.style.top = (r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4) + "px";
+}
+
+document.addEventListener("click", (e) => {
+  // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
+  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
+});
+
+/* ── 재생 ── */
+async function loadMedia(path) {
+  hideMsg();
+  video.removeAttribute("src");
+  $("audioOnly").hidden = true;
+  $("mediaMeta").textContent = baseName(path);
+  let r = await api.media_url(path);
+  if (r.needs_preview) {
+    S.triedPreview = true;
+    showMsg("이 형식은 바로 재생이 안 돼서 재생용 파일을 만들고 있어요…");
+    r = await api.make_preview(path);
+  }
+  if (r.error) return showMsg(r.error, !r.needs_preview && !S.triedPreview);
+  hideMsg();
+  video.src = r.url;
+}
+
+function showMsg(text, relink = false) {
+  $("videoMsgText").textContent = text;
+  $("btnRelink").hidden = !relink;
+  $("videoMsg").hidden = false;
+}
+function hideMsg() { $("videoMsg").hidden = true; }
+
+$("btnRelink").onclick = async () => {
+  const p = await api.pick_media();
+  if (!p) return;
+  S.project.media_path = p;
+  S.triedPreview = false;
+  setDirty(true);
+  loadMedia(p);
+  loadPeaks(p);
+};
+
+video.addEventListener("error", async () => {
+  if (!video.getAttribute("src") || S.triedPreview) {
+    if (video.getAttribute("src")) showMsg("이 영상은 재생할 수 없어요. 대본은 그대로 볼 수 있어요.");
+    return;
+  }
+  // 브라우저가 못 트는 형식 → 재생용 mp4를 만들어서 다시
+  S.triedPreview = true;
+  showMsg("이 형식은 바로 재생이 안 돼서 재생용 파일을 만들고 있어요…");
+  const r = await api.make_preview(S.project.media_path);
+  if (r.error) return showMsg(r.error);
+  hideMsg();
+  video.src = r.url;
+});
+
+video.addEventListener("loadedmetadata", () => {
+  $("audioOnly").hidden = video.videoWidth > 0;
+  $("tcDur").textContent = fmt(video.duration);
+  renderScrubSegs();
+});
+video.addEventListener("play", () => $("playIcon").setAttribute("href", "#i-pause"));
+video.addEventListener("pause", () => $("playIcon").setAttribute("href", "#i-play"));
+
+function findIdx(t) {
+  // 시작 시간이 t 이하인 마지막 줄 (이진 탐색)
+  const a = segs();
+  let lo = 0, hi = a.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (a[mid].start <= t + 0.02) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  while (ans > 0 && a[ans].kind) ans--;  // 장면·효과 줄이 아니라 대사 줄을 가리키게
+  return ans;
+}
+
+function setActive(i, scroll = false) {
+  const box = $("lines");
+  box.querySelector(".line.active")?.classList.remove("active");
+  S.active = i;
+  const seg = segs()[i];
+  const mine = !!seg && !seg.kind && isMe(seg.speaker);  // 내 대사 차례면 눈에 띄게
+  $("now").classList.toggle("me", mine);
+  if (!seg) {
+    $("nowChip").textContent = "";
+    $("nowText").textContent = "";
+    return;
+  }
+  if (seg.kind) $("nowChip").textContent = KIND_NAMES[seg.kind]; else setChip($("nowChip"), seg.speaker);
+  $("nowText").textContent = seg.text;
+  const row = box.children[i];
+  if (!row) return;
+  row.classList.add("active");
+  if (scroll && Date.now() - S.userScrollAt > 2500) {
+    const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.top < b.top + 40 || r.bottom > b.bottom - 40) row.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+}
+
+function playLine(i) {
+  const seg = segs()[i];
+  if (!seg) return;
+  S.loopIdx = i;
+  S.stopAt = null;
+  video.currentTime = S.playFrom = seg.start;
+  setActive(i, true);
+  video.play().catch(() => {});
+}
+
+// 한 대사만 듣고 그 끝에서 멈춘다 (반복이 켜져 있으면 반복이 먼저)
+function playOnce(i) {
+  playLine(i);
+  if (!S.loop) S.stopAt = segs()[i].end;
+}
+
+function step(d) {
+  if (!segs().length) return;
+  let i = S.active >= 0 ? S.active : findIdx(video.currentTime);
+  do i += d; while (segs()[i]?.kind);
+  if (segs()[i]) playLine(i);
+}
+
+function togglePlay() {
+  if (!video.getAttribute("src")) return;
+  if (video.paused) {
+    if (S.loop && S.loopIdx < 0 && S.active >= 0) S.loopIdx = S.active;
+    S.playFrom = video.currentTime;
+    S.stopAt = null;
+    video.play().catch(() => {});
+  } else {
+    video.pause();
+    if (S.returnOn && S.playFrom != null) video.currentTime = S.playFrom;  // 프리미어처럼: 멈추면 재생 시작한 곳으로 (↺ 켰을 때)
+  }
+}
+function toggleLoop() {
+  S.loop = !S.loop;
+  if (S.loop) S.loopIdx = S.active >= 0 ? S.active : findIdx(video.currentTime);
+  $("btnLoop").classList.toggle("on", S.loop);
+  toast(S.loop ? "지금 대사를 반복해요" : "반복을 껐어요");
+}
+function toggleMute() {
+  video.muted = !video.muted;
+  $("btnMute").classList.toggle("on", video.muted);
+  $("muteIcon").setAttribute("href", video.muted ? "#i-mute" : "#i-vol");
+}
+
+$("btnPlay").onclick = togglePlay;
+$("btnPrev").onclick = () => step(-1);
+$("btnNext").onclick = () => step(1);
+$("btnLoop").onclick = toggleLoop;
+$("btnMute").onclick = toggleMute;
+
+// 진행 막대: 누르고 끌어서 이동
+const scrub = $("scrub");
+function scrubTo(e) {
+  if (!video.duration) return;
+  const r = scrub.getBoundingClientRect();
+  video.currentTime = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * video.duration;
+  S.loopIdx = findIdx(video.currentTime);
+}
+scrub.addEventListener("pointerdown", (e) => { scrub.setPointerCapture(e.pointerId); scrubTo(e); });
+scrub.addEventListener("pointermove", (e) => { if (scrub.hasPointerCapture(e.pointerId)) scrubTo(e); });
+
+// 화면 갱신: 재생 위치, 하이라이트, 구간 반복 (timeupdate는 초당 4번뿐이라 rAF 사용)
+function tick() {
+  if (S.project && !$("editor").hidden) {
+    let t = video.currentTime;
+    if (S.loop && S.loopIdx >= 0 && !video.paused) {
+      const s = segs()[S.loopIdx];
+      if (s && !s.kind && t >= s.end) { video.currentTime = t = s.start; }
+    }
+    if (S.stopAt != null && !video.paused && t >= S.stopAt) { video.pause(); S.stopAt = null; }
+    const i = findIdx(t);
+    if (i !== S.active) setActive(i, !video.paused);
+    $("tcNow").textContent = fmt(t);
+    updateCaption(t);
+    const pct = video.duration ? (t / video.duration) * 100 + "%" : "0%";
+    $("scrubHead").style.left = pct;
+    $("scrubFill").style.width = pct;
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ── 단축키 ── */
+document.addEventListener("keydown", (e) => {
+  if (!$("overlay").hidden) return;  // 변환 중에는 뒤 화면을 건드리지 않게
+  if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); save(); return; }
+  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); }
+  if (document.querySelector(".modal:not([hidden])")) return;  // 대화상자가 떠 있으면 뒤 화면 단축키는 쉰다
+  const editing = S.project && !$("editor").hidden;
+  if (e.ctrlKey && e.code === "KeyZ" && !busy() && editing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (e.ctrlKey && e.code === "KeyY" && !busy() && editing) { e.preventDefault(); redo(); return; }
+  if (e.ctrlKey && (e.code === "KeyF" || e.code === "KeyH") && editing) { e.preventDefault(); openFind(); return; }
+  if (busy() || !editing) return;
+  if (document.activeElement?.tagName === "BUTTON") document.activeElement.blur();
+  // 한글 입력 상태에서도 되게 e.key 대신 e.code
+  if ((e.altKey || e.ctrlKey) && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
+    e.preventDefault();  // Alt+← 는 브라우저 뒤로 가기라 막는다
+    nudgeEdge(e.altKey ? "start" : "end", e.code === "ArrowLeft" ? -0.05 : 0.05);
+    return;
+  }
+  const fine = e.shiftKey ? 1 : 0.1;  // ←→ 0.1초, Shift+←→ 1초
+  const k = {
+    Space: togglePlay, ArrowUp: () => step(-1), ArrowDown: () => step(1), KeyL: toggleLoop, KeyM: toggleMute,
+    ArrowLeft: () => nudge(-fine), ArrowRight: () => nudge(fine),
+    KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyR: toggleReturn,
+  }[e.code];
+  if (k && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); }
+});
+
+/* ── 처음 실행 준비: 음성 인식 모델을 한 번에 받는다 ── */
+const SETUP_GB = { 빠름: 0.48, 보통: 1.53, 정확: 3.09, speaker: 0.03 };  // 전체 진행률 가중치
+let setupItems = [];
+
+function renderSetup() {
+  const ul = $("setupList");
+  ul.textContent = "";
+  let sum = 0, got = 0;
+  for (const it of setupItems) {
+    const f = it.ready ? 1 : it.frac || 0;
+    const w = SETUP_GB[it.key] || 0.1;
+    sum += w; got += w * f;
+    const li = document.createElement("li");
+    li.className = it.ready ? "done" : it.frac !== undefined ? "now" : "wait";
+    const ico = document.createElement("span");
+    ico.className = "ico";
+    const name = document.createElement("b");
+    name.textContent = it.label;
+    const size = document.createElement("span");
+    size.className = "size";
+    size.textContent = it.size;
+    name.append(size);
+    const st = document.createElement("span");
+    st.className = "st";
+    st.textContent = it.ready ? "완료" : it.frac !== undefined ? `${Math.floor(f * 100)}%` : "대기";
+    li.append(ico, name, st);
+    if (li.className === "now") {
+      const mini = document.createElement("div");
+      mini.className = "mini";
+      mini.innerHTML = `<i style="width:${(f * 100).toFixed(1)}%"></i>`;
+      li.append(mini);
+    }
+    ul.append(li);
+  }
+  // 막대는 전체 하나, 문구는 지금 받는 항목
+  const pct = (got / sum) * 100;
+  $("setupBar").style.width = pct.toFixed(1) + "%";
+  $("setupPct").textContent = `${Math.floor(pct)}%`;
+  const now = setupItems.find((x) => !x.ready && x.frac !== undefined) || setupItems.find((x) => !x.ready);
+  if (now) $("setupNow").textContent = `${now.label} 내려받는 중… (${setupItems.filter((x) => x.ready).length + 1}/${setupItems.length})`;
+}
+$("setupMore").onclick = () => {
+  const ul = $("setupList");
+  ul.hidden = !ul.hidden;
+  $("setupMore").textContent = ul.hidden ? "자세히 보기" : "간단히 보기";
+};
+
+window.onSetupProgress = (key, f) => {
+  const it = setupItems.find((x) => x.key === key);
+  if (!it) return;
+  it.frac = f;
+  if (f >= 1) it.ready = true;
+  renderSetup();
+};
+
+// 소개 슬라이드: 검사·다운로드 동안 넘어간다
+const slides = [...document.querySelectorAll(".slide")];
+let slideAt = 0;
+$("dots").innerHTML = slides.map(() => "<i></i>").join("");
+function showSlide(n) {
+  slides.forEach((el, i) => { el.classList.toggle("on", i === n); el.classList.toggle("past", i < n); });
+  [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i === n));
+  slideAt = n;
+}
+showSlide(0);
+const slideTimer = setInterval(() => showSlide((slideAt + 1) % slides.length), 3200);
+
+const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+function closeSplash() {
+  clearInterval(slideTimer);
+  $("setup").classList.add("out");
+  setTimeout(() => ($("setup").hidden = true), 400);
+}
+
+// 매번 켤 때 모델 파일을 검사하고, 빠진 것만 다시 받는다
+async function runSetup() {
+  const started = Date.now();
+  $("setupRetry").hidden = true;
+  $("setupFoot").classList.remove("err");
+  $("setupNow").textContent = "구성 요소 확인 중…";
+  $("setupFoot").textContent = "";
+  setupItems = await api.setup_status();
+  const missing = setupItems.filter((x) => !x.ready);
+  if (!missing.length) {
+    $("setupBar").style.width = "100%";
+    $("setupNow").textContent = "준비 완료";
+    await wait(Math.max(0, 1800 - (Date.now() - started)));  // 너무 번쩍 사라지지 않게
+    return closeSplash();
+  }
+  const first = missing.length === setupItems.length;
+  $("setupTitle").textContent = first ? "처음 한 번만 준비할게요" : "빠진 구성 요소를 다시 받을게요";
+  $("setupDesc").textContent = first
+    ? "음성 인식 모델을 내려받아요. 모두 약 5GB라 인터넷 속도에 따라 몇 분에서 수십 분 걸려요. 다 받고 나면 인터넷 없이도 쓸 수 있어요."
+    : "일부 모델 파일이 없거나 손상돼서 그것만 다시 받아요.";
+  $("setupNeed").hidden = false;
+  $("setup").classList.add("need");
+  $("setupMore").hidden = false;
+  $("setupFoot").textContent = "창을 닫아도 받은 만큼은 남아서, 다음에 이어서 받아요.";
+  renderSetup();
+  const r = await api.setup_run();
+  if (r.error) {
+    $("setupFoot").textContent = r.error;
+    $("setupFoot").classList.add("err");
+    $("setupRetry").hidden = false;
+    return;
+  }
+  setupItems.forEach((x) => (x.ready = true));
+  renderSetup();
+  $("setupNow").textContent = "준비가 끝났어요!";
+  await wait(900);
+  closeSplash();
+}
+$("setupRetry").onclick = runSetup;
+
+/* ── 시작 ── */
+// 파이썬 쪽 오류가 조용히 묻히지 않게
+window.addEventListener("unhandledrejection", (e) => {
+  console.error(e.reason);
+  toast("문제가 생겼어요. 다시 시도해 주세요.", true);
+});
+window.addEventListener("pywebviewready", async () => {
+  showView("home");
+  S.shotBase = await api.shot_base();
+  await runSetup();  // 실패하면 시작 화면에 다시 시도 버튼이 남는다
+  await loadSettings();
+  const files = await api.initial_files();
+  if (files.length) onDropFiles(files);
+  else startupOpen();
+});
+showView("home");
+$("btnSaveQ").onclick = () => save();

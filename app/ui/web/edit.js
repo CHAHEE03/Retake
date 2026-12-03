@@ -1,0 +1,749 @@
+"use strict";
+/* 대본 편집: 되돌리기, 내 배역, 줄 넣기·지우기, 여러 줄 일괄 수정, 검색, 배역 나누기.
+   app.js 다음에 불러온다 (S, segs, api 등 app.js의 것을 그대로 쓴다). */
+
+/* ── 되돌리기 (Ctrl+Z) ── */
+S.redo = [];
+function snap() {
+  S.undo.push(JSON.stringify(S.project));
+  if (S.undo.length > 60) S.undo.shift();
+  S.redo = [];
+  renderUndo();
+}
+function undo() {
+  const prev = S.undo.pop();
+  if (!prev) return toast("더 되돌릴 게 없어요");
+  S.redo.push(JSON.stringify(S.project));
+  S.project = JSON.parse(prev);
+  rerenderAll();
+  setDirty(true);
+  renderUndo();
+  toast("되돌렸어요 · 다시 하기 Ctrl+Y");
+}
+function redo() {
+  const next = S.redo.pop();
+  if (!next) return toast("다시 할 게 없어요");
+  S.undo.push(JSON.stringify(S.project));
+  S.project = JSON.parse(next);
+  rerenderAll();
+  setDirty(true);
+  renderUndo();
+}
+function renderUndo() {
+  $("btnUndo").disabled = !S.undo.length;
+  $("btnRedo").disabled = !S.redo.length;
+}
+$("btnUndo").onclick = undo;
+$("btnRedo").onclick = redo;
+
+/* ── 세밀 편집: ←→ 로 멈춘 위치 조절, N 으로 그 자리에 대사 추가, I/O 로 시작·끝 맞추기 ── */
+function nudge(d) {
+  if (!video.getAttribute("src")) return;
+  video.pause();
+  video.currentTime = Math.min(Math.max(video.currentTime + d, 0), video.duration || 1e9);
+}
+
+// 지금 고른 대사 줄 (선택한 한 줄 → 재생 중인 줄)
+function targetLine() {
+  const one = S.sel.size === 1 ? [...S.sel][0] : -1;
+  const i = one >= 0 ? one : S.active;
+  return segs()[i] && !segs()[i].kind ? i : -1;
+}
+
+function setEdge(which) {
+  const i = targetLine();
+  if (i < 0) return toast("대사 줄을 먼저 골라 주세요");
+  const s = segs()[i], t = +video.currentTime.toFixed(2);
+  if (which === "start" ? t >= s.end - 0.1 : t <= s.start + 0.1) return toast("시작은 끝보다 앞이어야 해요");
+  snap();
+  s[which] = t;
+  pin(s, which);
+  commitLine(s);
+  toast(`${which === "start" ? "시작" : "끝"}을 ${fmt(t)} 로 맞췄어요`);
+}
+
+// 사람이 손으로 맞춘 끝은 표시해 둔다 → 다시 인식해도 그 시간은 그대로 둔다
+function pin(s, ...which) {
+  s.fix = { ...s.fix };
+  for (const w of which) s.fix[w] = true;
+}
+
+// 시간을 고친 줄을 반영: 시간 순으로 다시 세우고 그 줄을 선택해 둔다
+function commitLine(s) {
+  sortSegs();
+  renderLines();
+  renderScrubSegs();
+  const i = segs().indexOf(s);
+  S.sel.clear();
+  toggleSel(i);
+  setActive(i);
+  setDirty(true);
+}
+
+// Alt+←→ 시작, Ctrl+←→ 끝을 0.05초씩 (연달아 누른 건 되돌리기 한 번으로)
+let edgeNudgeAt = 0;
+function nudgeEdge(which, d) {
+  const i = targetLine();
+  if (i < 0) return toast("대사 줄을 먼저 골라 주세요");
+  const s = segs()[i], t = +(s[which] + d).toFixed(2);
+  if (which === "start" ? t < 0 || t > s.end - 0.1 : t < s.start + 0.1) return;
+  if (Date.now() - edgeNudgeAt > 1500) snap();
+  edgeNudgeAt = Date.now();
+  s[which] = t;
+  pin(s, which);
+  video.pause();
+  video.currentTime = which === "start" ? t : Math.max(t - 0.02, s.start);  // 그 끝의 화면을 보여준다
+  commitLine(s);
+}
+
+// 재생 위치에서 한 줄을 둘로. 글은 시간 비율에 가까운 띄어쓰기에서 자른다
+function splitLine(i, t) {
+  const s = segs()[i], words = s.text.split(" ");
+  const want = ((t - s.start) / (s.end - s.start)) * s.text.length;
+  let cut = 0, best = Infinity, pos = 0;
+  for (let k = 1; k < words.length; k++) {
+    pos += words[k - 1].length + 1;
+    if (Math.abs(pos - want) < best) { best = Math.abs(pos - want); cut = k; }
+  }
+  const was = isEdited(s);
+  snap();
+  const tail = { id: Math.max(-1, ...segs().map((x) => x.id)) + 1, start: +t.toFixed(2), end: s.end,
+                 speaker: s.speaker, text: cut ? words.slice(cut).join(" ") : "" };
+  s.end = +t.toFixed(2);
+  if (cut) s.text = words.slice(0, cut).join(" ");
+  if (was) tail.asr = ""; else delete s.asr;
+  tail.fix = { start: true, ...(s.fix?.end ? { end: true } : {}) };  // 나눈 자리는 사람이 고른 시간, 끝은 원래 줄 것을 물려받는다
+  pin(s, "end");  // 고친 줄을 나누면 둘 다 고친 줄
+  if (s.dir) tail.dir = s.dir;
+  segs().splice(i + 1, 0, tail);
+  rerenderAll();
+  setDirty(true);
+  toast("둘로 나눴어요 · 글이 어긋나면 고친 뒤 [시간 맞추기]");
+}
+
+function addLineHere() {
+  if (!S.project) return;
+  video.pause();
+  const t = +video.currentTime.toFixed(2);
+  const a = segs();
+  let at = a.findIndex((s) => s.start > t + 0.001);
+  if (at < 0) at = a.length;
+  const next = a.slice(at).find((s) => !s.kind);
+  const prev = [...a.slice(0, at)].reverse().find((s) => !s.kind);
+  let end = Math.min(next ? next.start : t + 2, t + 2);
+  if (end - t < 0.3) end = t + 1;
+  let spk = prev?.speaker || next?.speaker || Object.keys(S.project.speakers)[0];
+  snap();
+  if (!spk) { spk = "SPEAKER_0"; S.project.speakers[spk] = "화자1"; }
+  const id = Math.max(-1, ...a.map((s) => s.id)) + 1;
+  a.splice(at, 0, { id, start: t, end: +end.toFixed(2), speaker: spk, text: "", asr: "", fix: { start: true } });  // 직접 쓴 줄 = 고친 줄, 시작은 사람이 고른 자리
+  renderSpeakers();
+  renderLines();
+  renderScrubSegs();
+  setActive(at, true);
+  setDirty(true);
+  const p = document.querySelector(`.line[data-i="${at}"] .txt`);
+  if (p) startEdit(p, at);
+}
+
+/* ── 영상 위 자막 (C 로 켜고 끄기) ── */
+let captionOn = true;
+try { captionOn = localStorage.getItem("caption") !== "0"; } catch {}
+function toggleCaption() {
+  captionOn = !captionOn;
+  try { localStorage.setItem("caption", captionOn ? "1" : "0"); } catch {}
+  $("btnCaption").classList.toggle("on", captionOn);
+  toast(captionOn ? "영상 위 자막을 켰어요" : "영상 위 자막을 껐어요");
+}
+$("btnCaption").onclick = toggleCaption;
+
+// ↺ (R): 켜 두면 Space로 멈출 때 재생을 시작한 곳으로 돌아간다 (오디션·프리미어의 설정과 같은 방식)
+try { S.returnOn = localStorage.getItem("return") === "1"; } catch {}
+function toggleReturn() {
+  S.returnOn = !S.returnOn;
+  try { localStorage.setItem("return", S.returnOn ? "1" : "0"); } catch {}
+  $("btnReturn").classList.toggle("on", S.returnOn);
+  toast(S.returnOn ? "멈추면 재생을 시작한 곳으로 돌아가요" : "멈춘 자리에 그대로 있어요");
+}
+$("btnReturn").onclick = toggleReturn;
+$("btnReturn").classList.toggle("on", !!S.returnOn);
+$("btnCaption").classList.toggle("on", captionOn);
+$("btnAddHere").onclick = addLineHere;
+function updateCaption(t) {
+  const s = segs()[S.active];
+  const show = captionOn && s && !s.kind && s.text && t >= s.start - 0.05 && t <= s.end + 0.3;
+  const el = $("caption");
+  if (!show) { el.hidden = true; return; }
+  if (el.dataset.id !== String(s.id) || el.dataset.t !== s.text) {
+    el.textContent = s.text.replace(/\s*\/\s*/g, " ");
+    el.dataset.id = s.id;
+    el.dataset.t = s.text;
+  }
+  el.hidden = false;
+}
+function rerenderAll() {
+  renderSpeakers();
+  renderLines();
+  renderScrubSegs();
+  setActive(Math.min(S.active, segs().length - 1));
+}
+
+/* ── 시간 순서 유지 ──
+   재생 위치 → 줄 찾기는 줄들이 시작 시간 순이어야 맞다. 시간을 고친 뒤에는 다시 줄 세운다.
+   장면·효과·음악·메모 줄은 바로 뒤 대사에 붙어서 같이 움직인다. */
+function sortSegs() {
+  const groups = [];
+  let pending = [];
+  for (const s of segs()) {
+    pending.push(s);
+    if (!s.kind) { groups.push({ t: s.start, rows: pending }); pending = []; }
+  }
+  for (const g of groups) for (const r of g.rows) if (r.kind) r.start = r.end = g.t;
+  const moved = groups.some((g, k) => k && g.t < groups[k - 1].t);
+  if (!moved) return false;
+  groups.sort((a, b) => a.t - b.t);  // 같은 시간이면 원래 순서 유지 (안정 정렬)
+  S.project.segments = [...groups.flatMap((g) => g.rows), ...pending];
+  return true;
+}
+
+/* ── 배역 정보 ── */
+function castOf(id) {
+  S.project.cast ??= {};
+  return (S.project.cast[id] ??= {});
+}
+const isMe = (id) => (S.project.me || []).includes(id);
+function toggleMe(id) {
+  snap();
+  const me = new Set(S.project.me || []);
+  me.has(id) ? me.delete(id) : me.add(id);
+  S.project.me = [...me];
+  setDirty(true);
+  renderSpeakers();
+  renderLines();
+  setActive(S.active);
+}
+
+// 화면에 붙는 작은 메뉴. items: [{label, fn, cls}] 또는 "hr"
+function openMenu(anchor, items) {
+  const menu = $("spkMenu");
+  menu.textContent = "";
+  for (const it of items) {
+    if (it === "hr") { menu.append(document.createElement("hr")); continue; }
+    const b = document.createElement("button");
+    b.textContent = it.label;
+    if (it.key) { const k = document.createElement("kbd"); k.textContent = it.key; b.append(k); }  // 메뉴 막대: 단축키
+    b.disabled = !!it.disabled;
+    if (it.cls) b.className = it.cls;
+    b.onclick = (e) => { e.stopPropagation(); menu.hidden = true; it.fn(); };
+    menu.append(b);
+  }
+  placeMenu(menu, anchor);
+}
+function placeMenu(menu, anchor) {
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const h = menu.offsetHeight;
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
+  menu.style.top = (r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4) + "px";
+}
+function openCastInfo(id, anchor) {
+  const c = castOf(id);
+  const menu = $("spkMenu");
+  menu.textContent = "";
+  const box = document.createElement("div");
+  box.className = "cast-info";
+  box.innerHTML = `<b></b><input placeholder="나이 (예: 47세)"><textarea rows="4" placeholder="인물 소개 (대본 맨 앞 등장인물에 들어가요)"></textarea>`;
+  box.querySelector("b").textContent = spkName(id);
+  const [age, desc] = [box.querySelector("input"), box.querySelector("textarea")];
+  age.value = c.age || "";
+  desc.value = c.desc || "";
+  let snapped = false;
+  const save = () => {
+    if (!snapped) { snap(); snapped = true; }
+    c.age = age.value.trim();
+    c.desc = desc.value.trim();
+    anchor.classList.toggle("has", !!c.desc);
+    setDirty(true);
+  };
+  age.oninput = desc.oninput = save;
+  box.onclick = (e) => e.stopPropagation();
+  menu.append(box);
+  placeMenu(menu, anchor);
+  desc.focus();
+}
+
+/* ── 줄 넣기 · 지우기 ── */
+const NEW_TEXT = { scene: "장소", effect: "효과음이나 상황 설명", music: "음악 제목", memo: "메모" };
+
+function openRowMenu(i, anchor) {
+  const add = (kind, after) => () => insertRow(i, kind, after);
+  openMenu(anchor, [
+    { label: "위에 장면(#) 넣기", fn: add("scene", false) },
+    { label: "위에 효과·상황(E.) 넣기", fn: add("effect", false) },
+    { label: "아래에 효과·상황(E.) 넣기", fn: add("effect", true) },
+    { label: "위에 음악(▶M.) 넣기", fn: add("music", false) },
+    { label: "아래에 음악 끝(■) 넣기", fn: () => insertRow(i, "music", true, "■") },
+    { label: "위에 메모 넣기", fn: add("memo", false) },
+    "hr",
+    { label: "이 줄 지우기", fn: () => deleteRows([i]), cls: "danger" },
+  ]);
+}
+
+function insertRow(i, kind, after, text) {
+  snap();
+  const a = segs();
+  const ref = a[i];
+  const t = after ? ref.end : ref.start;
+  const id = Math.max(-1, ...a.map((s) => s.id)) + 1;
+  const at = after ? i + 1 : i;
+  a.splice(at, 0, { id, kind, start: t, end: t, text: text || NEW_TEXT[kind] });
+  renderLines();
+  setActive(findIdx(video.currentTime));
+  setDirty(true);
+  if (!text) {
+    const p = document.querySelector(`.line[data-i="${at}"] .txt`);
+    if (p) startEdit(p, at);
+  }
+}
+
+function deleteRows(idx) {
+  if (!idx.length) return;
+  const lines = idx.filter((k) => !segs()[k].kind).length;
+  if (lines > 1 && !confirm(`대사 ${lines}줄을 지울까요? (Ctrl+Z로 되돌릴 수 있어요)`)) return;
+  snap();
+  const drop = new Set(idx);
+  S.project.segments = segs().filter((_, k) => !drop.has(k));
+  rerenderAll();
+  setDirty(true);
+  toast(`${idx.length}줄을 지웠어요 · Ctrl+Z로 되돌리기`);
+}
+
+/* ── 여러 줄 선택 → 일괄 수정 ── */
+let selAnchor = -1;
+function toggleSel(i, range) {
+  if (range && selAnchor >= 0) {
+    const [a, b] = [Math.min(selAnchor, i), Math.max(selAnchor, i)];
+    for (let k = a; k <= b; k++) S.sel.add(k);
+  } else {
+    S.sel.has(i) ? S.sel.delete(i) : S.sel.add(i);
+    selAnchor = i;
+  }
+  renderBulk();
+}
+function clearSel() {
+  if (!S.sel.size) return;
+  S.sel.clear();
+  renderBulk();
+}
+function renderBulk() {
+  document.querySelectorAll(".line.sel").forEach((r) => r.classList.remove("sel"));
+  for (const k of S.sel) document.querySelector(`.line[data-i="${k}"]`)?.classList.add("sel");
+  $("bulkBar").hidden = !S.sel.size;
+  $("bulkCnt").textContent = `${S.sel.size}줄 선택`;
+  const ls = [...S.sel].map((k) => segs()[k]).filter((s) => s && !s.kind);
+  const nEd = ls.filter(isEdited).length;
+  const allEd = ls.length && nEd === ls.length;
+  $("bulkRedo").textContent = allEd ? "시간 맞추기" : "다시 인식";
+  $("bulkRedo").title = allEd ? "고친 대사는 그대로 두고, 소리에 맞춰 시작·끝 시간만 다시 잘라요"
+    : nEd ? `안 고친 줄은 다시 인식하고, 고친 ${nEd}줄은 글을 그대로 두고 시간만 맞춰요`
+    : "이 구간을 정확 모드로 다시 인식해요";
+  if (ls.some((s) => s.fix?.start || s.fix?.end)) $("bulkRedo").title += " · 손으로 맞춘 시간(흰 손잡이)은 그대로 둬요";
+}
+const selList = () => [...S.sel].sort((a, b) => a - b);
+
+$("bulkClear").onclick = clearSel;
+$("bulkDel").onclick = () => deleteRows(selList());
+$("bulkSpk").onclick = (e) => {
+  const first = selList().find((k) => !segs()[k].kind);
+  if (first === undefined) return toast("대사 줄을 골라 주세요");
+  openSpkMenu(first, e.currentTarget);
+};
+$("bulkDir").onclick = () => {
+  const v = prompt("고른 대사 줄에 넣을 지문 (비우면 지문을 지워요)", "");
+  if (v === null) return;
+  snap();
+  const d = v.replace(/^\(|\)$/g, "").trim();
+  for (const k of selList()) {
+    const s = segs()[k];
+    if (s.kind) continue;
+    if (d) s.dir = d; else delete s.dir;
+  }
+  renderLines();
+  setDirty(true);
+};
+// 같은 화자가 이어 말한 줄들을 한 줄로 (인식이 잘게 끊었을 때)
+$("bulkMerge").onclick = () => {
+  const ks = selList().filter((k) => !segs()[k].kind);
+  if (ks.length < 2) return toast("두 줄 이상 골라 주세요");
+  if (new Set(ks.map((k) => segs()[k].speaker)).size > 1) return toast("같은 화자 줄만 합칠 수 있어요");
+  snap();
+  const a = segs();
+  const first = a[ks[0]];
+  for (const k of ks.slice(1)) {
+    if (isEdited(first) || isEdited(a[k])) first.asr = `${first.asr ?? first.text} ${a[k].asr ?? a[k].text}`.trim();
+    first.text = `${first.text} ${a[k].text}`.trim();
+    if (a[k].end >= first.end) { first.end = a[k].end; first.fix = { ...first.fix, end: a[k].fix?.end }; }
+  }
+  const drop = new Set(ks.slice(1));
+  S.project.segments = a.filter((_, k) => !drop.has(k));
+  rerenderAll();
+  setDirty(true);
+};
+
+/* ── 검색 (Ctrl+F): 대사·지문·이름에서 찾아 칠하고, Enter로 그 줄로 간다 ── */
+let hits = [], hitAt = -1;
+function openFind() { $("findIn").focus(); $("findIn").select(); }
+// 화면에 보이는 글자에서 찾는다 (그래야 칠한 곳과 센 곳이 맞다). renderLines가 다시 그릴 때마다 부른다
+function markFind() {
+  const q = $("findIn").value.trim().toLowerCase(), ranges = [];
+  hits = [];
+  document.querySelectorAll(".line.hit").forEach((r) => r.classList.remove("hit", "hit-now"));
+  if (q) for (const row of document.querySelectorAll(".line")) {
+    const w = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    let found = false;
+    for (let n; (n = w.nextNode());) {
+      if (n.parentElement.closest(".acts, .idx, .time")) continue;
+      const t = n.data.toLowerCase();
+      for (let k = t.indexOf(q); k >= 0; k = t.indexOf(q, k + q.length)) {
+        const r = new Range();
+        r.setStart(n, k); r.setEnd(n, k + q.length);
+        ranges.push(r);
+        found = true;
+      }
+    }
+    if (found) { row.classList.add("hit"); hits.push(+row.dataset.i); }
+  }
+  if (window.Highlight) CSS.highlights.set("find", new Highlight(...ranges));
+  if (hitAt >= hits.length) hitAt = -1;
+  if (hitAt >= 0) document.querySelector(`.line[data-i="${hits[hitAt]}"]`)?.classList.add("hit-now");
+  $("findCnt").textContent = !q ? "" : hits.length ? `${hitAt >= 0 ? hitAt + 1 : "-"}/${hits.length}` : "없음";
+  for (const id of ["findPrev", "findNext", "findClose"]) $(id).hidden = !q;
+}
+// 다음·이전 찾은 줄로: 대본을 그 줄로 넘기고 재생 위치도 그 대사 처음으로
+function goHit(d) {
+  if (!hits.length) return;
+  hitAt = hitAt < 0 ? (d > 0 ? 0 : hits.length - 1) : (hitAt + d + hits.length) % hits.length;
+  const i = hits[hitAt];
+  video.currentTime = segs()[i].start;
+  S.loopIdx = i;
+  S.userScrollAt = Date.now();
+  markFind();
+  document.querySelector(`.line[data-i="${i}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function clearFind() { $("findIn").value = ""; hitAt = -1; markFind(); $("findIn").blur(); }
+$("findIn").oninput = () => { hitAt = -1; markFind(); };
+$("findIn").onkeydown = (e) => {
+  if (e.isComposing) return;
+  if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); goHit(e.shiftKey ? -1 : 1); }
+  if (e.key === "ArrowUp") { e.preventDefault(); goHit(-1); }
+  if (e.key === "Escape") { e.preventDefault(); clearFind(); }
+  e.stopPropagation();
+};
+$("findNext").onclick = (e) => { e.preventDefault(); goHit(1); };
+$("findPrev").onclick = (e) => { e.preventDefault(); goHit(-1); };
+$("findClose").onclick = (e) => { e.preventDefault(); clearFind(); };
+
+/* ── 배역 나누기: 읽는 인원 구성(여러 개, 예: 2남 1녀 · 3남 1녀) → 구성마다 기호, 자동 배정 ──
+   project.schemes = [{ style: "ㄱ"|"a"|"1", men, women, solo, assign: { 화자: 기호 } }]
+   기호는 남자 먼저, 여자 다음 순서로 붙는다 (2남 1녀 ㄱ: 남 ㄱ·ㄴ, 여 ㄷ). 대본에는 모든 구성의 기호를 이어 "ㄱa)" 로 쓴다. */
+const CODE_SETS = { "ㄱ": "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌ", a: "abcdefghijkl", 1: "123456789" };
+const STYLES = ["ㄱ", "a", "1"];
+const STYLE_NAMES = { "ㄱ": "ㄱ ㄴ ㄷ", a: "a) b) c)", 1: "1) 2) 3)" };
+const DEFAULT_TIPS = "";
+const readersOf = (sc) => [...Array(sc.men).fill("남"), ...Array(sc.women).fill("여")]
+  .map((g, n) => ({ code: CODE_SETS[sc.style][n], gender: g }));
+const codeLabel = (sc, code) => (sc.style === "ㄱ" ? code : code + ")");
+const schemeName = (sc) => `${sc.men}남 ${sc.women}녀`;
+const codesOf = (id) => (S.project.schemes || []).map((sc) => sc.assign?.[id]).filter(Boolean).join("");
+
+// 예전 작업 파일(readers + cast[화자].reader 한 벌)을 구성 하나로 옮긴다
+function migrateCast(p) {
+  if (!p.schemes && p.readers?.length) {
+    const men = p.readers.filter((r) => r.gender === "남").length;
+    p.schemes = [{ style: "ㄱ", men, women: p.readers.length - men, solo: false,
+      assign: Object.fromEntries(Object.entries(p.cast || {}).filter(([, c]) => c.reader).map(([k, c]) => [k, c.reader])) }];
+  }
+  for (const c of Object.values(p.cast || {})) delete c.reader;
+  delete p.readers;
+  p.schemes ??= [];
+}
+
+function lineCount(id) {
+  return segs().filter((s) => !s.kind && s.speaker === id).length;
+}
+// 바로 주고받는 횟수 (3초 안에 화자가 바뀌면 한 번): 같은 사람이 양쪽을 읽지 않게
+function exchanges() {
+  const adj = {};
+  let prev = null;
+  for (const s of segs()) {
+    if (s.kind) continue;
+    if (prev && prev.speaker !== s.speaker && s.start - prev.end < 3) {
+      const k = [prev.speaker, s.speaker].sort().join("|");
+      adj[k] = (adj[k] || 0) + 1;
+    }
+    prev = s;
+  }
+  return (a, b) => adj[[a, b].sort().join("|")] || 0;
+}
+
+// 대사가 많은 인물부터: 성별이 맞는 사람 중 ① 주고받는 상대와 겹치지 않고 ② 지금까지 맡은 대사가 적은 사람에게.
+// solo: 대사가 가장 많은 인물을 맡은 사람은 다른 배역을 안 맡는다 (같은 성별 읽는 사람이 둘 이상일 때)
+function autoAssign(rs, ids, gender, count, solo = false, talk = () => 0) {
+  const load = Object.fromEntries(rs.map((r) => [r.code, 0]));
+  const out = {}, closed = new Set();
+  [...ids].sort((a, b) => count(b) - count(a)).forEach((id, n) => {
+    const open = rs.filter((r) => !closed.has(r.code));
+    const same = open.filter((r) => r.gender === gender(id));
+    const pool = same.length ? same : open.length ? open : rs;
+    const clash = (r) => Object.keys(out).reduce((t, o) => t + (out[o] === r.code ? talk(id, o) : 0), 0);
+    const best = pool.reduce((m, r) => {
+      const d = clash(r) - clash(m);
+      return d < 0 || (d === 0 && load[r.code] < load[m.code]) ? r : m;
+    }, pool[0]);
+    out[id] = best.code;
+    load[best.code] += count(id);
+    if (solo && n === 0 && rs.filter((r) => r.gender === best.gender).length > 1) closed.add(best.code);
+  });
+  return out;
+}
+function autoScheme(sc) {
+  const ids = Object.keys(S.project.speakers).filter((k) => lineCount(k));
+  sc.assign = autoAssign(readersOf(sc), ids, (k) => castOf(k).gender, lineCount, sc.solo, exchanges());
+}
+
+// 인원·기호 방식을 바꿀 때: 같은 성별의 몇 번째 사람이었는지로 기호를 옮긴다
+function remapScheme(sc, change) {
+  const before = readersOf(sc);
+  const slot = (rs, code) => { const r = rs.find((x) => x.code === code); return r && [r.gender, rs.filter((x) => x.gender === r.gender).indexOf(r)]; };
+  change(sc);
+  const after = readersOf(sc);
+  for (const [k, code] of Object.entries(sc.assign)) {
+    const [g, n] = slot(before, code) || [];
+    const r = after.filter((x) => x.gender === g)[n];
+    if (r) sc.assign[k] = r.code; else delete sc.assign[k];
+  }
+}
+
+let castDraft = null, castTab = 0;
+function openCast() {
+  const p = S.project;
+  castDraft = structuredClone(p.schemes || []);
+  castTab = 0;
+  for (const sel of [$("castMen"), $("castWomen")]) {
+    sel.innerHTML = Array.from({ length: 7 }, (_, n) => `<option value="${n}">${n}명</option>`).join("");
+  }
+  $("castStyle").innerHTML = STYLES.map((st) => `<option value="${st}">${STYLE_NAMES[st]}</option>`).join("");
+  $("castTitle").value = p.title || docName();
+  $("tipsOn").checked = p.tipsOn !== false;
+  $("tipsText").value = p.tips ?? DEFAULT_TIPS;
+  $("tipsText").disabled = !$("tipsOn").checked;
+  renderCast();
+  $("castDlg").hidden = false;
+}
+function renderCast() {
+  const tabs = $("castTabs");
+  tabs.textContent = "";
+  castDraft.forEach((sc, n) => {
+    const b = document.createElement("button");
+    b.className = "cast-tab" + (n === castTab ? " on" : "");
+    b.textContent = `${schemeName(sc)} · ${STYLE_NAMES[sc.style].split(" ")[0]}`;
+    b.onclick = () => { castTab = n; renderCast(); };
+    tabs.append(b);
+  });
+  const add = document.createElement("button");
+  add.className = "cast-tab add";
+  add.textContent = castDraft.length ? "+ 구성 추가" : "+ 읽는 인원 구성 만들기";
+  add.onclick = () => {
+    const style = STYLES.find((st) => !castDraft.some((sc) => sc.style === st)) || "ㄱ";
+    const sc = { style, men: 2, women: 1, solo: false, assign: {} };
+    autoScheme(sc);
+    castDraft.push(sc);
+    castTab = castDraft.length - 1;
+    renderCast();
+  };
+  tabs.append(add);
+  const sc = castDraft[castTab];
+  $("castBody").hidden = !sc;
+  if (!sc) return;
+  $("castMen").value = String(sc.men);
+  $("castWomen").value = String(sc.women);
+  $("castStyle").value = sc.style;
+  renderCastPrev();
+}
+function renderCastPrev() {
+  const sc = castDraft[castTab], rs = readersOf(sc);
+  const ul = $("castPrev");
+  ul.textContent = "";
+  for (const r of rs) {
+    const who = Object.keys(sc.assign).filter((k) => sc.assign[k] === r.code && S.project.speakers[k] !== undefined);
+    const li = document.createElement("li");
+    li.innerHTML = `<b></b><span class="who"></span><span class="n"></span>`;
+    li.querySelector("b").textContent = `${r.gender} - ${codeLabel(sc, r.code)}`;
+    li.querySelector(".who").textContent = who.map(spkName).join(", ") || "아직 없음";
+    li.querySelector(".n").textContent = `${who.reduce((t, k) => t + lineCount(k), 0)}줄`;
+    ul.append(li);
+  }
+  if (!rs.length) ul.innerHTML = '<li class="empty">읽는 사람 수를 고르면 기호가 생겨요</li>';
+  // 배역마다 직접 정하기
+  const pick = $("castPick");
+  pick.textContent = "";
+  const ids = Object.keys(S.project.speakers).filter((k) => lineCount(k)).sort((a, b) => lineCount(b) - lineCount(a));
+  for (const id of ids) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="nm"></span><span class="n"></span><select></select>`;
+    li.querySelector(".nm").textContent = spkName(id) + (castOf(id).gender ? ` (${castOf(id).gender})` : "");
+    li.querySelector(".n").textContent = `${lineCount(id)}줄`;
+    const sel = li.querySelector("select");
+    sel.innerHTML = '<option value="">—</option>' + rs.map((r) => `<option value="${r.code}">${codeLabel(sc, r.code)} ${r.gender}</option>`).join("");
+    sel.value = sc.assign[id] || "";
+    sel.onchange = () => { if (sel.value) sc.assign[id] = sel.value; else delete sc.assign[id]; renderCastPrev(); };
+    pick.append(li);
+  }
+}
+
+$("btnCast").onclick = openCast;
+$("castClose").onclick = () => ($("castDlg").hidden = true);
+$("castMen").onchange = $("castWomen").onchange = () => {
+  remapScheme(castDraft[castTab], (sc) => { sc.men = +$("castMen").value; sc.women = +$("castWomen").value; });
+  renderCast();
+};
+$("castStyle").onchange = () => {
+  if (castDraft.some((sc, n) => n !== castTab && sc.style === $("castStyle").value)) {
+    $("castStyle").value = castDraft[castTab].style;
+    return toast("다른 구성이 이미 쓰는 기호예요. 구성마다 기호가 달라야 대본에서 구분돼요");
+  }
+  remapScheme(castDraft[castTab], (sc) => { sc.style = $("castStyle").value; });
+  renderCast();
+};
+$("castAuto").onclick = () => {
+  const sc = castDraft[castTab];
+  if (!sc.men && !sc.women) return toast("읽는 사람 수를 먼저 골라 주세요");
+  autoScheme(sc);
+  renderCastPrev();
+};
+$("castDel").onclick = () => {
+  castDraft.splice(castTab, 1);
+  castTab = Math.max(0, castTab - 1);
+  renderCast();
+};
+$("tipsOn").onchange = () => ($("tipsText").disabled = !$("tipsOn").checked);
+$("castOk").onclick = () => {
+  snap();
+  const p = S.project;
+  p.title = $("castTitle").value.trim() || docName();
+  p.schemes = castDraft;
+  p.tipsOn = $("tipsOn").checked;
+  p.tips = $("tipsText").value.trim();
+  $("castDlg").hidden = true;
+  setDirty(true);
+  renderSpeakers();
+  renderLines();
+};
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("castDlg").hidden = true; });
+
+/* ── 대본 만들기 전에 고른 읽는 인원 구성 → 대본이 나오면 바로 자동 배정 (newdlg.js 에서 넘겨준다) ── */
+function applyNewSchemes(list) {
+  const p = S.project;
+  if (!list?.length || p.schemes?.length) return false;
+  p.schemes = list.map((x) => {
+    const sc = { style: x.style, men: x.men, women: x.women, solo: !!x.solo, assign: {} };
+    autoScheme(sc);
+    return sc;
+  });
+  renderSpeakers();
+  return true;
+}
+
+// 자체 점검: 자동 배정이 성별을 맞추고 양을 나누는지, 주인공 혼자 맡기, 주고받는 배역 떼어 놓기
+(() => {
+  const rs = [{ code: "ㄱ", gender: "남" }, { code: "ㄴ", gender: "남" }, { code: "ㄷ", gender: "여" }];
+  const cnt = { A: 50, B: 30, C: 25, D: 10, E: 5, F: 8 };
+  const g = { A: "남", B: "남", C: "여", D: "남", E: "여", F: "남" };
+  const ids = ["A", "B", "C", "D", "E"];
+  let r = autoAssign(rs, ids, (k) => g[k], (k) => cnt[k]);
+  console.assert(r.A === "ㄱ" && r.B === "ㄴ" && r.C === "ㄷ" && r.D === "ㄴ" && r.E === "ㄷ", "autoAssign", r);
+  const rs4 = readersOf({ style: "a", men: 3, women: 1 });
+  console.assert(rs4.map((x) => x.code + x.gender).join() === "a남,b남,c남,d여", "readersOf", rs4);
+  r = autoAssign(rs4, ["A", "B", "C", "D", "F"], (k) => g[k], (k) => cnt[k], true);
+  console.assert(r.A === "a" && !["B", "D", "F"].some((k) => r[k] === "a") && r.C === "d", "solo", r);
+  r = autoAssign(rs, ["A", "B", "D"], (k) => g[k], (k) => cnt[k], false, (x, y) => ([x, y].sort().join() === "B,D" ? 5 : 0));
+  console.assert(r.D === "ㄱ", "talk", r);
+  const sc = { style: "ㄱ", men: 2, women: 1, assign: { A: "ㄱ", C: "ㄷ" } };
+  remapScheme(sc, (x) => { x.men = 3; });
+  console.assert(sc.assign.A === "ㄱ" && sc.assign.C === "ㄹ", "remap", sc.assign);
+})();
+
+/* ── 오래 걸리는 작업: 작업 화면 위에 흐린 막 + 진행률 ── */
+async function withProgress(title, stage, job) {
+  $("pcFile").textContent = title;
+  onProgress(stage, 0);
+  // 짧게 끝나면 진행창 없이: 처음엔 투명한 막으로 입력만 막고 커서만 바꾸다가, 0.8초 넘으면 보여 준다
+  $("overlay").classList.add("soft", "wait");
+  $("overlay").hidden = false;
+  const show = setTimeout(() => $("overlay").classList.remove("wait"), 800);
+  try {
+    return await job();
+  } finally {
+    clearTimeout(show);
+    $("overlay").hidden = true;
+    $("overlay").classList.remove("soft", "wait");
+  }
+}
+
+// 고른 줄 다시 인식. 원칙: 사람이 한 것은 절대 덮어쓰지 않는다.
+//  - 고친 글: 글은 그대로, 소리에서 그 글이 나오는 곳을 찾아 시간만 맞춘다
+//  - 손으로 맞춘 시간(fix): 그 끝은 그대로. 글을 안 고쳤으면 그 시간 안의 말소리로 글만 새로
+//  - 나머지 줄: 새로 인식한 줄로 바꾼다 (남는 줄이 차지한 말소리는 빼고, 화자는 원래 시간으로 가장 많이 겹친 줄을 따른다)
+$("bulkRedo").onclick = async () => {
+  const ks = selList().filter((k) => !segs()[k].kind);
+  if (!ks.length) return toast("대사 줄을 골라 주세요");
+  const old = ks.map((k) => segs()[k]);
+  const lines = old.map((s) => ({ text: s.text, edited: isEdited(s), start: s.start, end: s.end, fix: s.fix || {} }));
+  const nEd = lines.filter((l) => l.edited).length;
+  const start = Math.min(...old.map((s) => s.start)), end = Math.max(...old.map((s) => s.end));
+  const r = await withProgress(`${fmt(start)} ~ ${fmt(end)}`, nEd === old.length ? "고친 대사에 맞춰 시간 맞추는 중" : "다시 인식 중",
+    () => api.redo(S.project.media_path, start, end, lines, S.project.language || "ko"));
+  if (r.error) return toast(r.error, true);
+  const plain = old.filter((_, k) => !r.times[k]);
+  if (plain.length === old.length && !r.fresh.length) return toast("이 구간에서 대사를 찾지 못했어요");
+  snap();
+  const orig = old.map((s) => ({ start: s.start, end: s.end, speaker: s.speaker, dir: s.dir }));  // 화자 고르기는 원래 시간으로
+  let retext = 0;
+  old.forEach((s, k) => {
+    if (r.times[k]) [s.start, s.end] = r.times[k];
+    if (r.texts[k] != null) { s.text = r.texts[k]; delete s.asr; retext++; }
+  });
+  let fresh = [];
+  if (plain.length) {
+    const overlap = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
+    const gap = (a, b) => Math.abs((a.start + a.end) / 2 - (b.start + b.end) / 2);
+    let id = Math.max(-1, ...segs().map((s) => s.id)) + 1;
+    fresh = r.fresh.map((n) => {
+      const best = orig.reduce((m, o) => (overlap(n, o) > overlap(n, m) || (!overlap(n, m) && gap(n, o) < gap(n, m)) ? o : m), orig[0]);
+      return { id: id++, start: n.start, end: n.end, speaker: best.speaker, text: n.text, ...(best.dir ? { dir: best.dir } : {}) };
+    });
+    const drop = new Set(plain), a = segs(), at = a.indexOf(plain[0]);
+    S.project.segments = [...a.slice(0, at).filter((s) => !drop.has(s)), ...fresh, ...a.slice(at).filter((s) => !drop.has(s))];
+  }
+  sortSegs();
+  rerenderAll();
+  setDirty(true);
+  const msg = [];
+  if (plain.length) msg.push(`${plain.length}줄을 다시 인식해서 ${fresh.length}줄로`);
+  if (nEd) msg.push(`고친 ${nEd}줄은 글 그대로`);
+  if (old.some((s) => s.fix?.start || s.fix?.end)) msg.push(`손으로 맞춘 시간은 그대로${retext ? ` (${retext}줄은 글만 새로)` : ""}`);
+  toast(msg.join(" · ") + " · Ctrl+Z로 되돌리기");
+};
+
+// 자체 점검: 시작을 앞으로 옮긴 줄이 앞줄 앞으로 가고, 장면 줄은 따라간다
+(() => {
+  const keep = S.project;
+  S.project = { segments: [
+    { kind: "scene", start: 0, end: 0 }, { id: "a", start: 0, end: 2 },
+    { kind: "effect", start: 5, end: 5 }, { id: "b", start: 1, end: 6 }, { id: "c", start: 7, end: 8 }] };
+  sortSegs();
+  const order = S.project.segments.map((s) => s.id || s.kind).join(",");
+  console.assert(order === "scene,a,effect,b,c", "sortSegs", order);
+  console.assert(S.project.segments[2].start === 1, "sortSegs kind time");
+  S.project = keep;
+})();
