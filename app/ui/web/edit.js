@@ -172,7 +172,8 @@ function addLineAt(at) {
 const DRAFT_KINDS = [["", "대사", "대사 입력…"], ["scene", "# 장면", "장소 (예: 학교 옥상)"], ["effect", "E. 효과", "효과음이나 상황 (예: 문 닫히는 소리)"],
   ["music", "M. 음악", "음악 제목"], ["stop", "■ 음악 끝", "여기서 음악이 끝나요"], ["memo", "메모", "메모"]];
 function openDraft(t, at) {
-  const a = segs();
+  closeLineBox();  // 한 번에 한 작업만
+  const a = segs(), doc = isDocView();  // 목록 보기는 대사 추가만, 대본 보기는 장면·효과·음악도
   const prev = a.slice(0, at).findLast((s) => !s.kind), next = a.slice(at).find((s) => !s.kind);
   const row = document.createElement("form");
   row.className = "line draft";
@@ -204,8 +205,9 @@ function openDraft(t, at) {
     kinds.append(b);
   }
   setKind("");
+  if (!doc) kinds.remove();
   input.oninput = (e) => {
-    if (e.isComposing) return;
+    if (!doc || e.isComposing) return;
     const { kind, text } = draftKind(input.value);
     if (!kind) return;
     setKind(text === "■" ? "stop" : kind);

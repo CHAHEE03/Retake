@@ -936,3 +936,6 @@ kbd + kbd { margin-left: 2px; }
 .music-info .mi-f { color: var(--text-2); font-size: 12px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-info .mi-hint { margin: 0; color: var(--text-2); font-size: 11.5px; }
 .p-script.doc .music-info .mi-f, .p-script.doc .music-info .mi-hint, .p-script.doc .music-info .si-label { color: #7a7a85; }
+/* 펼치기 버튼(감정·지문 · 장면 정보 · 음악 파일)은 대본 보기에서만 */
+.p-script:not(.doc) .line .acts [data-act="edit"] { display: none; }
+.p-script.doc .line .acts [data-act="edit"] { color: var(--accent); }

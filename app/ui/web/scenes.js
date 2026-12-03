@@ -25,11 +25,14 @@ function closeLineBox() {
   lineBox?.remove();
   lineBox = null;
 }
-document.addEventListener("mousedown", (e) => { if (lineBox && !e.target.closest(".scene-info")) closeLineBox(); }, true);
+// 바깥을 누르면 닫는다. 펼치기 버튼은 다시 누르면 닫히도록 여기서 빼고 openLineBox 가 처리한다
+document.addEventListener("mousedown", (e) => { if (lineBox && !e.target.closest('.scene-info, [data-act="edit"]')) closeLineBox(); }, true);
 
 const isDocView = () => $("viewSeg").closest(".panel").classList.contains("doc");
 function openLineBox(i) {
-  const seg = segs()[i];
+  const seg = segs()[i], open = lineBox?.closest(".line");
+  closeDraft();  // 한 번에 한 작업만
+  if (open && +open.dataset.i === i) return closeLineBox();  // 같은 버튼을 다시 누르면 닫기
   if (seg.kind === "scene") openSceneInfo(i);
   else if (seg.kind === "music" && seg.text.trim() !== "■") openMusicInfo(i);
   else if (!seg.kind) openDirInfo(i);
@@ -231,6 +234,9 @@ function openSceneInfo(i) {
 /* ── 대본 보기 [목록 | 대본]: 같은 줄들을 인쇄용 모양으로 (CSS .p-script.doc). 고치기·단축키는 목록과 같다 ── */
 function setLinesView(v) {
   closeLineBox();
+  closeDraft();
+  $("btnAddLine").textContent = v === "doc" ? "+ 추가" : "+ 대사";
+  $("btnAddLine").title = v === "doc" ? "재생 위치에 대사 · 장면 · 효과 · 음악 · 메모 넣기 (N)" : "재생 위치의 앞뒤 대사 사이에 대사 넣기 (N)";
   if (v === "doc") clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
   $("viewSeg").closest(".panel").classList.toggle("doc", v === "doc");
   for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);

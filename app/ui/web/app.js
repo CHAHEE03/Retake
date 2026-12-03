@@ -372,7 +372,9 @@ function fillBody(body, seg) {
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
   acts.className = "acts";
-  acts.innerHTML = '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
+  const edit = { scene: "장면 정보", music: seg.text.trim() === "■" ? "" : "음악 파일", "": "감정·지문" }[seg.kind || ""];
+  acts.innerHTML = (edit ? `<button data-act="edit" title="이 줄 아래에 펼치기 (대본 보기)">${edit}</button>` : "")
+    + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
   body.append(txt);
@@ -617,6 +619,7 @@ $("lines").addEventListener("click", (e) => {
   const act = e.target.closest(".acts button");
   if (act) {
     if (act.dataset.act === "del") return deleteRows([i]);
+    if (act.dataset.act === "edit") return openLineBox(i);
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
     return;
@@ -641,7 +644,6 @@ $("lines").addEventListener("click", (e) => {
   const ktxt = segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
   if (ktxt) { setActive(i); return startEdit(ktxt, i); }
   playLine(i);
-  if (isDocView()) openLineBox(i);  // 대본 보기에서만: 누른 줄 아래에 감정 칩(대사) · 장면 정보(장면)
 });
 $("lines").addEventListener("dblclick", (e) => {
   const txt = e.target.closest(".txt");
