@@ -14,8 +14,8 @@ from .models import whisper_model
 VAD = {"threshold": 0.35, "min_silence_duration_ms": 300, "speech_pad_ms": 200}
 
 
-# 한 줄 안에서 단어 사이가 이만큼 비면 두 줄로 나눈다. 효과음 하나를 단어로 잘못 듣고 34초 뒤 대사와 한 줄로 묶여
-# 38초짜리 줄이 생겼다 (실제 영상). 줄의 시작·끝도 첫 단어 시작 ~ 마지막 단어 끝으로 맞춘다
+# 한 줄 안에서 단어 사이가 이만큼 비면 두 줄로 나눈다 (34초 떨어진 말이 한 줄로 묶여 38초짜리 줄이 생겼다).
+# 줄의 시작·끝도 첫 단어 시작 ~ 마지막 단어 끝으로 맞춘다
 MAX_GAP = 1.5
 
 
@@ -26,7 +26,12 @@ def split_gaps(seg):
         return [seg]
     out, cur = [], [words[0]]
     for w in words[1:]:
-        if w[0] - cur[-1][1] > MAX_GAP:
+        gap = w[0] - cur[-1][1]
+        if gap > MAX_GAP and not out and len(cur) == 1:
+            # whisper 는 줄 첫 단어의 시간을 앞쪽 말소리에 잘못 찍는다 ("운 | 좋게 제일…", "저 | 아저씨 약한 거…")
+            # → 첫 단어 하나만 떨어졌으면 자르지 않고 뒷말 시간에 붙인다
+            cur = [(w[0], w[0], cur[0][2])]
+        elif gap > MAX_GAP:
             out.append(cur)
             cur = []
         cur.append(w)
@@ -75,9 +80,12 @@ def transcribe(samples: np.ndarray, quality="보통", language="ko", progress=No
 
 
 if __name__ == "__main__":
-    seg = {"start": 65.0, "end": 103.5, "text": "x", "words": [(65.6, 65.9, " 새끼"), (99.9, 100.8, " 생겨도"), (101.0, 101.5, " 놀라서")]}
-    a, b = split_gaps(seg)
-    assert (a["start"], a["end"], a["text"]) == (65.6, 65.9, "새끼"), a
-    assert (b["start"], b["end"], b["text"]) == (99.9, 101.5, "생겨도 놀라서"), b
+    seg = {"start": 65.0, "end": 103.5, "text": "x", "words": [(65.6, 65.9, " 일이"), (99.9, 100.8, " 생겨도"), (101.0, 101.5, " 놀라서")]}
+    (a,) = split_gaps(seg)
+    assert (a["start"], a["end"], a["text"]) == (99.9, 101.5, "일이 생겨도 놀라서"), a
+    a, b = split_gaps({"start": 0, "end": 30, "text": "x", "words": [(0, 1, " 그만"), (1, 2, " 해"), (20, 21, " 너")]})
+    assert (a["text"], b["text"], b["start"]) == ("그만 해", "너", 20), (a, b)
+    one = split_gaps({"start": 37.8, "end": 42, "text": "x", "words": [(37.87, 38.35, " 운"), (40.28, 40.42, " 좋게"), (40.42, 41.0, " 제일")]})
+    assert len(one) == 1 and (one[0]["start"], one[0]["text"]) == (40.28, "운 좋게 제일"), one
     assert split_gaps({"start": 1, "end": 2, "text": "t", "words": []})[0]["text"] == "t"
     print("transcribe ok")
