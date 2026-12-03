@@ -14,6 +14,26 @@ from .models import whisper_model
 VAD = {"threshold": 0.35, "min_silence_duration_ms": 300, "speech_pad_ms": 200}
 
 
+# 한 줄 안에서 단어 사이가 이만큼 비면 두 줄로 나눈다. 효과음 하나를 단어로 잘못 듣고 34초 뒤 대사와 한 줄로 묶여
+# 38초짜리 줄이 생겼다 (실제 영상). 줄의 시작·끝도 첫 단어 시작 ~ 마지막 단어 끝으로 맞춘다
+MAX_GAP = 1.5
+
+
+def split_gaps(seg):
+    """{start, end, text, words[(시작, 끝, 글)]} → 단어 사이가 MAX_GAP 넘게 빈 곳에서 나눈 줄들"""
+    words = seg["words"]
+    if not words:
+        return [seg]
+    out, cur = [], [words[0]]
+    for w in words[1:]:
+        if w[0] - cur[-1][1] > MAX_GAP:
+            out.append(cur)
+            cur = []
+        cur.append(w)
+    out.append(cur)
+    return [{"start": ws[0][0], "end": ws[-1][1], "text": "".join(w[2] for w in ws).strip(), "words": ws} for ws in out]
+
+
 def _add_cuda_dlls():
     # pip의 nvidia-cublas/cudnn 휠은 DLL을 site-packages/nvidia/*/bin 에 둔다
     for base in sys.path:
@@ -44,11 +64,20 @@ def transcribe(samples: np.ndarray, quality="보통", language="ko", progress=No
                                           word_timestamps=True, vad_filter=True, vad_parameters=VAD)
             out = []
             for s in segs:  # 생성기라서 CUDA 오류는 여기서 터진다
-                out.append({"start": s.start, "end": s.end, "text": s.text.strip(),
-                            "words": [(w.start, w.end, w.word) for w in (s.words or [])]})
+                out += split_gaps({"start": s.start, "end": s.end, "text": s.text.strip(),
+                                   "words": [(w.start, w.end, w.word) for w in (s.words or [])]})
                 if progress:
                     progress(min(s.end / duration, 1.0))
             return out, info.language
         except Exception as e:  # GPU 실패 → CPU로 재시도
             last_error = e
     raise RuntimeError("음성 인식에 실패했어요. 다시 시도해 주세요.") from last_error
+
+
+if __name__ == "__main__":
+    seg = {"start": 65.0, "end": 103.5, "text": "x", "words": [(65.6, 65.9, " 새끼"), (99.9, 100.8, " 생겨도"), (101.0, 101.5, " 놀라서")]}
+    a, b = split_gaps(seg)
+    assert (a["start"], a["end"], a["text"]) == (65.6, 65.9, "새끼"), a
+    assert (b["start"], b["end"], b["text"]) == (99.9, 101.5, "생겨도 놀라서"), b
+    assert split_gaps({"start": 1, "end": 2, "text": "t", "words": []})[0]["text"] == "t"
+    print("transcribe ok")
