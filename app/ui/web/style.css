@@ -905,15 +905,14 @@ kbd + kbd { margin-left: 2px; }
 .si-chips .si-sep { flex-basis: 100%; height: 0; }
 .si-chips .si-add { width: 150px; height: 26px; padding: 0 8px; font-size: 12px; }
 .chips .si-more { border-style: dashed; }
-/* (+지문) 자리: 대본 보기에서 마우스를 댄 줄에만 */
-.line .dir.empty { display: none; }
-.p-script.doc .line:hover .dir.empty { display: inline; color: #b0b0b8; }
-.p-script.doc .line .dir.empty:hover { color: #6b6b75; }
+/* 감정·지문 칩 줄 */
+.dir-info .si-label { margin-right: 4px; color: var(--text-2); font-size: 12px; }
+.p-script.doc .dir-info .si-label { color: #7a7a85; }
 /* 대본 보기 줄 버튼: 글 바로 뒤에 연한 글자로 */
 .p-script.doc .line .acts { position: static; display: inline-flex; gap: 2px; margin-left: 10px; vertical-align: baseline; }
 .p-script.doc .line .acts button { height: auto; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: #a0a0aa; font-size: 12px; font-weight: 500; }
 .p-script.doc .line .acts button:hover { color: #1b1b1f; background: rgba(0, 0, 0, .06); }
-.p-script.doc .line .acts [data-act="dir"], .p-script.doc .line .acts [data-act="gif"] { display: none; }
+.p-script.doc .line .acts [data-act="gif"] { display: none; }
 .p-script.doc .line.active:not(:hover) .acts { opacity: 0; }
 /* 입력 줄: 마우스를 대도 넓이가 그대로 (줄 버튼 자리를 비우지 않는다) + × 취소 */
 .line.draft .body, .line.draft:hover .body { padding-right: 4px; }
@@ -921,3 +920,4 @@ kbd + kbd { margin-left: 2px; }
 .draft-x:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
 .p-script.doc .draft-x { color: #7a7a85; }
 .p-script.doc .draft-x:hover { background: rgba(0, 0, 0, .06); color: #1b1b1f; }
+.scene-info .chips .si-add { width: 140px; height: 26px; padding: 0 8px; border-radius: 99px; font-size: 12px; }

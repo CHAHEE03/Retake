@@ -365,22 +365,14 @@ function renderLines() {
 // 대사 칸: (지문) 대사 + 캡처
 function fillBody(body, seg) {
   body.textContent = "";
-  if (seg.dir || !seg.kind) {  // 지문이 없는 대사는 대본 보기에서 마우스를 대면 (+지문) 자리가 보인다
-    const d = document.createElement("span");
-    d.className = "dir" + (seg.dir ? "" : " empty");
-    d.title = seg.dir ? "눌러서 고치기" : "감정·지문 넣기";
-    d.textContent = seg.dir ? `(${seg.dir})` : "(+지문)";
-    body.append(d);
-  }
+  if (seg.dir) body.append(dirEl(seg));
   const txt = document.createElement("p");
   txt.className = "txt";
   fillTxt(txt, seg.text);
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
   acts.className = "acts";
-  acts.innerHTML = (seg.kind === "scene" ? '<button data-act="scene" title="시간 · 상황 · 분위기">장면 정보</button>' : "")
-    + (seg.kind ? "" : '<button data-act="dir" title="감정·지문 넣기">지문</button>')
-    + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
+  acts.innerHTML = '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
   body.append(txt, acts);
@@ -404,6 +396,14 @@ function fillBody(body, seg) {
     }
     body.append(row);
   }
+}
+
+function dirEl(seg) {
+  const d = document.createElement("span");
+  d.className = "dir";
+  d.title = "눌러서 고치기";
+  d.textContent = `(${seg.dir})`;
+  return d;
 }
 
 // "/" 는 호흡(끊어 읽기) 표시로 빨갛게
@@ -463,22 +463,37 @@ function shotSpan(i) {
   const nx = segs().slice(i + 1).find((s) => s.start > seg.start + 0.3);
   return [seg.start, nx ? nx.start : seg.start + 5];
 }
-// shortcut: 찍은 시간은 앱을 켜 둔 동안만 기억한다 (다시 열면 예전 사진과 같은 자리가 나올 수 있음), 문제 되면 seg 에 저장
-const shotTimes = {};  // 줄마다 이미 찍은 시간들 — 같은 자리를 또 찍지 않게
-// 사진 한 장 더 (한 줄에 3장까지). t 를 안 주면: 재생 위치가 그 구간 안이고 방금 찍은 자리가 아니면 거기,
-// 아니면 구간의 가운데 → 앞쪽 → 뒤쪽 순서로 (같은 그림 3장이 되지 않게)
+// 사진들은 찍은 시간 순서로 놓는다. seg.shotT = 사진마다 찍은 시간 (seg.shots 와 같은 순서).
+// 예전 파일처럼 shotT 가 없으면 순서를 모르니 뒤에 붙이기만 한다
+function addShot(seg, file, t) {
+  const have = seg.shots || [], ts = seg.shotT?.length === have.length ? seg.shotT : have.length ? null : [];
+  const shots = [...have, file];
+  if (!ts) { seg.shots = shots; delete seg.shotT; return; }
+  const all = [...ts, t], o = shots.map((_, k) => k).sort((x, y) => all[x] - all[y]);
+  seg.shots = o.map((k) => shots[k]);
+  seg.shotT = o.map((k) => all[k]);
+}
+{  // 자체검사: 가운데 → 앞 → 뒤로 찍어도 시간 순서
+  const sg = {};
+  addShot(sg, "a", 5); addShot(sg, "b", 2); addShot(sg, "c", 8);
+  console.assert(sg.shots.join() === "b,a,c" && sg.shotT.join() === "2,5,8", "addShot", sg);
+  const old = { shots: ["x"] };
+  addShot(old, "y", 1);
+  console.assert(old.shots.join() === "x,y" && !old.shotT, "addShot old");
+}
+// 사진 한 장 더 (한 줄에 3장까지). t 를 안 주면: 재생 위치가 그 구간 안이고 이미 찍은 자리가 아니면 거기,
+// 아니면 구간의 가운데 → 앞쪽 → 뒤쪽 중 안 찍은 자리 (같은 그림이 되지 않게). 놓이는 건 시간 순서
 async function shoot(i, kind, t) {
   const seg = segs()[i], have = seg.shots || [];
   if (have.length >= MAX_SHOTS) { toast("한 줄에 사진은 3장까지예요. 하나를 빼고 넣어 주세요", true); return false; }
   const [a, b] = shotSpan(i), now = video.currentTime;
-  const used = (shotTimes[seg.id] ??= []), free = (x) => used.every((u) => Math.abs(u - x) > 0.3);
+  const used = seg.shotT || [], free = (x) => used.every((u) => Math.abs(u - x) > 0.3);
   t ??= now >= a && now <= b && free(now) ? now : [0.5, 0.2, 0.8, 0.35, 0.65].map((f) => a + (b - a) * f).find(free) ?? (a + b) / 2;
-  if (kind === "jpg") used.push(t);
   const slot = [0, 1, 2].find((k) => !have.some((f) => f.replace(/\.\w+$/, "") === `L${seg.id}${k ? "_" + k : ""}`));
   const r = await api.capture(S.projectPath, { id: seg.id, start: seg.start, end: seg.end }, kind, t, slot);
   if (r.error) { toast(r.error, true); return false; }
   snap();
-  seg.shots = [...have, r.file];
+  addShot(seg, r.file, kind === "gif" ? seg.start : +t.toFixed(2));
   S.shotVer[seg.id] = Date.now();
   fillBody(rowBody(i), seg);
   setDirty(true);
@@ -592,8 +607,6 @@ $("lines").addEventListener("click", (e) => {
   if (chip) return openSpkMenu(i, chip);
   const act = e.target.closest(".acts button");
   if (act) {
-    if (act.dataset.act === "dir") return editDir(i);
-    if (act.dataset.act === "scene") return openSceneInfo(i, act);
     if (act.dataset.act === "del") return deleteRows([i]);
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
@@ -607,8 +620,10 @@ $("lines").addEventListener("click", (e) => {
   if (sx) {
     snap();
     const seg = segs()[i];
-    seg.shots = (seg.shots || []).filter((f) => f !== sx.dataset.f);
-    if (!seg.shots.length) delete seg.shots;
+    const k = (seg.shots || []).indexOf(sx.dataset.f);
+    seg.shots = (seg.shots || []).filter((_, n) => n !== k);
+    if (seg.shotT) seg.shotT = seg.shotT.filter((_, n) => n !== k);
+    if (!seg.shots.length) { delete seg.shots; delete seg.shotT; }
     fillBody(rowBody(i), segs()[i]);
     return setDirty(true);
   }
@@ -617,6 +632,7 @@ $("lines").addEventListener("click", (e) => {
   const ktxt = segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
   if (ktxt) { setActive(i); return startEdit(ktxt, i); }
   playLine(i);
+  openLineBox(i);  // 누른 줄 아래에 감정 칩(대사) · 장면 정보(장면)
 });
 $("lines").addEventListener("dblclick", (e) => {
   const txt = e.target.closest(".txt");
@@ -898,7 +914,7 @@ requestAnimationFrame(tick);
 document.addEventListener("keydown", (e) => {
   if (!$("overlay").hidden) return;  // 변환 중에는 뒤 화면을 건드리지 않게
   if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); save(); return; }
-  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeSceneInfo(); }
+  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeLineBox(); }
   if (document.querySelector(".modal:not([hidden])")) return;  // 대화상자가 떠 있으면 뒤 화면 단축키는 쉰다
   const editing = S.project && !$("editor").hidden;
   if (e.ctrlKey && e.code === "KeyZ" && !busy() && editing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }

@@ -19,16 +19,83 @@ function sceneMeta(seg) {
   return m;
 }
 
-let sceneBox = null;
-function closeSceneInfo() {
-  sceneBox?.remove();
-  sceneBox = null;
+let lineBox = null;
+function closeLineBox() {
+  lineBox?.remove();
+  lineBox = null;
 }
-document.addEventListener("mousedown", (e) => { if (sceneBox && !e.target.closest(".scene-info")) closeSceneInfo(); }, true);
+document.addEventListener("mousedown", (e) => { if (lineBox && !e.target.closest(".scene-info")) closeLineBox(); }, true);
+
+function openLineBox(i) {
+  const seg = segs()[i];
+  if (seg.kind === "scene") openSceneInfo(i);
+  else if (!seg.kind) openDirInfo(i);
+}
+
+/* 감정·지문 칩: 대사를 누르면 그 아래에 뜬다. 칩을 누르면 (웃으며) 가 붙고 다시 누르면 빠진다. 여러 개는 쉼표로 */
+const DIR_PRESET = ["웃으며", "한숨", "울먹이며", "화나서", "속삭이듯", "놀라서", "다급하게", "비꼬듯", "혼잣말", "크게 숨 들이쉬고"];
+const dirParts = (dir) => (dir || "").split(/\s*,\s*/).filter(Boolean);
+function toggleDir(dir, v) {
+  const p = dirParts(dir);
+  return (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]).join(", ");
+}
+console.assert(toggleDir("", "한숨") === "한숨" && toggleDir("웃으며, 한숨", "웃으며") === "한숨"
+  && toggleDir("한숨", "웃으며") === "한숨, 웃으며" && toggleDir("한숨", "한숨") === "", "toggleDir");
+
+function openDirInfo(i) {
+  closeLineBox();
+  const seg = segs()[i], body = rowBody(i);
+  if (!body) return;
+  const box = document.createElement("div");
+  box.className = "scene-info dir-info";
+  box.innerHTML = '<div class="chips"></div>';
+  const list = box.firstChild;
+  let snapped = false;
+  const set = (dir) => {
+    if (!snapped) { snap(); snapped = true; }
+    if (dir) seg.dir = dir; else delete seg.dir;
+    setDirty(true);
+    body.querySelector(".dir")?.remove();
+    if (seg.dir) body.prepend(dirEl(seg));
+    draw();
+  };
+  const draw = () => {
+    list.textContent = "";
+    const label = document.createElement("span");
+    label.className = "si-label";
+    label.textContent = "감정·지문";
+    list.append(label);
+    for (const v of new Set([...DIR_PRESET, ...dirParts(seg.dir)])) {
+      const b = document.createElement("button");
+      b.textContent = v;
+      b.classList.toggle("on", dirParts(seg.dir).includes(v));
+      b.onclick = () => set(toggleDir(seg.dir, v));
+      list.append(b);
+    }
+    const add = document.createElement("input");
+    add.className = "si-add";
+    add.spellcheck = false;
+    add.placeholder = "+ 직접 (Enter)";
+    add.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") return closeLineBox();
+      const v = add.value.replace(/^\(|\)$/g, "").trim();
+      if (e.key !== "Enter" || e.isComposing || !v) return;
+      if (!dirParts(seg.dir).includes(v)) set(toggleDir(seg.dir, v));
+      list.querySelector(".si-add").focus();
+    };
+    list.append(add);
+  };
+  draw();
+  box.onclick = (e) => e.stopPropagation();
+  body.querySelector(".acts").after(box);
+  lineBox = box;
+  box.scrollIntoView({ block: "nearest" });
+}
 
 // 장소는 제목(# 줄)을 눌러 고친다. 여기서는 상황 한 줄 + 고른 칩, + 를 누르면 나머지 칩이 펼쳐진다
 function openSceneInfo(i) {
-  closeSceneInfo();
+  closeLineBox();
   const seg = segs()[i], body = rowBody(i);
   if (!body) return;
   const box = document.createElement("div");
@@ -49,7 +116,7 @@ function openSceneInfo(i) {
   };
   desc.onkeydown = (e) => {
     e.stopPropagation();
-    if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing)) { e.preventDefault(); closeSceneInfo(); }
+    if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing)) { e.preventDefault(); closeLineBox(); }
   };
   const chip = (v, on, toggle) => {
     const b = document.createElement("button");
@@ -73,7 +140,7 @@ function openSceneInfo(i) {
       add.placeholder = "직접 넣기 (Enter)";
       add.onkeydown = (e) => {
         e.stopPropagation();
-        if (e.key === "Escape") return closeSceneInfo();
+        if (e.key === "Escape") return closeLineBox();
         if (e.key !== "Enter" || e.isComposing || !add.value.trim()) return;
         seg.mood = [...new Set([...(seg.mood || []), add.value.trim()])];
         changed();
@@ -91,7 +158,7 @@ function openSceneInfo(i) {
   draw();
   box.onclick = (e) => e.stopPropagation();
   body.querySelector(".scn-meta").after(box);
-  sceneBox = box;
+  lineBox = box;
   box.scrollIntoView({ block: "nearest" });
   desc.focus();
 }
