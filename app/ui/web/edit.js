@@ -121,7 +121,7 @@ function splitLine(i, t) {
   toast("둘로 나눴어요 · 글이 어긋나면 고친 뒤 [시간 맞추기]");
 }
 
-/* 입력 줄 (N · + 대사 · 줄 사이 +): 그 자리에 한 줄을 열고 Enter 로 넣는다. Esc 면 아무것도 남지 않는다.
+/* 입력 줄 (N · 상단 + 대사/+ 추가): 재생 위치에 한 줄을 열고 Enter 로 넣는다. Esc 면 아무것도 남지 않는다.
    맨 앞 글자로 종류: # 장면, E. 효과, M. 음악, ■ 음악 끝, // 메모, 그 외는 대사 (화자는 앞 사람, Alt+1~9) */
 const DRAFT = { t: 0, at: 0, el: null };
 const draftAt = (t) => { const i = segs().findIndex((s) => s.start > t + 0.001); return i < 0 ? segs().length : i; };
@@ -155,19 +155,18 @@ function guessEnd(t, limit, peaks = TL.peaks, rate = TL.rate) {
 
 function addLineHere() {
   if (!S.project) return;
-  if (DRAFT.el?.isConnected) return DRAFT.el.querySelector("input").focus();
   video.pause();
   const t = +video.currentTime.toFixed(2);
   if (video.duration && t >= video.duration - 0.05) return toast("영상이 끝난 자리예요. 대사를 넣을 곳으로 옮겨 주세요");
+  if (DRAFT.el?.isConnected) {  // 이미 열려 있으면 쓰던 글은 두고 지금 재생 위치로 옮긴다
+    DRAFT.t = t;
+    DRAFT.at = draftAt(t);
+    DRAFT.el.querySelector(".time").textContent = fmt(t);
+    placeDraft();
+    DRAFT.el.scrollIntoView({ block: "nearest" });
+    return DRAFT.el.querySelector("input").focus();
+  }
   openDraft(t, draftAt(t));
-}
-// 줄 사이 +: at 번째 줄 앞. 시간은 앞 줄 끝 (뒤 줄 시작을 넘지 않게 — 줄은 시간 순이어야 한다)
-function addLineAt(at) {
-  if (!S.project) return;
-  closeDraft();
-  const a = segs(), prev = a[at - 1], next = a[at];
-  const t = prev ? Math.min(prev.end, next?.start ?? Infinity) : Math.max(0, (next?.start ?? 2) - 2);
-  openDraft(+t.toFixed(2), at);
 }
 const DRAFT_KINDS = [["", "대사", "대사 입력…"], ["scene", "# 장면", "장소 (예: 학교 옥상)"], ["effect", "E. 효과", "효과음이나 상황 (예: 문 닫히는 소리)"],
   ["music", "M. 음악", "음악 제목"], ["stop", "■ 음악 끝", "여기서 음악이 끝나요"], ["memo", "메모", "메모"]];
@@ -232,10 +231,9 @@ function openDraft(t, at) {
   row.scrollIntoView({ block: "nearest" });
   input.focus();
 }
-// 줄들을 다시 그려도 입력 줄과 줄 사이 + 는 제자리에
+// 줄들을 다시 그려도 입력 줄은 제자리에
 function placeDraft() {
   const box = $("lines");
-  box.append(GAP);
   if (DRAFT.el) box.insertBefore(DRAFT.el, box.querySelector(`.line[data-i="${Math.min(DRAFT.at, segs().length)}"]`));
 }
 function closeDraft() {
@@ -269,24 +267,6 @@ function commitDraft() {
   else if (!kind) toast(`${fmt(t)}에 대사를 넣었어요 · 끝 시간은 타임라인에서 맞출 수 있어요`);
 }
 
-// 줄 사이에 마우스를 대면 + 선이 뜨고, 누르면 그 자리에 입력 줄
-const GAP = document.createElement("button");
-GAP.className = "gap-add";
-GAP.hidden = true;
-GAP.title = "여기에 줄 넣기 (대사 · # 장면 · E. 효과 · M. 음악 · // 메모)";
-GAP.innerHTML = "<span>+</span>";
-$("lines").addEventListener("mousemove", (e) => {
-  if (e.target === GAP || GAP.contains(e.target)) return;
-  const row = e.target.closest(".line:not(.draft)");
-  const r = row?.getBoundingClientRect();
-  const at = !row ? -1 : e.clientY - r.top < 7 ? +row.dataset.i : r.bottom - e.clientY < 7 ? +row.dataset.i + 1 : -1;
-  GAP.hidden = at < 0;
-  if (at < 0) return;
-  GAP.dataset.at = at;
-  GAP.style.top = row.offsetTop + (at > +row.dataset.i ? row.offsetHeight : 0) + "px";
-});
-$("lines").addEventListener("mouseleave", () => (GAP.hidden = true));
-GAP.onclick = (e) => { e.stopPropagation(); GAP.hidden = true; addLineAt(+GAP.dataset.at); };
 {  // guessEnd 자체검사: 1초부터 말소리, 2초에 끝 → 2.1초 근처
   const pk = new Uint8Array(600);
   pk.fill(80, 100, 200);
@@ -457,7 +437,7 @@ function clearSel() {
 function renderBulk() {
   document.querySelectorAll(".line.sel").forEach((r) => r.classList.remove("sel"));
   for (const k of S.sel) document.querySelector(`.line[data-i="${k}"]`)?.classList.add("sel");
-  $("bulkBar").hidden = !S.sel.size;
+  $("bulkBar").hidden = !S.sel.size || isDocView();  // 대본 보기는 읽고 고치는 곳이라 선택 막대를 안 띄운다
   $("bulkCnt").textContent = `${S.sel.size}줄 선택`;
   const ls = [...S.sel].map((k) => segs()[k]).filter((s) => s && !s.kind);
   const nEd = ls.filter(isEdited).length;

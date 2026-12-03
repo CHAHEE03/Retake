@@ -332,7 +332,7 @@ function expBgmBox() {
   const box = document.createElement("div");
   box.className = "exp-bgm";
   const ms = segs().filter((s) => s.kind === "music" && !["", "■"].includes((s.text || "").trim()));
-  if (!ms.length) box.innerHTML = `<p class="hint">대본에 ▶M. 줄이 없어요. 줄 사이 + 나 "+ 대사"에서 M. 음악으로 먼저 넣어 주세요.</p>`;
+  if (!ms.length) box.innerHTML = `<p class="hint">대본에 ▶M. 줄이 없어요. 대본 보기의 "+ 추가"에서 M. 음악으로 먼저 넣어 주세요.</p>`;
   for (const s of ms) {
     const row = document.createElement("div");
     row.className = "eb-row";

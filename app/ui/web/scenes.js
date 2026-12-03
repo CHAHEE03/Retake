@@ -237,7 +237,7 @@ function setLinesView(v) {
   closeDraft();
   $("btnAddLine").textContent = v === "doc" ? "+ 추가" : "+ 대사";
   $("btnAddLine").title = v === "doc" ? "재생 위치에 대사 · 장면 · 효과 · 음악 · 메모 넣기 (N)" : "재생 위치의 앞뒤 대사 사이에 대사 넣기 (N)";
-  if (v === "doc") clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
+  clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
   $("viewSeg").closest(".panel").classList.toggle("doc", v === "doc");
   for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);
 }
