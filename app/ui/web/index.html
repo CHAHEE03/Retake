@@ -283,7 +283,6 @@
         <button class="ib" id="btnNext" title="다음 대사 (↓)"><svg><use href="#i-next"/></svg></button>
       </div>
       <div class="tp-side">
-        <button class="btn sm" id="btnAddHere" title="멈춘 위치에 대사 추가 (N) · ←→ 로 0.1초씩 조절">+ 여기에 대사</button>
         <button class="ib toggle txtbtn" id="btnCaption" title="영상 위 자막 (C)">자막</button>
         <button class="ib toggle txtbtn" id="btnVoice" title="목소리 빼고 듣기 · MR (V) — 처음 켤 때 한 번 만들어요">MR</button>
         <button class="ib toggle" id="btnReturn" title="멈추면 재생을 시작한 곳으로 돌아가기 (R)"><svg><use href="#i-return"/></svg></button>
@@ -308,6 +307,7 @@
     <header class="panel-head"><span>대본</span><span class="head-meta" id="lineCount"></span>
       <div class="seg mini" id="viewSeg" title="목록: 시간·화자 칸으로 / 대본: 인쇄용과 같은 모양으로 보면서 고치기">
         <button data-v="list">목록</button><button data-v="doc">대본</button></div>
+      <button class="btn sm" id="btnAddLine" title="재생 위치의 앞뒤 대사 사이에 대사 넣기 (N)">+ 대사</button>
       <label class="search head-btn" title="대사·지문·이름 검색 (Ctrl+F) · Enter 다음, Shift+Enter 이전, Esc 지우기">
         <svg><use href="#i-search"/></svg><input id="findIn" placeholder="검색" spellcheck="false" autocomplete="off">
         <span class="find-cnt" id="findCnt"></span>
@@ -332,7 +332,7 @@
 
 <div class="status" id="status">
   <span id="statusLeft">준비됨</span>
-  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 여기에 대사 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 <kbd>L</kbd> 반복 <kbd>C</kbd> 자막 <kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
+  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 대사 추가 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 <kbd>L</kbd> 반복 <kbd>C</kbd> 자막 <kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
 </div>
 
 <!-- 시작 화면: 소개 슬라이드 + 구성 요소 검사 · 빠진 모델 내려받기 -->

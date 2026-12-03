@@ -40,7 +40,7 @@ function menuItems(name) {
     { label: "다시 하기", key: "Ctrl+Y", fn: redo, disabled: np || !S.redo.length },
     "hr",
     { label: "검색", key: "Ctrl+F", fn: openFind, disabled: np },
-    { label: "여기에 대사 넣기", key: "N", fn: addLineHere, disabled: np },
+    { label: "대사 추가", key: "N", fn: addLineHere, disabled: np },
     { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start"), disabled: np },
     { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end"), disabled: np },
     "hr",

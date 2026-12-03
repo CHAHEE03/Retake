@@ -362,6 +362,7 @@ function renderLines() {
     frag.append(row);
   });
   box.append(frag);
+  placeDraft();  // 대사 추가 입력 줄이 열려 있으면 제자리에
   $("lineCount").textContent = `${n}줄`;
   markFind();
   renderBulk();
@@ -571,7 +572,7 @@ function renderScrubSegs() {
 
 // 대본 목록 클릭: 화자 칩 → 화자 바꾸기, 그 외 → 그 줄부터 재생
 $("lines").addEventListener("click", (e) => {
-  const row = e.target.closest(".line");
+  const row = e.target.closest(".line:not(.draft)");
   if (!row) return;
   const i = +row.dataset.i;
   const chip = e.target.closest(".chip");

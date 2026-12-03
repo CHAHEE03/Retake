@@ -121,29 +121,99 @@ function splitLine(i, t) {
   toast("둘로 나눴어요 · 글이 어긋나면 고친 뒤 [시간 맞추기]");
 }
 
+/* 대사 추가 (N · 대본 패널의 + 대사): 재생 위치의 앞뒤 대사 사이에 입력 줄을 연다.
+   Enter 를 눌러야 줄이 생기고, Esc 면 아무것도 남지 않는다. 화자는 앞 사람, Alt+1~9 로 바꾼다 */
+const DRAFT = { t: 0, el: null };
+const draftAt = (t) => { const i = segs().findIndex((s) => s.start > t + 0.001); return i < 0 ? segs().length : i; };
+
+// 말이 끝나는 곳: 파형에서 0.25초 넘게 조용해지는 첫 자리. 다음 대사 앞, 3초 안으로
+function guessEnd(t, limit, peaks = TL.peaks, rate = TL.rate) {
+  const cap = Math.min(limit, t + 3);
+  if (!peaks) return Math.max(Math.min(t + 2, cap), t + 0.3);
+  const at = (x) => peaks[Math.floor(x * rate)] ?? 0;
+  let loud = 0;
+  for (let x = t; x < cap; x += 1 / rate) loud = Math.max(loud, at(x));
+  const quiet = Math.max(10, loud * 0.15), run = 0.25 * rate;
+  let calm = 0;
+  for (let k = Math.ceil((t + 0.4) * rate); k < cap * rate; k++) {
+    calm = (peaks[k] ?? 0) < quiet ? calm + 1 : 0;
+    if (calm >= run) return Math.max((k - run + 1) / rate + 0.1, t + 0.3);
+  }
+  return Math.max(cap, t + 0.3);
+}
+
 function addLineHere() {
   if (!S.project) return;
+  if (DRAFT.el?.isConnected) return DRAFT.el.querySelector("input").focus();
   video.pause();
   const t = +video.currentTime.toFixed(2);
-  const a = segs();
-  let at = a.findIndex((s) => s.start > t + 0.001);
-  if (at < 0) at = a.length;
+  if (video.duration && t >= video.duration - 0.05) return toast("영상이 끝난 자리예요. 대사를 넣을 곳으로 옮겨 주세요");
+  const a = segs(), at = draftAt(t);
+  const prev = a.slice(0, at).findLast((s) => !s.kind), next = a.slice(at).find((s) => !s.kind);
+  const row = document.createElement("form");
+  row.className = "line draft";
+  row.innerHTML = `<span class="idx">+</span><span class="time"></span><select title="화자 (Alt+1~9)"></select>
+    <div class="body"><input placeholder="대사 입력…" spellcheck="false" aria-label="새 대사"><span class="draft-hint">Enter 추가 · Esc 취소 · Alt+숫자 화자</span></div>`;
+  row.querySelector(".time").textContent = fmt(t);
+  const sel = row.querySelector("select"), input = row.querySelector("input");
+  const ids = Object.keys(S.project.speakers).sort((x, y) => spkNum(x) - spkNum(y));
+  sel.replaceChildren(...(ids.length ? ids : ["SPEAKER_0"]).map((id, n) => new Option(`${n < 9 ? n + 1 + " " : ""}${spkName(id)}`, id)));
+  sel.value = prev?.speaker || next?.speaker || sel.value;
+  const paint = () => row.style.setProperty("--c", color(sel.value));
+  sel.onchange = () => { paint(); input.focus(); };
+  paint();
+  row.onkeydown = (e) => {
+    e.stopPropagation();  // 입력 중에는 재생 단축키가 먹지 않게
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Escape") { e.preventDefault(); closeDraft(); }
+    else if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
+      e.preventDefault();
+      const o = sel.options[+e.code.slice(5) - 1];
+      if (o) { sel.value = o.value; paint(); }
+    }
+  };
+  row.onsubmit = (e) => { e.preventDefault(); commitDraft(); };
+  DRAFT.t = t;
+  DRAFT.el = row;
+  placeDraft();
+  row.scrollIntoView({ block: "center" });
+  input.focus();
+}
+// 줄들을 다시 그려도 입력 줄은 제자리(그 시간의 앞뒤 대사 사이)에 다시 끼운다
+function placeDraft() {
+  if (!DRAFT.el) return;
+  const box = $("lines");
+  box.insertBefore(DRAFT.el, box.querySelector(`.line[data-i="${draftAt(DRAFT.t)}"]`));
+}
+function closeDraft() {
+  DRAFT.el?.remove();
+  DRAFT.el = null;
+}
+function commitDraft() {
+  const row = DRAFT.el, text = row.querySelector("input").value.trim();
+  if (!text) return row.querySelector("input").focus();
+  const t = DRAFT.t, a = segs(), at = draftAt(t);
   const next = a.slice(at).find((s) => !s.kind);
-  const prev = [...a.slice(0, at)].reverse().find((s) => !s.kind);
-  let end = Math.min(next ? next.start : t + 2, t + 2);
-  if (end - t < 0.3) end = t + 1;
-  let spk = prev?.speaker || next?.speaker || Object.keys(S.project.speakers)[0];
+  const limit = Math.min(next ? next.start - 0.05 : Infinity, video.duration || Infinity);
+  const spk = row.querySelector("select").value;
   snap();
-  if (!spk) { spk = "SPEAKER_0"; S.project.speakers[spk] = "화자1"; }
+  S.project.speakers[spk] ??= "화자1";
   const id = Math.max(-1, ...a.map((s) => s.id)) + 1;
-  a.splice(at, 0, { id, start: t, end: +end.toFixed(2), speaker: spk, text: "", asr: "", fix: { start: true } });  // 직접 쓴 줄 = 고친 줄, 시작은 사람이 고른 자리
+  // 직접 쓴 줄 = 고친 줄(asr ""), 시작은 사람이 고른 자리
+  a.splice(at, 0, { id, start: t, end: +guessEnd(t, limit).toFixed(2), speaker: spk, text, asr: "", fix: { start: true } });
+  closeDraft();
   renderSpeakers();
   renderLines();
   renderScrubSegs();
   setActive(at, true);
   setDirty(true);
-  const p = document.querySelector(`.line[data-i="${at}"] .txt`);
-  if (p) startEdit(p, at);
+  toast(`${fmt(t)}에 대사를 넣었어요 · 끝 시간은 타임라인에서 맞출 수 있어요`);
+}
+{  // guessEnd 자체검사: 1초부터 말소리, 2초에 끝 → 2.1초 근처
+  const pk = new Uint8Array(600);
+  pk.fill(80, 100, 200);
+  console.assert(Math.abs(guessEnd(1, 9, pk, 100) - 2.1) < 0.02, "guessEnd", guessEnd(1, 9, pk, 100));
+  console.assert(guessEnd(1, 1.5, pk, 100) === 1.5 && guessEnd(1, 9, null, 100) === 3, "guessEnd cap");
 }
 
 /* ── 영상 위 자막 (C 로 켜고 끄기) ── */
@@ -168,7 +238,7 @@ function toggleReturn() {
 $("btnReturn").onclick = toggleReturn;
 $("btnReturn").classList.toggle("on", !!S.returnOn);
 $("btnCaption").classList.toggle("on", captionOn);
-$("btnAddHere").onclick = addLineHere;
+$("btnAddLine").onclick = addLineHere;
 function updateCaption(t) {
   const s = segs()[S.active];
   const show = captionOn && s && !s.kind && s.text && t >= s.start - 0.05 && t <= s.end + 0.3;
@@ -403,7 +473,7 @@ function markFind() {
   const q = $("findIn").value.trim().toLowerCase(), ranges = [];
   hits = [];
   document.querySelectorAll(".line.hit").forEach((r) => r.classList.remove("hit", "hit-now"));
-  if (q) for (const row of document.querySelectorAll(".line")) {
+  if (q) for (const row of document.querySelectorAll(".line:not(.draft)")) {
     const w = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     let found = false;
     for (let n; (n = w.nextNode());) {
