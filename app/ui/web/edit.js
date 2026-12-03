@@ -710,3 +710,118 @@ $("bulkRedo").onclick = async () => {
   console.assert(S.project.segments[2].start === 1, "sortSegs kind time");
   S.project = keep;
 })();
+
+/* ── 화자 더하기 · 지우기 · 다시 나누기 (배역 칸) ── */
+function newSpeaker(gender) {
+  const ids = Object.keys(S.project.speakers);
+  const id = `SPEAKER_${Math.max(-1, ...ids.map(spkNum)) + 1}`;
+  let k = ids.length + 1;
+  const names = new Set(Object.values(S.project.speakers));
+  while (names.has(`화자${k}`)) k++;
+  S.project.speakers[id] = `화자${k}`;
+  if (gender) castOf(id).gender = gender;
+  return id;
+}
+$("btnSpkAdd").onclick = () => {
+  if (!S.project) return;
+  snap();
+  const id = newSpeaker();
+  setDirty(true);
+  renderSpeakers();
+  document.querySelector(`#spkList .spk:last-child input`)?.select();
+  toast(`${spkName(id)}를 만들었어요 · 줄의 화자 칸을 눌러 옮겨요`);
+};
+
+// 줄이 있으면 누구에게 넘길지 고르고 지운다
+function removeSpeaker(id, anchor) {
+  const mine = segs().filter((s) => !s.kind && s.speaker === id);
+  const drop = (to) => {
+    snap();
+    for (const s of mine) s.speaker = to;
+    delete S.project.speakers[id];
+    delete S.project.cast?.[id];
+    if (S.project.me) S.project.me = S.project.me.filter((x) => x !== id);
+    $("spkMenu").hidden = true;
+    rerenderAll();
+    setDirty(true);
+    toast(mine.length ? `${mine.length}줄을 ${spkName(to)}에게 넘기고 지웠어요 · Ctrl+Z로 되돌리기` : "지웠어요");
+  };
+  if (!mine.length) return drop(null);
+  const menu = $("spkMenu");
+  menu.textContent = "";
+  const h = document.createElement("div");
+  h.className = "menu-note";
+  h.textContent = `${spkName(id)}의 ${mine.length}줄을 누구에게?`;
+  menu.append(h);
+  for (const o of Object.keys(S.project.speakers).filter((x) => x !== id).sort((a, b) => spkNum(a) - spkNum(b))) {
+    const b = document.createElement("button");
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    setChip(chip, o);
+    b.append(chip);
+    b.onclick = () => drop(o);
+    menu.append(b);
+  }
+  if (menu.children.length < 2) return toast("넘길 다른 화자가 없어요. + 화자로 먼저 만들어 주세요");
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
+  menu.style.top = Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8) + "px";
+}
+
+/* 다시 나눈 묶음 → 화자: 줄이 가장 많이 겹치는 원래 화자 이름·배역을 이어받는다 (한 화자는 한 묶음에만).
+   old: 줄마다 원래 화자, labels: 줄마다 새 묶음 번호. returns {묶음: 원래 화자 또는 undefined} */
+function mapClusters(old, labels) {
+  const pairs = {};
+  labels.forEach((l, k) => { const key = l + "\u0000" + old[k]; pairs[key] = (pairs[key] || 0) + 1; });
+  const out = {}, used = new Set();
+  for (const [key] of Object.entries(pairs).sort((a, b) => b[1] - a[1])) {
+    const [l, o] = key.split("\u0000");
+    if (l in out || used.has(o)) continue;
+    out[l] = o;
+    used.add(o);
+  }
+  return out;
+}
+{
+  const m = mapClusters(["A", "A", "B", "B", "B"], [1, 1, 0, 0, 2]);
+  console.assert(m[1] === "A" && m[0] === "B" && m[2] === undefined, "mapClusters", m);
+}
+
+$("btnRediar").onclick = (e) => {
+  if (!S.project) return;
+  const n = Object.keys(S.project.speakers).length;
+  const menu = $("spkMenu");
+  menu.textContent = "";
+  const h = document.createElement("div");
+  h.className = "menu-note";
+  h.textContent = "몇 명으로 다시 나눌까요? (고친 글은 그대로)";
+  menu.append(h);
+  for (const k of [0, 2, 3, 4, 5, 6, 7, 8, 10, 12]) {
+    const b = document.createElement("button");
+    b.textContent = k ? `${k}명` + (k === n ? " (지금)" : "") : "자동";
+    b.onclick = () => { menu.hidden = true; rediarize(k); };
+    menu.append(b);
+  }
+  menu.hidden = false;
+  const r = e.currentTarget.getBoundingClientRect();
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
+  menu.style.top = r.bottom + 4 + "px";
+};
+
+async function rediarize(count) {
+  const ds = segs().filter((s) => !s.kind);
+  if (!ds.length) return toast("대사 줄이 없어요");
+  const r = await withProgress(baseName(S.project.media_path), "화자 구분 중",
+    () => api.rediarize(S.project.media_path, ds.map((s) => [s.start, s.end]), count));
+  if (r.error) return toast(r.error, true);
+  snap();
+  const map = mapClusters(ds.map((s) => s.speaker), r.labels.map(String));
+  for (const l of new Set(r.labels.map(String))) map[l] ??= newSpeaker(r.genders[l]);
+  let moved = 0;
+  ds.forEach((s, k) => { const to = map[r.labels[k]]; if (s.speaker !== to) moved++; s.speaker = to; });
+  rerenderAll();
+  setDirty(true);
+  const empty = Object.keys(S.project.speakers).filter((id) => !ds.some((s) => s.speaker === id)).length;
+  toast(`${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄의 화자가 바뀜` + (empty ? ` · 줄 없는 화자 ${empty}명은 ×로 지울 수 있어요` : "") + " · Ctrl+Z로 되돌리기");
+}

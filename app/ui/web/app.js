@@ -588,7 +588,12 @@ function renderSpeakers() {
     info.title = "인물 소개 (대본 맨 앞 등장인물에 들어가요)";
     info.textContent = "소개";
     info.onclick = () => openCastInfo(id, info);
-    row.append(cnt, info);
+    const del = document.createElement("button");
+    del.className = "del";
+    del.title = n ? "이 화자 지우기 (줄은 다른 화자에게)" : "이 화자 지우기";
+    del.textContent = "×";
+    del.onclick = () => removeSpeaker(id, del);
+    row.append(cnt, info, del);
     box.append(row);
   }
   renderStatus();
@@ -742,7 +747,7 @@ function openSpkMenu(i, anchor) {
 
 document.addEventListener("click", (e) => {
   // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
-  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
+  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .del, #btnRediar, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
 });
 
 /* ── 재생 ── */

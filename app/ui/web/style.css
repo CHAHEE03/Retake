@@ -496,6 +496,10 @@ kbd + kbd { margin-left: 2px; }
 .line .acts button:hover { color: var(--text); border-color: #55555c; }
 .line .acts button:disabled { opacity: .5; cursor: default; }
 .line:hover .body, .line.active .body { padding-right: 150px; }
+.head-btn + .head-btn { margin-left: 4px; }
+.spk { grid-auto-flow: column; grid-auto-columns: auto; }
+.spk .del { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+.spk .del:hover { background: rgba(255,255,255,.08); color: #ff7a7a; }
 .head-btn { margin-left: auto; height: 26px; padding: 0 10px; font-size: 12px; }
 .menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .menu-list { min-width: 280px; }
@@ -974,3 +978,4 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .cd-foot > button.danger { color: #d04a4a; }
 .p-script.doc .card .cd-x { color: #7a7a85; }
 .p-script.doc .card .cd-x:hover { background: rgba(0, 0, 0, .06); color: #1b1b1f; }
+.popover .menu-note { padding: 4px 8px 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }

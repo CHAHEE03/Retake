@@ -178,6 +178,25 @@ def _already_running():
 
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_BREAKAWAY = 0x01000000  # CREATE_BREAKAWAY_FROM_JOB: 탐색기 · 브라우저는 프로그램을 닫아도 남게
+
+
+def _kill_children_on_exit():
+    """이 프로세스를 Job 에 넣어, 닫히면 ffmpeg · WebView2 같은 자식 프로세스도 함께 끝나게 한다"""
+    k = ctypes.windll.kernel32
+    k.CreateJobObjectW.restype = ctypes.c_void_p
+    job = k.CreateJobObjectW(None, None)
+    if not job:
+        return
+    info = (ctypes.c_byte * 144)()  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (64bit)
+    ctypes.c_uint32.from_buffer(info, 16).value = 0x2000 | 0x800  # KILL_ON_JOB_CLOSE | BREAKAWAY_OK
+    k.SetInformationJobObject(ctypes.c_void_p(job), 9, info, ctypes.sizeof(info))
+    k.AssignProcessToJobObject(ctypes.c_void_p(job), ctypes.c_void_p(k.GetCurrentProcess()))
+    _state["job"] = job  # 핸들은 프로세스가 끝날 때 닫히고, 그때 자식들이 끝난다
+
+
+def _shell_open(*args):
+    subprocess.Popen(["explorer", *args], creationflags=_BREAKAWAY)
 _PLAYABLE_EXT = {".mp4", ".m4v", ".mov", ".webm", ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac"}
 _PLAYABLE_V = {"h264", "vp8", "vp9", "av1"}
 _PLAYABLE_A = {"aac", "mp3", "opus", "vorbis", "flac", "pcm_s16le", "pcm_s24le", "pcm_f32le", "pcm_u8"}
@@ -629,6 +648,28 @@ class Api:
         finally:
             _state["busy"] = None
 
+    def rediarize(self, media, spans, speakers):
+        """화자 다시 나누기: 글은 그대로 두고 줄마다 목소리로 화자만 새로 묶는다.
+        spans: [[start, end]] 대사 줄들. {"labels": [묶음 번호], "genders": {"번호": "남"/"여"}} 또는 {"error"}"""
+        from app.core.audio import load_audio
+        from app.core.diarize import diarize
+        from app.core.voice import guess_genders
+        _state["busy"] = "화자를 다시 나누는 중이에요"
+        try:
+            samples = load_audio(media)
+            segs = [{"start": float(a), "end": float(b)} for a, b in spans]
+            labels = [int(x) for x in diarize(samples, segs, int(speakers),
+                      lambda f: self._window.evaluate_js(f"onProgress('화자 구분 중', {f:.4f})"))]
+            genders = guess_genders(samples, [{**s, "speaker": str(l)} for s, l in zip(segs, labels)])
+            return {"labels": labels, "genders": genders}
+        except RuntimeError as e:
+            return {"error": str(e)}
+        except Exception:
+            traceback.print_exc()
+            return {"error": "화자를 다시 나누지 못했어요."}
+        finally:
+            _state["busy"] = None
+
     # ── 설정 (app_dir/settings.json) ──
     def get_settings(self):
         return _settings_load()
@@ -660,9 +701,9 @@ class Api:
     def open_folder(self, path=None):
         """탐색기: 파일이면 그 파일을 골라 둔 채로, 없으면 작업 폴더(문서\\Retake)를 연다"""
         if path and os.path.isfile(path):
-            subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+            _shell_open("/select,", os.path.normpath(path))
         else:
-            os.startfile(path if path and os.path.isdir(path) else _projects_dir())
+            _shell_open(os.path.normpath(path if path and os.path.isdir(path) else _projects_dir()))
 
     def about(self):
         """정보 화면: 버전, 개발자, GitHub, 오픈소스 목록"""
@@ -676,7 +717,7 @@ class Api:
 
     def open_url(self, url):
         if isinstance(url, str) and url.startswith("https://"):  # 앱 안이 아니라 기본 브라우저로
-            os.startfile(url)
+            _shell_open(url)
 
     def export_preview(self, kind, project, project_path, opts):
         """내보내기 창 미리보기: 문서면 html, srt/txt면 글"""
@@ -838,6 +879,7 @@ def run(initial_files=()):
         if hwnd := _find_app_window():
             _focus(hwnd)
         return
+    _kill_children_on_exit()
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     api = Api([str(Path(p).resolve()) for p in initial_files])
@@ -854,6 +896,7 @@ def run(initial_files=()):
             return window.create_confirmation_dialog("저장하지 않은 변경", "저장하지 않은 변경 내용이 있어요. 그래도 닫을까요?")
 
     window.events.closing += on_closing
+    window.events.closed += lambda: os._exit(0)  # 창이 닫혔는데 webview.start 가 안 돌아와도 끝나게
     webview.start(_bind, window, private_mode=False, storage_path=str(app_dir() / "webview"))
     # 창을 닫으면 바로 끝낸다. 받던 모델이나 변환 스레드를 기다리면 프로그램이 뒤에 남아
     # 다시 실행이 안 된다(하나만 실행 규칙). 받던 파일은 다음에 이어받는다
