@@ -355,7 +355,7 @@ function renderLines() {
     frag.append(row);
   });
   box.append(frag);
-  placeDraft();  // 대사 추가 입력 줄이 열려 있으면 제자리에
+  placeCard();  // 줄 카드가 열려 있으면 제자리에
   $("lineCount").textContent = `${n}줄`;
   markFind();
   renderBulk();
@@ -372,8 +372,8 @@ function fillBody(body, seg) {
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
   acts.className = "acts";
-  const edit = { scene: "장면 정보", music: seg.text.trim() === "■" ? "" : "음악 파일", "": "감정·지문" }[seg.kind || ""];
-  acts.innerHTML = (edit ? `<button data-act="edit" title="이 줄 아래에 펼치기 (대본 보기)">${edit}</button>` : "")
+  // 대본 보기는 "고치기" 하나 (사진 · GIF · 지우기는 카드 안), 목록 보기는 사진 · GIF · 지우기
+  acts.innerHTML = '<button data-act="edit" title="이 줄 고치기 (대사 · 감정 · 장면 정보 · 음악 · 사진)">고치기</button>'
     + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
@@ -619,14 +619,14 @@ $("lines").addEventListener("click", (e) => {
   const act = e.target.closest(".acts button");
   if (act) {
     if (act.dataset.act === "del") return deleteRows([i]);
-    if (act.dataset.act === "edit") return openLineBox(i);
+    if (act.dataset.act === "edit") return editLine(i);
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
     return;
   }
   if (e.target.closest(".dir")) return editDir(i);
   const sm = e.target.closest(".scn-meta");
-  if (sm) return openSceneInfo(i, sm);
+  if (sm) return isDocView() ? editLine(i) : undefined;
   if (e.target.closest(".dirin")) return;
   const sx = e.target.closest(".shot .x");
   if (sx) {
@@ -641,7 +641,7 @@ $("lines").addEventListener("click", (e) => {
   }
   if (e.target.closest(".idx")) return toggleSel(i, e.shiftKey);
   if (e.target.isContentEditable) return;
-  const ktxt = segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
+  const ktxt = !isDocView() && segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
   if (ktxt) { setActive(i); return startEdit(ktxt, i); }
   playLine(i);
 });
@@ -925,7 +925,7 @@ requestAnimationFrame(tick);
 document.addEventListener("keydown", (e) => {
   if (!$("overlay").hidden) return;  // 변환 중에는 뒤 화면을 건드리지 않게
   if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); save(); return; }
-  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeLineBox(); }
+  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeCard(); }
   if (document.querySelector(".modal:not([hidden])")) return;  // 대화상자가 떠 있으면 뒤 화면 단축키는 쉰다
   const editing = S.project && !$("editor").hidden;
   if (e.ctrlKey && e.code === "KeyZ" && !busy() && editing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }

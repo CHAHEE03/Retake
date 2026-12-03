@@ -121,9 +121,7 @@ function splitLine(i, t) {
   toast("둘로 나눴어요 · 글이 어긋나면 고친 뒤 [시간 맞추기]");
 }
 
-/* 입력 줄 (N · 상단 + 대사/+ 추가): 재생 위치에 한 줄을 열고 Enter 로 넣는다. Esc 면 아무것도 남지 않는다.
-   맨 앞 글자로 종류: # 장면, E. 효과, M. 음악, ■ 음악 끝, // 메모, 그 외는 대사 (화자는 앞 사람, Alt+1~9) */
-const DRAFT = { t: 0, at: 0, el: null };
+/* 줄 카드(card.js)가 쓰는 것: 새 줄이 들어갈 자리, 맨 앞 글자로 종류 (# 장면, E. 효과, M. 음악, ■ 음악 끝, // 메모), 말 끝 짐작 */
 const draftAt = (t) => { const i = segs().findIndex((s) => s.start > t + 0.001); return i < 0 ? segs().length : i; };
 const KIND_PREFIX = [[/^#\s*/, "scene"], [/^E\.\s*/i, "effect"], [/^(▶\s*)?M\.\s*/i, "music"], [/^\/\/\s*/, "memo"]];
 function draftKind(v) {
@@ -151,120 +149,6 @@ function guessEnd(t, limit, peaks = TL.peaks, rate = TL.rate) {
     if (calm >= run) return Math.max((k - run + 1) / rate + 0.1, t + 0.3);
   }
   return Math.max(cap, t + 0.3);
-}
-
-function addLineHere() {
-  if (!S.project) return;
-  video.pause();
-  const t = +video.currentTime.toFixed(2);
-  if (video.duration && t >= video.duration - 0.05) return toast("영상이 끝난 자리예요. 대사를 넣을 곳으로 옮겨 주세요");
-  if (DRAFT.el?.isConnected) {  // 이미 열려 있으면 쓰던 글은 두고 지금 재생 위치로 옮긴다
-    DRAFT.t = t;
-    DRAFT.at = draftAt(t);
-    DRAFT.el.querySelector(".time").textContent = fmt(t);
-    placeDraft();
-    DRAFT.el.scrollIntoView({ block: "nearest" });
-    return DRAFT.el.querySelector("input").focus();
-  }
-  openDraft(t, draftAt(t));
-}
-const DRAFT_KINDS = [["", "대사", "대사 입력…"], ["scene", "# 장면", "장소 (예: 학교 옥상)"], ["effect", "E. 효과", "효과음이나 상황 (예: 문 닫히는 소리)"],
-  ["music", "M. 음악", "음악 제목"], ["stop", "■ 음악 끝", "여기서 음악이 끝나요"], ["memo", "메모", "메모"]];
-function openDraft(t, at) {
-  closeLineBox();  // 한 번에 한 작업만
-  const a = segs(), doc = isDocView();  // 목록 보기는 대사 추가만, 대본 보기는 장면·효과·음악도
-  const prev = a.slice(0, at).findLast((s) => !s.kind), next = a.slice(at).find((s) => !s.kind);
-  const row = document.createElement("form");
-  row.className = "line draft";
-  row.innerHTML = `<span class="idx">+</span><span class="time"></span><select title="화자 (Alt+1~9)"></select>
-    <div class="body"><span class="draft-kinds"></span><input spellcheck="false" aria-label="새 줄"><button type="button" class="draft-x" title="취소 (Esc)">×</button></div>`;
-  row.querySelector(".time").textContent = fmt(t);
-  const sel = row.querySelector("select"), input = row.querySelector("input"), kinds = row.querySelector(".draft-kinds");
-  const ids = Object.keys(S.project.speakers).sort((x, y) => spkNum(x) - spkNum(y));
-  sel.replaceChildren(...(ids.length ? ids : ["SPEAKER_0"]).map((id, n) => new Option(`${n < 9 ? n + 1 + " " : ""}${spkName(id)}`, id)));
-  sel.value = prev?.speaker || next?.speaker || sel.value;
-  const paint = () => row.style.setProperty("--c", color(sel.value));
-  sel.onchange = () => { paint(); input.focus(); };
-  paint();
-  // 종류: 버튼으로 고르거나 맨 앞에 # · E. · M. · ■ · // 를 쳐도 된다 (친 기호는 지운다)
-  const setKind = (k) => {
-    row.dataset.kind = k;
-    for (const b of kinds.children) b.classList.toggle("on", b.dataset.k === k);
-    sel.style.visibility = k ? "hidden" : "";  // 칸 자리는 그대로 (목록 보기 격자가 밀리지 않게)
-    input.readOnly = k === "stop";
-    if (k === "stop") input.value = "";
-    input.placeholder = DRAFT_KINDS.find(([v]) => v === k)[2] + " · Enter";
-  };
-  for (const [k, label] of DRAFT_KINDS) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.dataset.k = k;
-    b.textContent = label;
-    b.onclick = () => { setKind(k); input.focus(); };
-    kinds.append(b);
-  }
-  setKind("");
-  if (!doc) kinds.remove();
-  input.oninput = (e) => {
-    if (!doc || e.isComposing) return;
-    const { kind, text } = draftKind(input.value);
-    if (!kind) return;
-    setKind(text === "■" ? "stop" : kind);
-    if (text !== "■") input.value = text;
-  };
-  row.onkeydown = (e) => {
-    e.stopPropagation();  // 입력 중에는 재생 단축키가 먹지 않게
-    if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === "Escape") { e.preventDefault(); closeDraft(); }
-    else if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
-      e.preventDefault();
-      const o = sel.options[+e.code.slice(5) - 1];
-      if (o) { sel.value = o.value; paint(); }
-    }
-  };
-  row.onsubmit = (e) => { e.preventDefault(); commitDraft(); };
-  row.querySelector(".draft-x").onclick = closeDraft;
-  DRAFT.t = t;
-  DRAFT.at = at;
-  DRAFT.el = row;
-  placeDraft();
-  row.scrollIntoView({ block: "nearest" });
-  input.focus();
-}
-// 줄들을 다시 그려도 입력 줄은 제자리에
-function placeDraft() {
-  const box = $("lines");
-  if (DRAFT.el) box.insertBefore(DRAFT.el, box.querySelector(`.line[data-i="${Math.min(DRAFT.at, segs().length)}"]`));
-}
-function closeDraft() {
-  DRAFT.el?.remove();
-  DRAFT.el = null;
-}
-function commitDraft() {
-  const row = DRAFT.el, stop = row.dataset.kind === "stop";
-  const kind = stop ? "music" : row.dataset.kind, text = stop ? "■" : row.querySelector("input").value.trim();
-  if (!text) return row.querySelector("input").focus();
-  const t = DRAFT.t, a = segs(), at = Math.min(DRAFT.at, a.length);
-  const id = Math.max(-1, ...a.map((s) => s.id)) + 1;
-  snap();
-  if (kind) a.splice(at, 0, { id, kind, start: t, end: t, text });
-  else {
-    const next = a.slice(at).find((s) => !s.kind);
-    const limit = Math.min(next ? next.start - 0.05 : Infinity, video.duration || Infinity);
-    const spk = row.querySelector("select").value;
-    S.project.speakers[spk] ??= "화자1";
-    // 직접 쓴 줄 = 고친 줄(asr ""), 시작은 사람이 고른 자리
-    a.splice(at, 0, { id, start: t, end: +guessEnd(t, limit).toFixed(2), speaker: spk, text, asr: "", fix: { start: true } });
-  }
-  closeDraft();
-  renderSpeakers();
-  renderLines();
-  renderScrubSegs();
-  setActive(at, true);
-  setDirty(true);
-  if (kind === "scene") openSceneInfo(at);  // 장면은 시간 · 상황 · 분위기를 바로 아래에 펼친다
-  else if (kind === "music" && !stop) openMusicInfo(at);  // 음악은 파일 넣기 · 듣기
-  else if (!kind) toast(`${fmt(t)}에 대사를 넣었어요 · 끝 시간은 타임라인에서 맞출 수 있어요`);
 }
 
 {  // guessEnd 자체검사: 1초부터 말소리, 2초에 끝 → 2.1초 근처
@@ -296,7 +180,7 @@ function toggleReturn() {
 $("btnReturn").onclick = toggleReturn;
 $("btnReturn").classList.toggle("on", !!S.returnOn);
 $("btnCaption").classList.toggle("on", captionOn);
-$("btnAddLine").onclick = addLineHere;
+$("btnAddLine").onclick = () => addLineHere();  // card.js 에 있다
 function updateCaption(t) {
   const s = segs()[S.active];
   const show = captionOn && s && !s.kind && s.text && t >= s.start - 0.05 && t <= s.end + 0.3;

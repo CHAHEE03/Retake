@@ -929,5 +929,46 @@ kbd + kbd { margin-left: 2px; }
 .music-info .mi-hint { margin: 0; color: var(--text-2); font-size: 11.5px; }
 .p-script.doc .music-info .mi-f, .p-script.doc .music-info .mi-hint, .p-script.doc .music-info .si-label { color: #7a7a85; }
 /* 펼치기 버튼(감정·지문 · 장면 정보 · 음악 파일)은 대본 보기에서만 */
-.p-script:not(.doc) .line .acts [data-act="edit"] { display: none; }
+.p-script:not(.doc) .line .acts [data-act="edit"], .p-script.doc .line .acts :not([data-act="edit"]) { display: none; }
 .p-script.doc .line .acts [data-act="edit"] { color: var(--accent); }
+.p-script:not(.doc) .scn-meta.empty { display: none; }
+
+/* ── 줄 카드 ── */
+.card { display: grid; gap: 8px; margin: 6px 12px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 10px; background: var(--panel-2); color: var(--text); font-size: 13px; cursor: default; }
+.card .grow { flex: 1; }
+.cd-head, .cd-row, .cd-foot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cd-row > input { flex: 1; }
+.cd-time { color: var(--accent-2); font: 500 12px var(--mono); }
+.cd-title { font-weight: 650; font-size: 12.5px; }
+.cd-label { color: var(--text-2); font-size: 12px; margin-right: 2px; }
+.cd-label.sep { margin-left: 8px; }
+.card input { min-width: 0; height: 30px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.card input:focus { border-color: var(--accent); }
+.card .cd-main { flex: 1; font-size: 14px; }
+.card .cd-add { width: 130px; height: 26px; border-radius: 99px; font-size: 12px; }
+.card .cd-spk { flex: none; max-width: 130px; height: 30px; padding: 0 8px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
+  background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--text); font: inherit; font-size: 12.5px; }
+.card .chips { align-items: center; }
+.card .cd-more { border-style: dashed; }
+.cd-file { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-row > button, .cd-foot > button { height: 28px; padding: 0 11px; border-radius: 7px; border: 1px solid var(--line-2); background: none; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.cd-row > button:hover, .cd-foot > button:hover { color: var(--text); }
+.cd-row > button.on, .cd-foot > button.ok { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cd-foot > button.danger { color: #ff7a7a; }
+.cd-foot > button:disabled { opacity: .5; }
+.card .cd-x { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font-size: 17px; cursor: pointer; }
+.card .cd-x:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+.card.compact { margin: 4px 10px; padding: 6px 8px; }
+/* 대본 보기: 종이 위 카드 */
+.p-script.doc .card { max-width: 760px; margin: 8px auto; background: #fff; border-color: #b9c9ff; color: #1b1b1f; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+.p-script.doc .card input { background: #fff; color: #1b1b1f; border-color: #d4d4da; }
+.p-script.doc .card input:focus { border-color: var(--accent); }
+.p-script.doc .card .cd-spk { color: #1b1b1f; }
+.p-script.doc .cd-label, .p-script.doc .cd-file { color: #7a7a85; }
+.p-script.doc .card .chips button { color: #555; border-color: #ccc; }
+.p-script.doc .card .chips button.on { color: #fff; border-color: var(--accent); }
+.p-script.doc .cd-row > button, .p-script.doc .cd-foot > button { color: #555; border-color: #ccc; }
+.p-script.doc .cd-row > button.on, .p-script.doc .cd-foot > button.ok { color: #fff; border-color: var(--accent); }
+.p-script.doc .cd-foot > button.danger { color: #d04a4a; }
+.p-script.doc .card .cd-x { color: #7a7a85; }
+.p-script.doc .card .cd-x:hover { background: rgba(0, 0, 0, .06); color: #1b1b1f; }
