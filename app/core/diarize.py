@@ -10,14 +10,17 @@ MIN_WINDOW = 1.0  # 너무 짧은 줄은 목소리 특징이 불안정해서 앞
 # 자동 화자 수: 긴 줄로만 먼저 묶고(기준 0.6), 비슷한 묶음끼리 합친 뒤(중심 유사도 0.55) 짧은 줄은 가까운 묶음에 붙인다.
 # 기준 0.5 하나로 묶으면 같은 사람이 여러 화자로 쪼개졌다 (TTS 6장면 시험: 화자 수 맞음 0/6 → 5/6, 줄 정확도 70% → 97%)
 LONG_LINE, CUT, MERGE = 1.5, 0.6, 0.55
+# 애매한 줄("?" 표시): 자기 화자(자기 줄은 빼고)와 닮은 정도 - 가장 닮은 다른 화자와 닮은 정도 < UNSURE.
+# 오징어게임3: 47줄 중 16줄 표시, 그중 12줄이 실제로 틀린 줄 (틀린 16줄 중 12줄을 잡음). TTS는 87줄 중 10줄 표시
+UNSURE = 0.1
 
 
 def diarize(samples: np.ndarray, segments, num_speakers=0, progress=None, download_progress=None):
-    """segments: transcribe 결과. returns 줄마다 화자 번호 리스트. num_speakers<=0 이면 자동."""
+    """segments: transcribe 결과. returns (줄마다 화자 번호, 줄마다 애매한지). num_speakers<=0 이면 자동."""
     import sherpa_onnx
 
     if not segments:
-        return []
+        return [], []
     config = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=embedding_model(download_progress))
     if not config.validate():
         raise RuntimeError("화자 구분 모델 파일이 손상됐어요. 프로그램 폴더의 models를 지우고 다시 실행해 주세요.")
@@ -40,8 +43,26 @@ def diarize(samples: np.ndarray, segments, num_speakers=0, progress=None, downlo
     feats = np.array(feats)
     if num_speakers > 0:  # 사람 수를 정해 주면 그대로 (시험에서 가장 정확)
         n = min(num_speakers, len(segments))
-        return [int(x) for x in sherpa_onnx.FastClustering(sherpa_onnx.FastClusteringConfig(num_clusters=n))(feats)]
-    return auto_cluster(feats, [s["end"] - s["start"] for s in segments])
+        labels = [int(x) for x in sherpa_onnx.FastClustering(sherpa_onnx.FastClusteringConfig(num_clusters=n))(feats)]
+    else:
+        labels = auto_cluster(feats, [s["end"] - s["start"] for s in segments])
+    return labels, unsure(feats, labels)
+
+
+def unsure(feats, labels):
+    """줄마다 화자가 애매한지. 그 화자의 줄이 그 줄 하나뿐이어도 애매하다"""
+    lab = np.array(labels)
+    ids = sorted(set(labels))
+    if len(ids) < 2:
+        return [False] * len(labels)
+    cent = {i: feats[lab == i].sum(0) for i in ids}
+    out = []
+    for k, f in enumerate(feats):
+        own = cent[lab[k]] - f  # 자기 줄을 뺀 나머지의 중심
+        own_sim = float(own @ f / np.linalg.norm(own)) if np.linalg.norm(own) > 1e-6 else -1.0
+        other = max(float(cent[i] @ f / np.linalg.norm(cent[i])) for i in ids if i != lab[k])
+        out.append(own_sim - other < UNSURE)
+    return out
 
 
 def _cluster(feats):
@@ -94,4 +115,8 @@ if __name__ == "__main__":
     got = auto_cluster(feats, durs)
     assert got == who, got
     assert auto_cluster(feats[:1], durs[:1]) == [0]
+    # 뚜렷한 줄은 애매하지 않고, 화자에 줄이 하나뿐이거나 다른 사람 목소리에 더 가까운 줄은 애매하다
+    flags = unsure(np.array([voice(w, 0.3) for w in who] + [voice(1, 0.3)]), who + [0])
+    assert not any(flags[:10]) and flags[10], flags
+    assert unsure(feats, [0] * len(feats)) == [False] * len(feats)
     print("diarize ok")

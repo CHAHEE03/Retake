@@ -343,6 +343,14 @@ function renderLines() {
       chip.className = "chip";
       chip.title = "화자 바꾸기";
       setChip(chip, seg.speaker);
+      if (seg.unsure) {  // 목소리로 확신하지 못한 줄: 사용자가 화자를 고르면 사라진다
+        chip.classList.add("unsure");
+        chip.title = "화자가 애매해요 · 들어 보고 숫자키로 맞는 화자를 골라 주세요 (같은 화자면 그 번호)";
+        const q = document.createElement("span");
+        q.className = "q";
+        q.textContent = "?";
+        chip.append(q);
+      }
       const code = codesOf(seg.speaker);
       chip.dataset.code = code ? code + ")" : "";
       if (isMe(seg.speaker)) row.classList.add("me");
@@ -358,6 +366,7 @@ function renderLines() {
   });
   box.append(frag);
   placeCard();  // 줄 카드가 열려 있으면 제자리에
+  renderUnsure();
   $("lineCount").textContent = `${n}줄`;
   markFind();
   renderBulk();
@@ -726,7 +735,7 @@ function openSpkMenu(i, anchor) {
   const many = S.sel.has(i) && S.sel.size > 1 ? [...S.sel].filter((k) => !segs()[k].kind) : [i];
   const pick = (id) => {
     snap();
-    for (const k of many) segs()[k].speaker = id;
+    for (const k of many) { segs()[k].speaker = id; delete segs()[k].unsure; }
     menu.hidden = true;
     renderSpeakers();
     renderLines();

@@ -650,7 +650,7 @@ class Api:
 
     def rediarize(self, media, spans, speakers):
         """화자 다시 나누기: 글은 그대로 두고 줄마다 목소리로 화자만 새로 묶는다.
-        spans: [[start, end]] 대사 줄들. {"labels": [묶음 번호], "genders": {"번호": "남"/"여"}} 또는 {"error"}"""
+        spans: [[start, end]] 대사 줄들. {"labels": [묶음 번호], "genders": {"번호": "남"/"여"}, "unsure": [애매한지]} 또는 {"error"}"""
         from app.core.audio import load_audio
         from app.core.diarize import diarize
         from app.core.voice import guess_genders
@@ -658,10 +658,11 @@ class Api:
         try:
             samples = load_audio(media)
             segs = [{"start": float(a), "end": float(b)} for a, b in spans]
-            labels = [int(x) for x in diarize(samples, segs, int(speakers),
-                      lambda f: self._window.evaluate_js(f"onProgress('화자 구분 중', {f:.4f})"))]
+            labels, unsure = diarize(samples, segs, int(speakers),
+                                     lambda f: self._window.evaluate_js(f"onProgress('화자 구분 중', {f:.4f})"))
+            labels = [int(x) for x in labels]
             genders = guess_genders(samples, [{**s, "speaker": str(l)} for s, l in zip(segs, labels)])
-            return {"labels": labels, "genders": genders}
+            return {"labels": labels, "genders": genders, "unsure": [bool(u) for u in unsure]}
         except RuntimeError as e:
             return {"error": str(e)}
         except Exception:

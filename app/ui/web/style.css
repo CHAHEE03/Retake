@@ -990,3 +990,8 @@ kbd + kbd { margin-left: 2px; }
 .popover .menu-grid button { justify-content: center; padding: 6px 10px; white-space: nowrap; }
 .panel-head > * { flex: none; white-space: nowrap; }
 .panel-head > .head-meta { flex: 0 1 auto; min-width: 0; }
+.chip .q { margin-left: 3px; padding: 0 4px; border-radius: 4px; background: #f5c542; color: #1b1b1f; font: 700 10.5px var(--mono); }
+.chip.unsure { box-shadow: inset 0 0 0 1px #f5c542; }
+.p-script.doc .chip .q { display: none; }
+.p-script.doc .chip.unsure { box-shadow: none; }
+#btnUnsure { color: #f5c542; font-weight: 650; }

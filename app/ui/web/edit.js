@@ -819,7 +819,7 @@ function speakerKey(n) {
   if (n > ids.length) return toast(`${n}번 화자가 없어요 · 0 은 새 화자`);
   snap();
   const id = n ? ids[n - 1] : newSpeaker();
-  for (const k of ks) segs()[k].speaker = id;
+  for (const k of ks) { segs()[k].speaker = id; delete segs()[k].unsure; }  // 같은 번호를 눌러도 "?" 는 확인한 것으로
   rerenderAll();
   setDirty(true);
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
@@ -906,10 +906,30 @@ async function rediarize(count, only) {
   const map = mapClusters(ds.map((s) => s.speaker), r.labels.map(String));
   for (const l of new Set(r.labels.map(String))) map[l] ??= newSpeaker(r.genders[l]);
   let moved = 0;
-  ds.forEach((s, k) => { const to = map[r.labels[k]]; if (s.speaker !== to) moved++; s.speaker = to; });
+  ds.forEach((s, k) => {
+    const to = map[r.labels[k]];
+    if (s.speaker !== to) moved++;
+    s.speaker = to;
+    if (r.unsure?.[k]) s.unsure = true; else delete s.unsure;
+  });
   rerenderAll();
   setDirty(true);
   if (only) return toast(`${spkName(only)}을(를) ${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄이 새 화자로 · Ctrl+Z로 되돌리기`);
   const empty = Object.keys(S.project.speakers).filter((id) => !ds.some((s) => s.speaker === id)).length;
   toast(`${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄의 화자가 바뀜` + (empty ? ` · 줄 없는 화자 ${empty}명은 "N줄 ▾"에서 지울 수 있어요` : "") + " · Ctrl+Z로 되돌리기");
 }
+
+/* ── "?" 애매한 줄: 개수 표시, 누르면 다음 "?" 줄로 가서 한 번 들려준다 ── */
+const unsureList = () => segs().map((s, k) => (s.unsure && !s.kind ? k : -1)).filter((k) => k >= 0);
+function renderUnsure() {
+  const n = unsureList().length;
+  $("btnUnsure").hidden = !n;
+  $("btnUnsure").textContent = `? ${n}줄`;
+}
+$("btnUnsure").onclick = () => {
+  const ks = unsureList();
+  if (!ks.length) return;
+  const k = ks.find((k) => k > S.active) ?? ks[0];
+  clearSel();
+  playOnce(k);
+};

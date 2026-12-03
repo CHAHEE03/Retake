@@ -18,9 +18,12 @@ def run(media_path, num_speakers=0, quality="보통", language="ko", progress=No
     segments, lang = transcribe(samples, quality, language, lambda f: report("대사 인식 중", f),
                                 lambda f: report("음성 인식 모델 받는 중 (처음 한 번만)", f))
     report("화자 구분 중", 0)
-    labels = diarize(samples, segments, num_speakers, lambda f: report("화자 구분 중", f),
-                     lambda f: report("화자 구분 모델 받는 중 (처음 한 번만)", f))
+    labels, unsure = diarize(samples, segments, num_speakers, lambda f: report("화자 구분 중", f),
+                             lambda f: report("화자 구분 모델 받는 중 (처음 한 번만)", f))
     segs = merge(segments, labels)
+    for s, u in zip(segs, unsure):
+        if u:
+            s["unsure"] = True  # 화면에 "?" (사용자가 화자를 고르면 지운다)
     ids = sorted({s["speaker"] for s in segs}, key=lambda k: int(k.split("_")[1]))
     genders = guess_genders(samples, segs)
     return {
