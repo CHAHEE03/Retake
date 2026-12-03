@@ -154,7 +154,7 @@ function renderExpOpts() {
     sec.append(row);
   }
 }
-// Tip 글: 작업 파일에 남는다 (배역 나누기 창의 Tip 칸과 같은 값). 한 줄이 Tip 하나
+// Tip 글: 작업 파일에 남는다. 한 줄이 Tip 하나
 function expTipsBox() {
   const t = document.createElement("textarea");
   t.className = "exp-tips";

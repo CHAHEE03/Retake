@@ -433,19 +433,6 @@ $("bulkSpk").onclick = (e) => {
   if (first === undefined) return toast("대사 줄을 골라 주세요");
   openSpkMenu(first, e.currentTarget);
 };
-$("bulkDir").onclick = () => {
-  const v = prompt("고른 대사 줄에 넣을 지문 (비우면 지문을 지워요)", "");
-  if (v === null) return;
-  snap();
-  const d = v.replace(/^\(|\)$/g, "").trim();
-  for (const k of selList()) {
-    const s = segs()[k];
-    if (s.kind) continue;
-    if (d) s.dir = d; else delete s.dir;
-  }
-  renderLines();
-  setDirty(true);
-};
 // 같은 화자가 이어 말한 줄들을 한 줄로 (인식이 잘게 끊었을 때)
 $("bulkMerge").onclick = () => {
   const ks = selList().filter((k) => !segs()[k].kind);
@@ -608,9 +595,6 @@ function openCast() {
   }
   $("castStyle").innerHTML = STYLES.map((st) => `<option value="${st}">${STYLE_NAMES[st]}</option>`).join("");
   $("castTitle").value = p.title || docName();
-  $("tipsOn").checked = p.tipsOn !== false;
-  $("tipsText").value = p.tips ?? SET.tips;
-  $("tipsText").disabled = !$("tipsOn").checked;
   renderCast();
   $("castDlg").hidden = false;
 }
@@ -700,14 +684,11 @@ $("castDel").onclick = () => {
   castTab = Math.max(0, castTab - 1);
   renderCast();
 };
-$("tipsOn").onchange = () => ($("tipsText").disabled = !$("tipsOn").checked);
 $("castOk").onclick = () => {
   snap();
   const p = S.project;
   p.title = $("castTitle").value.trim() || docName();
   p.schemes = castDraft;
-  p.tipsOn = $("tipsOn").checked;
-  p.tips = $("tipsText").value.trim();
   $("castDlg").hidden = true;
   setDirty(true);
   renderSpeakers();
