@@ -1,11 +1,18 @@
 /* ── 설정 (Ctrl+,): app_dir/settings.json. 바꾸면 바로 저장 ──
    startup: home|last · exportKind: pdf|html|video|srt|txt · exportDir: media|docs|last */
-const SET_DEFAULT = { startup: "home", exportKind: "pdf", exportDir: "media" };
+// 기본 Tip: Tip을 아직 안 적은 작업의 대본 맨 앞에 들어간다 (설정 → 내보내기에서 고친다)
+const TIPS_DEFAULT = [
+  "먼저 영상을 끝까지 보고 인물의 상황과 감정을 파악한 뒤 연기해 보세요.",
+  "( ) 안의 지문은 감정과 행동, / 는 끊어 읽는 곳이에요.",
+  "내 배역 기호를 찾아 대사에 표시해 두면 따라가기 편해요.",
+].join("\n");
+const SET_DEFAULT = { startup: "home", exportKind: "pdf", exportDir: "media", tips: TIPS_DEFAULT };
 let SET = { ...SET_DEFAULT };
 
 async function loadSettings() {
   try { SET = { ...SET_DEFAULT, ...(await api.get_settings()) }; } catch {}
   window.renderExportBtn?.();
+  window.setLinesView?.(SET.linesView || "list");
 }
 async function saveSetting(key, value) {
   SET[key] = value;
@@ -17,7 +24,7 @@ function openSettings(page = "general") {
   $("setDlg").hidden = false;
   showPrefsPage(page);
   for (const el of $("setDlg").querySelectorAll("[data-key]")) {
-    if (el.tagName === "SELECT") el.value = SET[el.dataset.key];
+    if (el.tagName === "SELECT" || el.tagName === "TEXTAREA") el.value = SET[el.dataset.key];
     else for (const b of el.children) b.classList.toggle("on", b.dataset.v === SET[el.dataset.key]);
   }
 }
@@ -35,6 +42,7 @@ $("setDlg").onclick = (e) => { if (e.target === $("setDlg")) closeSettings(); };
 $("btnSettings").onclick = $("homeSettings").onclick = () => openSettings();
 for (const el of $("setDlg").querySelectorAll("[data-key]")) {
   if (el.tagName === "SELECT") el.onchange = () => saveSetting(el.dataset.key, el.value);
+  else if (el.tagName === "TEXTAREA") { el.onchange = () => saveSetting(el.dataset.key, el.value.trim()); el.onkeydown = (e) => e.stopPropagation(); }
   else el.onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -87,3 +95,4 @@ async function renderAbout() {
   };
   $("abBack").onclick = () => { $("abText").hidden = true; };
 }
+$("setTipsReset").onclick = () => { $("setTips").value = TIPS_DEFAULT; saveSetting("tips", TIPS_DEFAULT); };

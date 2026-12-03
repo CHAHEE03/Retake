@@ -190,6 +190,10 @@
             <span class="note">내보내기 버튼을 누르면 이 형식으로 바로 저장돼요</span></div>
           <div class="row"><span class="k">저장 위치</span>
             <div class="seg" id="setDir" data-key="exportDir"><button data-v="media">영상 옆</button><button data-v="docs">문서\Retake</button><button data-v="last">마지막 위치</button></div></div>
+          <div class="row top"><span class="k">기본 Tip</span>
+            <div class="grow"><textarea id="setTips" data-key="tips" rows="4" spellcheck="false" placeholder="한 줄에 Tip 하나"></textarea>
+            <span class="note">Tip을 아직 안 적은 작업에 들어가요. 작업마다 내보내기 창에서 따로 고칠 수 있어요.</span>
+            <button class="linkbtn" id="setTipsReset">처음 문구로 되돌리기</button></div></div>
         </div>
         <div class="prefs-page" data-p="keys" hidden><ul class="keys" id="keysList"></ul></div>
         <div class="prefs-page about" data-p="about" hidden id="about"></div>
@@ -302,6 +306,8 @@
 
   <section class="panel p-script">
     <header class="panel-head"><span>대본</span><span class="head-meta" id="lineCount"></span>
+      <div class="seg mini" id="viewSeg" title="목록: 시간·화자 칸으로 / 대본: 인쇄용과 같은 모양으로 보면서 고치기">
+        <button data-v="list">목록</button><button data-v="doc">대본</button></div>
       <label class="search head-btn" title="대사·지문·이름 검색 (Ctrl+F) · Enter 다음, Shift+Enter 이전, Esc 지우기">
         <svg><use href="#i-search"/></svg><input id="findIn" placeholder="검색" spellcheck="false" autocomplete="off">
         <span class="find-cnt" id="findCnt"></span>
@@ -401,7 +407,7 @@
     <div class="photo-strip" id="photoStrip"></div>
     <div class="photo-stage" id="photoStage"><img id="photoImg" alt=""><div class="photo-box" id="photoBox"></div>
       <p class="photo-empty">위에서 장면을 고르거나 이미지를 넣어 주세요</p></div>
-    <label class="photo-size">자를 크기 <input type="range" id="photoSize" min="15" max="100" value="60"> <span class="hint">동그라미를 끌어 옮기고, 휠로도 크기를 바꿔요</span></label>
+    <label class="photo-size">자를 크기 <input type="range" id="photoSize" min="15" max="100" value="60"> <span class="hint">칸을 끌어 옮기고, 휠로도 크기를 바꿔요</span></label>
     <div class="cast-btns"><button class="btn ghost danger" id="photoDel">사진 빼기</button><span class="grow"></span>
       <button class="btn" id="photoCancel">취소</button><button class="btn primary" id="photoOk">적용</button></div>
   </section>
@@ -436,5 +442,6 @@
 <script src="projects.js"></script>
 <script src="castphoto.js"></script>
 <script src="voiceoff.js"></script>
+<script src="scenes.js"></script>
 </body>
 </html>

@@ -304,7 +304,9 @@ function insertRow(i, kind, after, text) {
   setActive(findIdx(video.currentTime));
   setDirty(true);
   if (!text) {
-    const p = document.querySelector(`.line[data-i="${at}"] .txt`);
+    const row = document.querySelector(`.line[data-i="${at}"]`);
+    if (kind === "scene" && row) return openSceneInfo(at, row.querySelector(".scn-meta"));  // 장면은 정보 칸을 바로 연다
+    const p = row?.querySelector(".txt");
     if (p) startEdit(p, at);
   }
 }
@@ -452,7 +454,6 @@ $("findClose").onclick = (e) => { e.preventDefault(); clearFind(); };
 const CODE_SETS = { "ㄱ": "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌ", a: "abcdefghijkl", 1: "123456789" };
 const STYLES = ["ㄱ", "a", "1"];
 const STYLE_NAMES = { "ㄱ": "ㄱ ㄴ ㄷ", a: "a) b) c)", 1: "1) 2) 3)" };
-const DEFAULT_TIPS = "";
 const readersOf = (sc) => [...Array(sc.men).fill("남"), ...Array(sc.women).fill("여")]
   .map((g, n) => ({ code: CODE_SETS[sc.style][n], gender: g }));
 const codeLabel = (sc, code) => (sc.style === "ㄱ" ? code : code + ")");
@@ -538,7 +539,7 @@ function openCast() {
   $("castStyle").innerHTML = STYLES.map((st) => `<option value="${st}">${STYLE_NAMES[st]}</option>`).join("");
   $("castTitle").value = p.title || docName();
   $("tipsOn").checked = p.tipsOn !== false;
-  $("tipsText").value = p.tips ?? DEFAULT_TIPS;
+  $("tipsText").value = p.tips ?? SET.tips;
   $("tipsText").disabled = !$("tipsOn").checked;
   renderCast();
   $("castDlg").hidden = false;

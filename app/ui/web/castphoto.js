@@ -1,7 +1,7 @@
-/* ── 등장인물 사진: 영상에서 고르기 · 이미지 파일 · 붙여넣기 · 끌어놓기 → 네모 칸으로 잘라 cast[id].photo 에 ──
-   사진은 256px jpg data URL 로 작업 파일 안에 들어간다 (따로 관리할 파일이 없다). edit.js(castOf, snap) 다음에 불러온다 */
-const PH = { id: null, done: null, box: { x: 0, y: 0, s: 0 } };
-const PHOTO_PX = 256;
+/* ── 등장인물 사진: 영상에서 고르기 · 이미지 파일 · 붙여넣기 · 끌어놓기 → 세로 3:4 로 잘라 cast[id].photo 에 ──
+   사진은 240×320 jpg data URL 로 작업 파일 안에 들어간다 (따로 관리할 파일이 없다). edit.js(castOf, snap) 다음에 불러온다 */
+const PH = { id: null, done: null, box: { x: 0, y: 0, s: 0 } };  // s: 자르는 칸의 높이
+const PHOTO_W = 240, PHOTO_H = 320, PHOTO_R = PHOTO_W / PHOTO_H;  // 대본 등장인물 칸과 같은 세로 사진
 
 function speakerTimes(id, n = 8) {
   const ls = segs().filter((s) => !s.kind && s.speaker === id);
@@ -35,15 +35,15 @@ async function openPhoto(id, done) {
 }
 function closePhoto() { $("photoDlg").hidden = true; PH.id = null; }
 
-// 큰 그림에 자를 동그라미를 올린다. 끌어서 끌어서 옮기고, 휠·막대로 크기를 바꾼다
+// 큰 그림에 자를 칸을 올린다. 끌어서 옮기고, 휠·막대로 크기를 바꾼다
 function photoShow(src) {
   const img = $("photoImg");
   $("photoStage").classList.toggle("empty", !src);
   $("photoOk").disabled = !src;
   if (!src) { img.removeAttribute("src"); return; }
   img.onload = () => {
-    const w = img.clientWidth, h = img.clientHeight, s = Math.min(w, h) * 0.6;
-    PH.box = { x: (w - s) / 2, y: (h - s) / 2, s };
+    const w = img.clientWidth, h = img.clientHeight, s = Math.min(h, w / PHOTO_R) * 0.6;
+    PH.box = { x: (w - s * PHOTO_R) / 2, y: (h - s) / 2, s };
     $("photoSize").value = 60;
     photoBox();
   };
@@ -51,15 +51,15 @@ function photoShow(src) {
 }
 function photoBox() {
   const img = $("photoImg"), b = PH.box, w = img.clientWidth, h = img.clientHeight;
-  b.s = Math.max(24, Math.min(b.s, w, h));
-  b.x = Math.max(0, Math.min(b.x, w - b.s));
+  b.s = Math.max(32, Math.min(b.s, h, w / PHOTO_R));
+  b.x = Math.max(0, Math.min(b.x, w - b.s * PHOTO_R));
   b.y = Math.max(0, Math.min(b.y, h - b.s));
-  Object.assign($("photoBox").style, { left: img.offsetLeft + b.x + "px", top: img.offsetTop + b.y + "px", width: b.s + "px", height: b.s + "px" });
+  Object.assign($("photoBox").style, { left: img.offsetLeft + b.x + "px", top: img.offsetTop + b.y + "px", width: b.s * PHOTO_R + "px", height: b.s + "px" });
 }
 function photoResize(pct) {
-  const img = $("photoImg"), b = PH.box, cx = b.x + b.s / 2, cy = b.y + b.s / 2;
-  b.s = (Math.min(img.clientWidth, img.clientHeight) * pct) / 100;
-  b.x = cx - b.s / 2;
+  const img = $("photoImg"), b = PH.box, cx = b.x + (b.s * PHOTO_R) / 2, cy = b.y + b.s / 2;
+  b.s = (Math.min(img.clientHeight, img.clientWidth / PHOTO_R) * pct) / 100;
+  b.x = cx - (b.s * PHOTO_R) / 2;
   b.y = cy - b.s / 2;
   photoBox();
 }
@@ -83,8 +83,9 @@ $("photoSize").oninput = () => photoResize(+$("photoSize").value);
 function photoApply() {
   const img = $("photoImg"), b = PH.box, k = img.naturalWidth / img.clientWidth;
   const c = document.createElement("canvas");
-  c.width = c.height = PHOTO_PX;
-  c.getContext("2d").drawImage(img, b.x * k, b.y * k, b.s * k, b.s * k, 0, 0, PHOTO_PX, PHOTO_PX);
+  c.width = PHOTO_W;
+  c.height = PHOTO_H;
+  c.getContext("2d").drawImage(img, b.x * k, b.y * k, b.s * PHOTO_R * k, b.s * k, 0, 0, PHOTO_W, PHOTO_H);
   photoSet(c.toDataURL("image/jpeg", 0.85));
 }
 function photoSet(v) {

@@ -295,6 +295,8 @@ async function save(auto = false) {
 /* ── 대본 화면 ── */
 function openProject(p, path) {
   migrateCast(p);
+  if (p.tips == null && SET.tips) p.tips = SET.tips;  // Tip을 안 적은 작업은 설정의 기본 Tip으로
+  for (const x of p.segments) if (x.shot) { x.shots = [x.shot]; delete x.shot; }  // 예전 파일: 사진 한 장 → 여러 장
   S.project = p;
   S.projectPath = path;
   S.active = -1;
@@ -318,7 +320,7 @@ function renderLines() {
   box.textContent = "";
   const frag = document.createDocumentFragment();
   S.sel.clear();
-  let n = 0;
+  let n = 0, prev = null;  // prev: 바로 앞 대사의 화자 (대본 보기에서 이어지는 줄은 이름을 안 쓴다)
   segs().forEach((seg, i) => {
     const row = document.createElement("div");
     row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isEdited(seg) ? " edited" : "");
@@ -340,14 +342,19 @@ function renderLines() {
       chip.className = "chip";
       chip.title = "화자 바꾸기";
       setChip(chip, seg.speaker);
+      const code = codesOf(seg.speaker);
+      chip.dataset.code = code ? code + ")" : "";
       if (isMe(seg.speaker)) row.classList.add("me");
+      if (prev === seg.speaker) row.classList.add("cont");
     }
+    prev = seg.kind ? null : seg.speaker;
     const body = document.createElement("div");
     body.className = "body";
     fillBody(body, seg);
     const acts = document.createElement("div");
     acts.className = "acts";
-    acts.innerHTML = (seg.kind ? "" : '<button data-act="dir" title="감정·지문 넣기">지문</button>')
+    acts.innerHTML = (seg.kind === "scene" ? '<button data-act="scene" title="시간 · 상황 · 분위기">장면 정보</button>' : "")
+      + (seg.kind ? "" : '<button data-act="dir" title="감정·지문 넣기">지문</button>')
       + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
       + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
       + '<button data-act="more" title="줄 넣기 · 지우기">⋯</button>';
@@ -375,18 +382,25 @@ function fillBody(body, seg) {
   txt.className = "txt";
   fillTxt(txt, seg.text);
   body.append(txt);
-  if (seg.shot && S.projectPath) {
-    const box = document.createElement("div");
-    box.className = "shot";
-    const img = document.createElement("img");
-    img.src = `${S.shotBase}&p=${encodeURIComponent(S.projectPath)}&f=${encodeURIComponent(seg.shot)}&v=${S.shotVer[seg.id] || 0}`;
-    img.alt = "";
-    const x = document.createElement("button");
-    x.className = "x";
-    x.title = "캡처 빼기";
-    x.textContent = "×";
-    box.append(img, x);
-    body.append(box);
+  if (seg.kind === "scene") body.append(sceneMeta(seg));
+  if (seg.shots?.length && S.projectPath) {  // 한 줄에 3장까지 가로로 (대본 문서와 같게)
+    const row = document.createElement("div");
+    row.className = "shots";
+    for (const f of seg.shots) {
+      const box = document.createElement("div");
+      box.className = "shot";
+      const img = document.createElement("img");
+      img.src = `${S.shotBase}&p=${encodeURIComponent(S.projectPath)}&f=${encodeURIComponent(f)}&v=${S.shotVer[seg.id] || 0}`;
+      img.alt = "";
+      const x = document.createElement("button");
+      x.className = "x";
+      x.dataset.f = f;
+      x.title = "이 사진 빼기";
+      x.textContent = "×";
+      box.append(img, x);
+      row.append(box);
+    }
+    body.append(row);
   }
 }
 
@@ -439,14 +453,18 @@ function editDir(i) {
   };
 }
 
-async function shoot(i, kind) {
-  const seg = segs()[i];
+const MAX_SHOTS = 3;
+// 사진 한 장 더 (한 줄에 3장까지). t 를 안 주면 지금 재생 위치(그 줄 안일 때) 또는 대사 가운데
+async function shoot(i, kind, t) {
+  const seg = segs()[i], have = seg.shots || [];
+  if (have.length >= MAX_SHOTS) { toast("한 줄에 사진은 3장까지예요. 하나를 빼고 넣어 주세요", true); return false; }
   const inLine = S.active === i && video.currentTime >= seg.start && video.currentTime <= seg.end;
-  const t = inLine ? video.currentTime : (seg.start + seg.end) / 2;
-  const r = await api.capture(S.projectPath, { id: seg.id, start: seg.start, end: seg.end }, kind, t);
+  t ??= inLine ? video.currentTime : (seg.start + seg.end) / 2;
+  const slot = [0, 1, 2].find((k) => !have.some((f) => f.replace(/\.\w+$/, "") === `L${seg.id}${k ? "_" + k : ""}`));
+  const r = await api.capture(S.projectPath, { id: seg.id, start: seg.start, end: seg.end }, kind, t, slot);
   if (r.error) { toast(r.error, true); return false; }
   snap();
-  seg.shot = r.file;
+  seg.shots = [...have, r.file];
   S.shotVer[seg.id] = Date.now();
   fillBody(rowBody(i), seg);
   setDirty(true);
@@ -455,16 +473,21 @@ async function shoot(i, kind) {
 
 $("btnAutoShot").onclick = async () => {
   if (S.capturing || !S.project) return;
-  const targets = await api.auto_targets(segs());
-  if (!targets.length) return toast("더 넣을 장면이 없어요");
-  if (!confirm(`장면이 바뀌는 ${targets.length}곳에 사진을 넣을까요?`)) return;
+  if (S.dirty && S.projectPath) await save(true);
+  const plan = await withProgress(docName(), "장면 바뀌는 곳 찾는 중", () => api.auto_plan(segs()));
+  if (!plan.length) return toast("더 넣을 장면이 없어요");
+  const total = plan.reduce((n, [, ts]) => n + ts.length, 0);
+  if (!confirm(`화면이 바뀌는 ${plan.length}곳에 사진 ${total}장을 넣을까요?\n(한 줄에 3장까지 가로로 들어가요)`)) return;
   S.capturing = true;
   const btn = $("btnAutoShot");
   btn.disabled = true;
   let ok = 0;
-  for (const [n, i] of targets.entries()) {
-    btn.textContent = `캡처 중 ${n + 1}/${targets.length}`;
-    if (!(await shoot(i, "jpg"))) break;
+  let n = 0;
+  out: for (const [i, times] of plan) {
+    for (const t of times) {
+      btn.textContent = `캡처 중 ${++n}/${total}`;
+      if (!(await shoot(i, "jpg", t))) break out;
+    }
     ok++;
   }
   btn.textContent = "장면 자동 캡처";
@@ -556,16 +579,22 @@ $("lines").addEventListener("click", (e) => {
   const act = e.target.closest(".acts button");
   if (act) {
     if (act.dataset.act === "dir") return editDir(i);
+    if (act.dataset.act === "scene") return openSceneInfo(i, act);
     if (act.dataset.act === "more") return openRowMenu(i, act);
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
     return;
   }
   if (e.target.closest(".dir")) return editDir(i);
+  const sm = e.target.closest(".scn-meta");
+  if (sm) return openSceneInfo(i, sm);
   if (e.target.closest(".dirin")) return;
-  if (e.target.closest(".shot .x")) {
+  const sx = e.target.closest(".shot .x");
+  if (sx) {
     snap();
-    delete segs()[i].shot;
+    const seg = segs()[i];
+    seg.shots = (seg.shots || []).filter((f) => f !== sx.dataset.f);
+    if (!seg.shots.length) delete seg.shots;
     fillBody(rowBody(i), segs()[i]);
     return setDirty(true);
   }

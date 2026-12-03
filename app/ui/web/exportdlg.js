@@ -235,7 +235,7 @@ async function drawExpPreview() {
     view.className = "exp-view doc";
     view.innerHTML = "<iframe sandbox title=\"미리보기\"></iframe>";
     view.querySelector("iframe").srcdoc = r.html;
-    const shots = (r.html.match(/<figure>/g) || []).length;
+    const shots = (r.html.match(/<img class="s"/g) || []).length;
     $("expSum").textContent = `대사 ${lines.length}줄 · 사진 ${shots}장 · 약 ${Math.max(1, Math.round(r.html.length / 1024))}KB`;
   } else {
     view.className = "exp-view text";

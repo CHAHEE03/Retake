@@ -9,6 +9,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import capture
+
 
 def _name(project, seg):
     return project["speakers"].get(seg["speaker"], seg["speaker"])
@@ -71,6 +73,8 @@ h2 { font-size: 15px; margin: 28px 0 10px; }
 .who { margin: 14px 0 28px; padding-bottom: 20px; border-bottom: 1px solid #e4e4e8; }
 .who p { margin: 0 0 8px; }
 .scene { font-weight: 700; margin: 34px 0 14px; }
+.sd { font-weight: 700; margin: -10px 0 14px; }
+.mood { color: #7a7a85; font-size: .85em; margin: -8px 0 16px; }
 .e { font-weight: 700; margin: 0 0 16px; }
 .m { color: #3557c5; font-weight: 700; margin: 0 0 16px; }
 .memo { color: #d04a4a; margin: 0 0 8px; }
@@ -79,11 +83,15 @@ h2 { font-size: 15px; margin: 28px 0 10px; }
 .turn.me { background: #fff3b0; box-shadow: -6px 0 0 #fff3b0, 6px 0 0 #fff3b0; }
 .dir { color: #6b6b75; }
 .br { color: #d04a4a; font-weight: 700; margin: 0 .2em; }
-figure { margin: 22px 0 10px; break-inside: avoid; }
-figure img { max-width: 360px; width: 100%; border-radius: 4px; display: block; }
+figure { margin: 22px 0 10px; break-inside: avoid; display: flex; gap: 6px; }
+figure img { width: calc((100% - 12px) / 3); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; display: block; }
+figure.n1 img { width: 100%; max-width: 360px; aspect-ratio: auto; }
 .end { text-align: center; margin: 48px 0 0; font-weight: 700; }
-.wp { display: flex; align-items: center; gap: 12px; }
-.pp { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; }
+.wc { display: flex; gap: 14px; align-items: flex-start; break-inside: avoid; margin: 0 0 10px; }
+.wc b { display: block; margin-bottom: 3px; }
+.wc p { margin: 0; }
+.who.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 34px; }
+.pp { width: 84px; height: 112px; border-radius: 3px; object-fit: cover; flex: none; }
 .bgm { width: 26px; height: 26px; margin-right: 6px; border-radius: 50%; border: 1px solid #c9c9d2; background: #fff; color: #555; font-size: 11px; cursor: pointer; vertical-align: middle; }
 .bgm:not(.stop)::before { content: "▶"; }
 .bgm.on { background: #2f6bff; border-color: #2f6bff; color: #fff; }
@@ -154,19 +162,22 @@ def _cast_html(project):
         for code, g in _readers(sc):
             who = [project["speakers"][k] for k in order if (sc.get("assign") or {}).get(k) == code]
             out.append(f"<p>{g} - {html.escape(_code_label(sc, code))} {html.escape(', '.join(who))}</p>")
-    who = []
+    # 인물 소개: 두 칸 격자. 왼쪽 세로 사진, 오른쪽 "기호) 이름 (나이)" + 소개
+    who, photos = [], False
     for k in order:
         c = cast.get(k) or {}
+        photo, desc = _photo(c), (c.get("desc") or "").strip()
+        if not (photo or desc):
+            continue
+        photos = photos or bool(photo)
+        code = _codes(project, k)
         info = ", ".join(x for x in (c.get("gender"), c.get("age")) if x)
-        head = html.escape(project["speakers"][k]) + (f" ({html.escape(info)})" if info else "")
-        photo, desc = _photo(c), c.get("desc")
-        if photo:
-            text = f"<b>{head}</b>" + (f" | {html.escape(desc)}" if desc else "")
-            who.append(f"<p class=\"wp\"><img class=\"pp\" src=\"{photo}\" alt=\"\"><span>{text}</span></p>")
-        elif desc:
-            who.append(f"<p><b>{head}</b> | {html.escape(desc)}</p>")
+        head = html.escape((code + " " if code else "") + project["speakers"][k]) + (f" ({html.escape(info)})" if info else "")
+        img = f"<img class=\"pp\" src=\"{photo}\" alt=\"\">" if photo else ""
+        who.append(f"<div class=\"wc\">{img}<div><b>{head}</b><p>{html.escape(desc)}</p></div></div>")
+    cls = "who grid" if photos else "who"
     return ("<h2>- 등장인물 -</h2><div class=\"cast\">" + "".join(out) + "</div>"
-            + (f"<div class=\"who\">{''.join(who)}</div>" if who else "<div class=\"who\"></div>"))
+            + f"<div class=\"{cls}\">{''.join(who)}</div>")
 
 
 PHOTO = re.compile(r"data:image/jpeg;base64,[A-Za-z0-9+/]+=*")
@@ -242,13 +253,19 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
             turn = None
 
     for s in project["segments"]:
-        shot = o["shots"] and shots_dir and s.get("shot") and Path(shots_dir) / s["shot"]
+        shots = [Path(shots_dir) / f for f in capture.shots_of(s)] if o["shots"] and shots_dir else []
+        shots = [f for f in shots if f.is_file()]
         kind = s.get("kind")
         if kind:
             close()
             t = _esc_text(s.get("text", ""), o["breath"])
             if kind == "scene":
-                out.append(f"<p class=\"scene\"># {t}</p>")
+                when = f" ({html.escape(s['when'])})" if s.get("when") else ""
+                out.append(f"<p class=\"scene\"># {t}{when}</p>")
+                if s.get("desc"):
+                    out.append(f"<p class=\"sd\">({html.escape(s['desc'])})</p>")
+                if s.get("mood"):
+                    out.append(f"<p class=\"mood\">분위기 · {html.escape(' · '.join(s['mood']))}</p>")
             elif kind == "effect":
                 out.append(f"<p class=\"e\">E. {t}</p>")
             elif kind == "music":
@@ -256,11 +273,11 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
                 out.append(f"<p class=\"m\">{_bgm_button(s, o.get('bgm'), end, len(out))}{'■' if end else '▶M. ' + t}</p>")
             else:
                 out.append(f"<p class=\"memo\">(* {t})</p>")
-        if shot and shot.is_file():
+        if shots:  # 한 줄에 3장까지 가로로
             close()
-            mime = "image/gif" if shot.suffix == ".gif" else "image/jpeg"
-            data = base64.b64encode(shot.read_bytes()).decode()
-            out.append(f"<figure><img src=\"data:{mime};base64,{data}\" alt=\"\"></figure>")
+            imgs = "".join(f"<img class=\"s\" src=\"data:{'image/gif' if f.suffix == '.gif' else 'image/jpeg'};base64,"
+                           f"{base64.b64encode(f.read_bytes()).decode()}\" alt=\"\">" for f in shots)
+            out.append(f"<figure class=\"n{len(shots)}\">{imgs}</figure>")
         if kind:
             continue
         stamp = f"<span class=\"t\">{int(s['start']) // 60:02}:{int(s['start']) % 60:02}</span>" if o["times"] else ""
@@ -313,7 +330,11 @@ def to_md(project, opts=None) -> str:
     for s in project["segments"]:
         kind = s.get("kind")
         if kind == "scene":
-            out += [f"### # {text(s.get('text', ''))}", ""]
+            out += [f"### # {text(s.get('text', ''))}" + (f" ({esc(s['when'])})" if s.get("when") else ""), ""]
+            if s.get("desc"):
+                out += [f"**({esc(s['desc'])})**", ""]
+            if s.get("mood"):
+                out += [f"*분위기 · {esc(' · '.join(s['mood']))}*", ""]
         elif kind == "effect":
             out += [f"**E. {text(s.get('text', ''))}**", ""]
         elif kind == "music":
@@ -401,7 +422,7 @@ if __name__ == "__main__":
     h = to_html(p)
     assert "<br><span class=\"dir\">(웃으며)</span> 응<span class=\"br\">/</span>그래" in h, h
     assert "<p class=\"scene\"># 집 안</p>" in h and "<p class=\"turn me\"><b>ㄱ) 지수 :</b> 왔어" in h, h
-    assert "남 - ㄱ 지수" in h and "<b>지수 (남)</b> | 주인공" in h, h
+    assert "남 - ㄱ 지수" in h and "<b>ㄱ) 지수 (남)</b><p>주인공</p>" in h, h
     assert to_txt(p).count("\n") == 4
     assert "Tip" not in h, h  # 기본 Tip 없음
     p["tips"] = "기호로 찾기\n쉼 표시는 /"
@@ -443,4 +464,9 @@ if __name__ == "__main__":
         assert 'src="data:audio/mpeg;base64,SUQzYWJj"' in h and "bgm stop" in h and "<script>" in h, "bgm"
         assert "<audio" not in to_html(pb, opts={"bgm": "preview"}) and "class=\"bgm\"" in to_html(pb, opts={"bgm": "preview"})
         assert "bgm" not in to_html(pb).split("<body>")[1], "pdf has no bgm"
+    sp = {**p, "segments": [{"kind": "scene", "start": 0, "end": 0, "text": "광장", "when": "밤", "desc": "사람들이 모인다", "mood": ["긴장된", "a<b"]}]}
+    h = to_html(sp)
+    assert '<p class="scene"># 광장 (밤)</p>' in h and '<p class="sd">(사람들이 모인다)</p>' in h and "분위기 · 긴장된 · a&lt;b" in h, h
+    m = to_md(sp)
+    assert "### # 광장 (밤)" in m and "**(사람들이 모인다)**" in m and "*분위기 · 긴장된 · a\\<b*" in m, m
     print("export ok")

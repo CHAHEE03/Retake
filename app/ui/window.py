@@ -341,15 +341,16 @@ class Api:
         return {"project": project, **r}
 
     def _auto_shots(self, project, project_path, progress):
-        """장면이 바뀌는 곳마다 사진을 넣는다. 영상이 없거나 실패하면 조용히 건너뛴다."""
-        segs = project["segments"]
-        targets = capture.auto_targets(segs)
-        for n, i in enumerate(targets):
-            progress("장면 사진 넣는 중", n / max(len(targets), 1))
+        """화면이 실제로 바뀌는 곳(컷)마다 사진을 넣는다 (한 줄에 3장까지). 영상이 없거나 실패하면 조용히 건너뛴다."""
+        segs, media = project["segments"], project["media_path"]
+        progress("장면 바뀌는 곳 찾는 중", 0)
+        plan = capture.auto_plan(segs, capture.scene_cuts(media, app_dir() / "preview"))
+        for n, (i, times) in enumerate(plan):
+            progress("장면 사진 넣는 중", n / max(len(plan), 1))
             s = segs[i]
             try:
-                s["shot"] = capture.capture(project["media_path"], project_path, s["id"], "jpg",
-                                            t=s["start"] + 0.5 if s.get("kind") else (s["start"] + s["end"]) / 2)
+                s["shots"] = [capture.capture(media, project_path, s["id"], "jpg", t=t, slot=k) for k, t in enumerate(times)]
+                s.pop("shot", None)
             except RuntimeError:
                 return  # 소리만 있는 파일 등
 
@@ -483,14 +484,14 @@ class Api:
     def shot_base(self):
         return f"/shot?t={TOKEN}"
 
-    def capture(self, project_path, seg, kind, t):
-        """seg: {id,start,end}. {"file"} 또는 {"error"}"""
+    def capture(self, project_path, seg, kind, t, slot=0):
+        """seg: {id,start,end}. slot: 한 줄의 몇 번째 사진(0~2). {"file"} 또는 {"error"}"""
         media = (_state.get("project") or {}).get("media_path")
         try:
             if not project_path:
                 raise RuntimeError("먼저 저장한 뒤에 캡처할 수 있어요.")
             name = capture.capture(media, project_path, seg["id"], "gif" if kind == "gif" else "jpg",
-                                   t=t, start=seg["start"], end=seg["end"])
+                                   t=t, start=seg["start"], end=seg["end"], slot=int(slot or 0) % capture.MAX_SHOTS)
         except RuntimeError as e:
             return {"error": str(e)}
         except Exception:
@@ -498,8 +499,11 @@ class Api:
             return {"error": "장면을 캡처하지 못했어요."}
         return {"file": name}
 
-    def auto_targets(self, segments):
-        return capture.auto_targets(segments)
+    def auto_plan(self, segments):
+        """장면 자동 캡처: [[줄 번호, [시간들]]]. 컷 감지는 영상마다 한 번 (preview 폴더에 남긴다)"""
+        media = (_state.get("project") or {}).get("media_path")
+        cuts = capture.scene_cuts(media, app_dir() / "preview") if media and os.path.isfile(media) else None
+        return capture.auto_plan(segments, cuts)
 
     def cast_frames(self, media, times):
         """등장인물 사진 후보: times(초)마다 한 장씩 jpg data URL. 영상이 없으면 []"""
