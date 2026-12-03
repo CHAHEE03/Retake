@@ -9,6 +9,11 @@ from .audio import SAMPLE_RATE
 from .models import whisper_model
 
 
+# 말소리 찾기: 기본값(2초 쉬어야 줄 나눔, 기준 0.5)은 빠르게 주고받는 말을 한 줄로 합치고 "응." "어?" 를 버렸다
+# (TTS 시험 6인 장면: 놓친 줄 2 → 0, 화자 섞인 줄 2 → 0, 글자 오류 3.0% → 1.5%)
+VAD = {"threshold": 0.35, "min_silence_duration_ms": 300, "speech_pad_ms": 200}
+
+
 def _add_cuda_dlls():
     # pip의 nvidia-cublas/cudnn 휠은 DLL을 site-packages/nvidia/*/bin 에 둔다
     for base in sys.path:
@@ -36,7 +41,7 @@ def transcribe(samples: np.ndarray, quality="보통", language="ko", progress=No
         try:
             model = WhisperModel(model_path, device=device, compute_type=compute)
             segs, info = model.transcribe(samples, language=None if language == "auto" else language,
-                                          word_timestamps=True, vad_filter=True)
+                                          word_timestamps=True, vad_filter=True, vad_parameters=VAD)
             out = []
             for s in segs:  # 생성기라서 CUDA 오류는 여기서 터진다
                 out.append({"start": s.start, "end": s.end, "text": s.text.strip(),
