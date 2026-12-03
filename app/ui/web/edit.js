@@ -263,6 +263,7 @@ function commitDraft() {
   setActive(at, true);
   setDirty(true);
   if (kind === "scene") openSceneInfo(at);  // 장면은 시간 · 상황 · 분위기를 바로 아래에 펼친다
+  else if (kind === "music" && !stop) openMusicInfo(at);  // 음악은 파일 넣기 · 듣기
   else if (!kind) toast(`${fmt(t)}에 대사를 넣었어요 · 끝 시간은 타임라인에서 맞출 수 있어요`);
 }
 

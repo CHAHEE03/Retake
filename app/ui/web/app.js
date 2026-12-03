@@ -375,7 +375,9 @@ function fillBody(body, seg) {
   acts.innerHTML = '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
-  body.append(txt, acts);
+  body.append(txt);
+  if (seg.kind === "music" && seg.bgm) body.append(bgmMeta(seg));
+  body.append(acts);
   if (seg.kind === "scene") body.append(sceneMeta(seg));
   if (seg.shots?.length && S.projectPath) {  // 한 줄에 3장까지 가로로 (대본 문서와 같게)
     const row = document.createElement("div");
@@ -398,6 +400,13 @@ function fillBody(body, seg) {
   }
 }
 
+function bgmMeta(seg) {
+  const m = document.createElement("span");
+  m.className = "bgm-meta";
+  m.title = "배경 음악 파일";
+  m.textContent = "♪ " + baseName(seg.bgm);
+  return m;
+}
 function dirEl(seg) {
   const d = document.createElement("span");
   d.className = "dir";

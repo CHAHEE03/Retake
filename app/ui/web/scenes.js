@@ -21,6 +21,7 @@ function sceneMeta(seg) {
 
 let lineBox = null;
 function closeLineBox() {
+  stopBgm();
   lineBox?.remove();
   lineBox = null;
 }
@@ -30,7 +31,70 @@ const isDocView = () => $("viewSeg").closest(".panel").classList.contains("doc")
 function openLineBox(i) {
   const seg = segs()[i];
   if (seg.kind === "scene") openSceneInfo(i);
+  else if (seg.kind === "music" && seg.text.trim() !== "■") openMusicInfo(i);
   else if (!seg.kind) openDirInfo(i);
+}
+
+/* 음악 줄(▶M.): 배경 음악 파일을 붙이고 바로 들어 본다. 웹페이지 대본에서 줄 앞 ▶ 로 틀 수 있다 */
+let bgmAudio = null;
+function stopBgm() {
+  bgmAudio?.pause();
+  bgmAudio = null;
+}
+function openMusicInfo(i) {
+  closeLineBox();
+  const seg = segs()[i], body = rowBody(i);
+  if (!body) return;
+  const box = document.createElement("div");
+  box.className = "scene-info music-info";
+  const refresh = () => {  // 줄에 보이는 ♪ 파일 이름
+    body.querySelector(".bgm-meta")?.remove();
+    if (seg.bgm) body.querySelector(".acts").before(bgmMeta(seg));
+    setDirty(true);
+  };
+  const pick = async () => {
+    const r = await api.pick_audio();
+    if (!r) return;
+    if (r.error) return toast(r.error, true);
+    stopBgm();
+    snap();
+    seg.bgm = r.path;
+    refresh();
+    draw();
+  };
+  const play = async () => {
+    if (bgmAudio) { stopBgm(); return draw(); }
+    const url = await api.bgm_url(seg.bgm);
+    if (!url) return toast("음악 파일을 찾지 못했어요. 다시 골라 주세요", true);
+    video.pause();
+    bgmAudio = new Audio(url);
+    bgmAudio.onended = () => { bgmAudio = null; draw(); };
+    bgmAudio.play().catch(() => {});
+    draw();
+  };
+  const draw = () => {
+    box.innerHTML = '<div class="chips"><span class="si-label">배경 음악</span></div><p class="mi-hint"></p>';
+    const c = box.firstChild;
+    const btn = (label, fn, cls = "") => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.className = cls;
+      b.onclick = fn;
+      c.append(b);
+    };
+    if (seg.bgm) {
+      btn(bgmAudio ? "❚❚ 멈춤" : "▶ 듣기", play, "on");
+      c.append(Object.assign(document.createElement("span"), { className: "mi-f", textContent: baseName(seg.bgm) }));
+      btn("바꾸기…", pick);
+      btn("빼기", () => { stopBgm(); snap(); delete seg.bgm; refresh(); draw(); });
+    } else btn("파일 넣기…", pick, "on");
+    box.querySelector(".mi-hint").textContent = "웹페이지 대본으로 내보내면 이 줄 앞 ▶ 로 틀 수 있어요 (인쇄용에는 안 들어가요)";
+  };
+  draw();
+  box.onclick = (e) => e.stopPropagation();
+  body.querySelector(".acts").after(box);
+  lineBox = box;
+  box.scrollIntoView({ block: "nearest" });
 }
 
 /* 감정·지문 칩: 대사를 누르면 그 아래에 뜬다. 칩을 누르면 (웃으며) 가 붙고 다시 누르면 빠진다. 여러 개는 쉼표로 */

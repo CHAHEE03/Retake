@@ -28,7 +28,7 @@ from app.core.models import APP_NAME, app_dir
 
 WEB = Path(__file__).parent / "web"
 TOKEN = secrets.token_urlsafe(16)  # 다른 프로그램/웹페이지가 영상 주소를 추측하지 못하게
-_state = {"media": None, "mr": None, "dirty": False, "busy": None}  # 서버는 지금 열린 영상 하나만 내보낸다
+_state = {"media": None, "mr": None, "bgm": None, "dirty": False, "busy": None}  # 서버는 지금 열린 영상 하나만 내보낸다
 
 # 설명에는 글자·숫자·공백만 쓸 것. "·" 같은 기호가 있으면 pywebview가 대화상자를 열지 않는다
 MEDIA_TYPES = ("영상 음성 파일 (*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.webm;*.m4v;*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg)",
@@ -212,7 +212,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
-        if url.path not in ("/media", "/mr", "/thumb", "/shot"):
+        if url.path not in ("/media", "/mr", "/bgm", "/thumb", "/shot"):
             return super().do_GET()
         q = parse_qs(url.query)
         if q.get("t") != [TOKEN]:
@@ -226,6 +226,8 @@ class Handler(SimpleHTTPRequestHandler):
             path = str(app_dir() / "thumbs" / f"{m}.jpg") if re.fullmatch(r"[0-9a-f]{32}", m) else None
         elif url.path == "/mr":
             path = _state["mr"]
+        elif url.path == "/bgm":
+            path = _state["bgm"]
         else:
             path = _state["media"]
         if not path or not os.path.isfile(path):
@@ -554,6 +556,13 @@ class Api:
         if not export.bgm_ok(path):
             return {"error": f"{int(export.BGM_MAX / 1e6)}MB 이하의 mp3 · m4a · ogg · wav · flac 파일만 넣을 수 있어요."}
         return {"path": path, "name": Path(path).name}
+
+    def bgm_url(self, path):
+        """▶M. 줄 브금을 앱 안에서 들어보는 주소. 넣을 수 없는 파일(없거나 형식·크기가 안 맞음)이면 None"""
+        if not export.bgm_ok(path):
+            return None
+        _state["bgm"] = path
+        return f"/bgm?t={TOKEN}&v={_md5(path)[:8]}"
 
     def pick_image(self):
         path = self._dialog(webview.FileDialog.OPEN, IMAGE_TYPES)
