@@ -399,7 +399,6 @@ function openCastInfo(id, anchor) {
 }
 
 /* ── 줄 넣기 · 지우기 ── */
-const NEW_TEXT = { scene: "장소", effect: "효과음이나 상황 설명", music: "음악 제목", memo: "메모" };
 
 function deleteRows(idx) {
   if (!idx.length) return;

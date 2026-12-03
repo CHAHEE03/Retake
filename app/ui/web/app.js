@@ -351,14 +351,7 @@ function renderLines() {
     const body = document.createElement("div");
     body.className = "body";
     fillBody(body, seg);
-    const acts = document.createElement("div");
-    acts.className = "acts";
-    acts.innerHTML = (seg.kind === "scene" ? '<button data-act="scene" title="시간 · 상황 · 분위기">장면 정보</button>' : "")
-      + (seg.kind ? "" : '<button data-act="dir" title="감정·지문 넣기">지문</button>')
-      + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
-      + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
-      + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
-    row.append(idx, time, chip, body, acts);
+    row.append(idx, time, chip, body);
     frag.append(row);
   });
   box.append(frag);
@@ -372,17 +365,25 @@ function renderLines() {
 // 대사 칸: (지문) 대사 + 캡처
 function fillBody(body, seg) {
   body.textContent = "";
-  if (seg.dir) {
+  if (seg.dir || !seg.kind) {  // 지문이 없는 대사는 대본 보기에서 마우스를 대면 (+지문) 자리가 보인다
     const d = document.createElement("span");
-    d.className = "dir";
-    d.title = "눌러서 고치기";
-    d.textContent = `(${seg.dir})`;
+    d.className = "dir" + (seg.dir ? "" : " empty");
+    d.title = seg.dir ? "눌러서 고치기" : "감정·지문 넣기";
+    d.textContent = seg.dir ? `(${seg.dir})` : "(+지문)";
     body.append(d);
   }
   const txt = document.createElement("p");
   txt.className = "txt";
   fillTxt(txt, seg.text);
-  body.append(txt);
+  // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
+  const acts = document.createElement("span");
+  acts.className = "acts";
+  acts.innerHTML = (seg.kind === "scene" ? '<button data-act="scene" title="시간 · 상황 · 분위기">장면 정보</button>' : "")
+    + (seg.kind ? "" : '<button data-act="dir" title="감정·지문 넣기">지문</button>')
+    + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
+    + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
+    + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
+  body.append(txt, acts);
   if (seg.kind === "scene") body.append(sceneMeta(seg));
   if (seg.shots?.length && S.projectPath) {  // 한 줄에 3장까지 가로로 (대본 문서와 같게)
     const row = document.createElement("div");
