@@ -8,22 +8,22 @@ const EXP_DEFAULT = {
   srt: { names: true, dirs: false },
   txt: { fmt: "name", credit: true },
 };
-const EXP_GROUP = { pdf: "doc", html: "doc", video: "video", srt: "srt", txt: "txt" };
-const EXP_SUFFIX = { pdf: " 대본.pdf", html: " 대본.html", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
-const EXP_NAME = { pdf: "인쇄용", html: "웹페이지 대본", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
+const EXP_GROUP = { pdf: "doc", html: "doc", md: "doc", video: "video", srt: "srt", txt: "txt" };
+const EXP_SUFFIX = { pdf: " 대본.pdf", html: " 대본.html", md: " 대본.md", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
+const EXP_NAME = { pdf: "인쇄용", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
 
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
 const EXP_UI = {
   doc: [
     ["sec", "내용"],
     ["chk", "cast", "등장인물 · 배역표"], ["chk", "tips", "맨 앞에 Tip"], ["tips"], ["chk", "dir", "지문 (괄호)"],
-    ["chk", "shots", "장면 사진"], ["chk", "highlight", "내 대사 강조"], ["chk", "breath", "호흡 표시 ( / )"],
+    ["chk", "shots", "장면 사진", null, "pdf html"], ["chk", "highlight", "내 대사 강조", null, "pdf html"], ["chk", "breath", "호흡 표시 ( / )"],
     ["chk", "times", "대사 앞에 시간"], ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
-    ["sec", "모양"],
-    ["num", "size", "글자 크기", { min: 11, max: 24, show: (v) => v + "px" }],
-    ["num", "spacing", "줄 간격", { min: 24, max: 50, k: 20, show: (v) => (v / 20).toFixed(2) }],
+    ["sec", "모양", null, null, "pdf html"],
+    ["num", "size", "글자 크기", { min: 11, max: 24, show: (v) => v + "px" }, "pdf html"],
+    ["num", "spacing", "줄 간격", { min: 24, max: 50, k: 20, show: (v) => (v / 20).toFixed(2) }, "pdf html"],
     ["sel", "paper", "용지", [["A4", "A4"], ["B5", "B5"], ["letter", "Letter"]], "pdf"],
     ["num", "margin", "좌우 여백", { min: 6, max: 30, show: (v) => v + "mm" }, "pdf"],
   ],
@@ -90,9 +90,9 @@ async function openExport() {
 function closeExport() { $("expDlg").hidden = true; }
 
 function renderExp(rename) {
-  for (const b of $("expKinds").children) b.classList.toggle("on", b.dataset.k === EXP.kind);
+  $("expKind").value = EXP.kind;
   if (rename || !$("expName").value) $("expName").value = expBase() + EXP_SUFFIX[EXP.kind];
-  else $("expName").value = $("expName").value.replace(/( 대본| 자막)?\.(pdf|html|mp4|srt|txt)$/i, "") + EXP_SUFFIX[EXP.kind];
+  else $("expName").value = $("expName").value.replace(/( 대본| 자막)?\.(pdf|html|md|mp4|srt|txt)$/i, "") + EXP_SUFFIX[EXP.kind];
   $("expDir").textContent = "📁 " + EXP.dir;
   $("expDir").title = EXP.dir + " · 눌러서 바꾸기";
   renderExpOpts();
@@ -104,6 +104,7 @@ function renderExpOpts() {
   box.innerHTML = "";
   let sec = null;
   for (const [type, key, label, arg, only] of EXP_UI[EXP_GROUP[EXP.kind]]) {
+    if (only && !only.split(" ").includes(EXP.kind)) continue;  // 그 형식에서만 보이는 칸
     if (type === "sec") {
       sec = document.createElement("details");
       sec.className = "sec";
@@ -112,7 +113,6 @@ function renderExpOpts() {
       box.append(sec);
       continue;
     }
-    if (only && only !== EXP.kind) continue;
     if (type === "tips") { if (o.tips) sec.append(expTipsBox()); continue; }
     const row = document.createElement("div");
     row.className = "row";
@@ -179,12 +179,7 @@ function expSet(key, value, keepOpts) {
 }
 function expSave() { saveSetting("exportOpts", EXP.opts); }
 
-$("expKinds").onclick = (e) => {
-  const k = e.target.closest("button")?.dataset.k;
-  if (!k || k === EXP.kind) return;
-  EXP.kind = k;
-  renderExp(false);
-};
+$("expKind").onchange = () => { EXP.kind = $("expKind").value; renderExp(false); };
 $("expDir").onclick = async () => {
   const d = await api.pick_folder(EXP.dir);
   if (d) { EXP.dir = d; renderExp(false); }

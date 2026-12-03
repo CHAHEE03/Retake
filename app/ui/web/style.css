@@ -755,3 +755,31 @@ kbd + kbd { margin-left: 2px; }
 .ab-text pre { margin: 0; max-height: 300px; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font: 11.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; }
 .exp-tips { width: calc(100% - 14px); margin: 2px 0 6px 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; resize: vertical; outline: none; }
 .exp-tips:focus { border-color: var(--accent); }
+
+/* ── 작업 관리 ── */
+.projs { width: min(900px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); }
+.projs .nd-head .search { width: 220px; margin-left: auto; }
+.projs .nd-head h2 { flex: none; }
+.projs .nd-head select { height: 28px; }
+.proj-list { overflow: auto; padding: 6px 10px; min-height: 0; }
+.proj { display: grid; grid-template-columns: 20px 96px 1fr 80px 64px auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; cursor: default; }
+.proj + .proj { border-top: 1px solid var(--line); }
+.proj:hover { background: var(--panel-2); }
+.proj.on { background: var(--accent-bg); }
+.proj.cur b { color: var(--accent-2); }
+.proj input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.proj-th { width: 96px; aspect-ratio: 16 / 9; border-radius: 5px; background: #000 center / cover no-repeat; border: 1px solid var(--line); }
+.proj-main { min-width: 0; display: grid; gap: 2px; }
+.proj-main b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proj-meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proj-when, .proj-size { color: var(--text-2); font-size: 12px; text-align: right; }
+.proj-size { font-family: var(--mono); }
+.proj-acts { display: flex; align-items: center; gap: 2px; opacity: .55; }
+.proj:hover .proj-acts, .proj.on .proj-acts { opacity: 1; }
+.proj-acts .danger:hover { color: #ff8a8a; background: rgba(255,80,80,.14); }
+.proj-rename { height: 26px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--accent); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.proj-empty { margin: 60px 0; text-align: center; color: var(--muted); }
+.recent-head .btn { margin-left: auto; }
+.exp-kind { padding: 12px 0 4px; display: flex; align-items: center; gap: 10px; }
+.exp-kind .k { width: 64px; color: var(--text-2); font-size: 13px; }
+.exp-kind select { flex: 1; height: 34px; font-size: 13.5px; }

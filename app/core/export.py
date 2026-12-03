@@ -3,6 +3,7 @@ import base64
 import html
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -220,6 +221,55 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
     return "\n".join(out)
 
 
+def to_md(project, opts=None) -> str:
+    """마크다운 대본: 노션·깃허브·블로그에 붙여 넣기 좋게. 사진은 넣지 않는다 (파일이 따로라서)"""
+    o = {**DOC_OPTS, **(opts or {})}
+    title = project.get("title") or Path(project.get("media_path", "대본")).stem
+    esc = lambda t: re.sub(r"([\\`*_\[\]#<>|])", r"\\\1", t)  # 마크다운 기호가 글자로 보이게
+    out = [f"# {esc(title)}", ""]
+    if o["tips"] and project.get("tipsOn") is not False:
+        for n, t in enumerate([t.strip() for t in (project.get("tips") or "").splitlines() if t.strip()], 1):
+            out += [f"> **Tip {n}** {esc(t)}", ">"]
+        if out[-1] == ">":
+            out[-1] = ""
+    if o["cast"]:
+        order = _spk_order(project)
+        rows = []
+        for sc in _schemes(project):
+            rows.append(f"**[ {sc['men']}남 {sc['women']}녀 ]**  ")
+            for code, g in _readers(sc):
+                who = [project["speakers"][k] for k in order if (sc.get("assign") or {}).get(k) == code]
+                rows.append(f"{g} - {esc(_code_label(sc, code))} {esc(', '.join(who))}  ")
+        cast = project.get("cast") or {}
+        for k in order:
+            if (cast.get(k) or {}).get("desc"):
+                rows.append(f"**{esc(project['speakers'][k])}** | {esc(cast[k]['desc'])}  ")
+        if rows:
+            out += ["## 등장인물", "", *rows, ""]
+    out += ["---", ""]
+    text = lambda t: esc(t) if o["breath"] else esc(_plain(t))
+    for s in project["segments"]:
+        kind = s.get("kind")
+        if kind == "scene":
+            out += [f"### # {text(s.get('text', ''))}", ""]
+        elif kind == "effect":
+            out += [f"**E. {text(s.get('text', ''))}**", ""]
+        elif kind == "music":
+            out += [f"**▶M. {text(s.get('text', ''))}**", ""]
+        elif kind:
+            out += [f"*(\\* {text(s.get('text', ''))})*", ""]
+        else:
+            code = _codes(project, s["speaker"])
+            d = (s.get("dir") or "").strip() if o["dir"] else ""
+            stamp = f"`{int(s['start']) // 60:02}:{int(s['start']) % 60:02}` " if o["times"] else ""
+            out += [f"{stamp}**{esc((code + ' ' if code else '') + _name(project, s))} :** "
+                    + (f"*({esc(d)})* " if d else "") + text(s["text"]), ""]
+    out.append("*- 수고하셨습니다 -*")
+    if o["credit"]:
+        out += ["", "---", f"<sub>{esc(credit())}</sub>"]
+    return "\n".join(out) + "\n"
+
+
 def _edge():
     for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
         if base and (p := Path(base) / "Microsoft/Edge/Application/msedge.exe").is_file():
@@ -313,4 +363,8 @@ if __name__ == "__main__":
     assert to_txt(p, "time").startswith("[61:01] 지수: 안녕") and to_txt(p, "text").startswith("안녕\n")
     assert "class=\"credit\">Retake" in to_html(p) and "credit\">" not in to_html(p, opts={"credit": False}), "credit"
     assert to_txt(p, footer=True).rstrip().endswith("개인 연습용으로 만든 대본이에요.") and "Retake" not in to_txt(p)
+    m = to_md(p, {"times": True})
+    assert m.startswith("# ") and "## 등장인물" in m and "### # 집 안" in m and "**ㄱa) 지수 :** 왔어" in m, m
+    assert "`00:02` **ㄴb) 민지 :** *(웃으며)* 응 / 그래" in m and "<sub>Retake" in m, m
+    assert "응 그래" in to_md(p, {"breath": False}) and to_md({"speakers": {}, "segments": [], "title": "a*b"}).startswith("# a\\*b")
     print("export ok")

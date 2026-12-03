@@ -24,6 +24,7 @@ function menuItems(name) {
   if (name === "file") return [
     { label: "새 대본 만들기…", key: "Ctrl+N", fn: () => openNew() },
     { label: "작업 열기…", key: "Ctrl+O", fn: openProjectPick },
+    { label: "작업 관리…", fn: () => openProjects() },
     "hr",
     { label: "저장", key: "Ctrl+S", fn: () => save(), disabled: np },
     { label: "다른 이름으로 저장…", key: "Ctrl+Shift+S", fn: saveAs, disabled: np },

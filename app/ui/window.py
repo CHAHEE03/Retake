@@ -269,8 +269,9 @@ class Api:
         """Retake.bat 위에 끌어다 놓은 파일들"""
         return self._initial
 
-    def _dialog(self, kind, types, name=""):
-        r = self._window.create_file_dialog(kind, allow_multiple=False, file_types=types, save_filename=name)
+    def _dialog(self, kind, types, name="", directory=""):
+        r = self._window.create_file_dialog(kind, directory=directory, allow_multiple=False, file_types=types,
+                                            save_filename=name)
         if not r:
             return None
         return r if isinstance(r, str) else r[0]
@@ -279,7 +280,7 @@ class Api:
         return self._dialog(webview.FileDialog.OPEN, MEDIA_TYPES)
 
     def pick_project(self):
-        return self._dialog(webview.FileDialog.OPEN, PROJECT_TYPES)
+        return self._dialog(webview.FileDialog.OPEN, PROJECT_TYPES, directory=str(_projects_dir()))
 
     def set_dirty(self, dirty):
         _state["dirty"] = bool(dirty)
@@ -355,6 +356,66 @@ class Api:
             r["thumb"] = f"/thumb?t={TOKEN}&m={_md5(r.get('media', ''))}" if has_thumb else None
         return items
 
+    def projects_list(self):
+        """작업 관리: 문서\\Retake 의 작업 파일 + 최근 목록에 있는 다른 곳의 작업. 최근에 고친 순"""
+        recent = {r["path"]: r for r in _recent_load() if isinstance(r, dict) and r.get("path")}
+        paths = {str(p) for p in _projects_dir().glob("*.json")} | {p for p in recent if os.path.isfile(p)}
+        out = []
+        for p in paths:
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            r = recent.get(p)
+            if r is None or "lines" not in r:  # 최근 목록에 없으면 파일을 열어 센다
+                try:
+                    pj = export.load_json(p)
+                except RuntimeError:
+                    continue  # 다른 프로그램의 json
+                r = {"media": pj.get("media_path", ""), "lines": sum(not x.get("kind") for x in pj["segments"]),
+                     "speakers": len(pj.get("speakers", {}))}
+            shots = capture.shot_dir(p)
+            size = st.st_size + (sum(f.stat().st_size for f in shots.iterdir() if f.is_file()) if shots.is_dir() else 0)
+            media = r.get("media", "")
+            out.append({"path": p, "name": Path(p).stem, "folder": os.path.dirname(p), "updated": st.st_mtime,
+                        "size": size, "lines": r.get("lines", 0), "speakers": r.get("speakers", 0),
+                        "media": media, "mediaExists": bool(media) and os.path.isfile(media),
+                        "thumb": f"/thumb?t={TOKEN}&m={_md5(media)}" if _thumb_file(media).exists() else None})
+        return sorted(out, key=lambda x: -x["updated"])
+
+    def projects_delete(self, paths):
+        """작업 파일과 캡처 폴더를 휴지통으로. 영상 원본은 건드리지 않는다. {"deleted": n} 또는 {"error"}"""
+        targets = []
+        for p in paths:
+            if not (isinstance(p, str) and p.lower().endswith(".json") and os.path.isfile(p)):
+                continue  # 작업 파일만 지운다
+            targets.append(p)
+            if capture.shot_dir(p).is_dir():
+                targets.append(str(capture.shot_dir(p)))
+        if targets and not _to_recycle_bin(targets):
+            return {"error": "휴지통으로 옮기지 못했어요. 파일이 열려 있는지 확인해 주세요."}
+        gone = set(paths)
+        _recent_save([r for r in _recent_load() if r.get("path") not in gone])
+        return {"deleted": sum(p.lower().endswith(".json") for p in targets)}
+
+    def project_rename(self, path, name):
+        """작업 파일과 캡처 폴더 이름을 같이 바꾼다. {"path"} 또는 {"error"}"""
+        name = re.sub(r'[\\/:*?"<>|]', "", name or "").strip().removesuffix(".json")
+        if not name:
+            return {"error": "이름을 적어 주세요."}
+        new = os.path.join(os.path.dirname(path), name + ".json")
+        if os.path.exists(new):
+            return {"error": "같은 이름의 작업이 이미 있어요."}
+        try:
+            old_shots, new_shots = capture.shot_dir(path), capture.shot_dir(new)
+            os.rename(path, new)
+            if old_shots.is_dir():
+                os.rename(old_shots, new_shots)
+        except OSError:
+            return {"error": "이름을 바꾸지 못했어요. 파일이 열려 있는지 확인해 주세요."}
+        _recent_save([{**r, "path": new} if r.get("path") == path else r for r in _recent_load()])
+        return {"path": new}
+
     def recent_remove(self, path):
         _recent_save([r for r in _recent_load() if r.get("path") != path])
 
@@ -393,7 +454,7 @@ class Api:
         """{"path"} 또는 {"error"}, 대화상자를 취소하면 {}"""
         if not path:
             name = Path(project.get("media_path", "대본")).stem + ".json"
-            path = self._dialog(webview.FileDialog.SAVE, PROJECT_TYPES, name)
+            path = self._dialog(webview.FileDialog.SAVE, PROJECT_TYPES, name, str(_projects_dir()))
             if not path:
                 return {}
         try:
@@ -516,10 +577,12 @@ class Api:
             return str(d)
         return os.path.dirname(media)
 
-    def open_folder(self, path):
-        """탐색기에서 파일을 골라 둔 채로 연다"""
-        if path and os.path.exists(path):
+    def open_folder(self, path=None):
+        """탐색기: 파일이면 그 파일을 골라 둔 채로, 없으면 작업 폴더(문서\\Retake)를 연다"""
+        if path and os.path.isfile(path):
             subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+        else:
+            os.startfile(path if path and os.path.isdir(path) else _projects_dir())
 
     def about(self):
         """정보 화면: 버전, 개발자, GitHub, 오픈소스 목록"""
@@ -540,6 +603,8 @@ class Api:
         try:
             if kind in ("pdf", "html"):
                 return {"html": export.to_html(project, capture.shot_dir(project_path) if project_path else None, opts=opts)}
+            if kind == "md":
+                return {"text": export.to_md(project, opts)}
             return {"text": _export_text(kind, project, opts)}
         except Exception as e:
             traceback.print_exc()
@@ -562,6 +627,8 @@ class Api:
                 err = self._export_video(project, opts, path)
                 if err:
                     return {"error": err}
+            elif kind == "md":
+                Path(path).write_text(export.to_md(project, opts), encoding="utf-8")
             else:
                 export.write_text(_export_text(kind, project, opts), path)
         except RuntimeError as e:
@@ -612,6 +679,25 @@ class Api:
         finally:
             _state["busy"] = None
         return None
+
+
+def _projects_dir():
+    d = _documents() / APP_NAME
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _to_recycle_bin(paths):
+    """SHFileOperation으로 휴지통에 (되살릴 수 있게). 성공하면 True"""
+    from ctypes import wintypes
+
+    class OP(ctypes.Structure):
+        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", ctypes.c_uint), ("pFrom", ctypes.c_wchar_p),
+                    ("pTo", ctypes.c_wchar_p), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", ctypes.c_wchar_p)]
+    # FO_DELETE=3, FOF_ALLOWUNDO=0x40 | FOF_NOCONFIRMATION=0x10 | FOF_SILENT=0x4 | FOF_NOERRORUI=0x400
+    op = OP(None, 3, "\0".join(os.path.abspath(p) for p in paths) + "\0\0", None, 0x40 | 0x10 | 0x4 | 0x400)
+    return ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0 and not op.fAnyOperationsAborted
 
 
 def _settings_file():
