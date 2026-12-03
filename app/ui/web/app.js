@@ -357,7 +357,7 @@ function renderLines() {
       + (seg.kind ? "" : '<button data-act="dir" title="감정·지문 넣기">지문</button>')
       + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
       + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
-      + '<button data-act="more" title="줄 넣기 · 지우기">⋯</button>';
+      + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
     row.append(idx, time, chip, body, acts);
     frag.append(row);
   });
@@ -581,7 +581,7 @@ $("lines").addEventListener("click", (e) => {
   if (act) {
     if (act.dataset.act === "dir") return editDir(i);
     if (act.dataset.act === "scene") return openSceneInfo(i, act);
-    if (act.dataset.act === "more") return openRowMenu(i, act);
+    if (act.dataset.act === "del") return deleteRows([i]);
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
     return;
@@ -601,6 +601,8 @@ $("lines").addEventListener("click", (e) => {
   }
   if (e.target.closest(".idx")) return toggleSel(i, e.shiftKey);
   if (e.target.isContentEditable) return;
+  const ktxt = segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
+  if (ktxt) { setActive(i); return startEdit(ktxt, i); }
   playLine(i);
 });
 $("lines").addEventListener("dblclick", (e) => {
@@ -883,7 +885,7 @@ requestAnimationFrame(tick);
 document.addEventListener("keydown", (e) => {
   if (!$("overlay").hidden) return;  // 변환 중에는 뒤 화면을 건드리지 않게
   if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); save(); return; }
-  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); }
+  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeSceneInfo(); }
   if (document.querySelector(".modal:not([hidden])")) return;  // 대화상자가 떠 있으면 뒤 화면 단축키는 쉰다
   const editing = S.project && !$("editor").hidden;
   if (e.ctrlKey && e.code === "KeyZ" && !busy() && editing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }

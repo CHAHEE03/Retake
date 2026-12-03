@@ -19,9 +19,17 @@ function sceneMeta(seg) {
   return m;
 }
 
-function openSceneInfo(i, anchor) {
-  const seg = segs()[i], menu = $("spkMenu");
-  menu.textContent = "";
+let sceneBox = null;
+function closeSceneInfo() {
+  sceneBox?.remove();
+  sceneBox = null;
+}
+document.addEventListener("mousedown", (e) => { if (sceneBox && !e.target.closest(".scene-info")) closeSceneInfo(); }, true);
+
+function openSceneInfo(i) {
+  closeSceneInfo();
+  const seg = segs()[i], body = rowBody(i);
+  if (!body) return;
   const box = document.createElement("div");
   box.className = "scene-info";
   box.innerHTML = `
@@ -30,7 +38,7 @@ function openSceneInfo(i, anchor) {
     <label class="si-row top"><span>상황</span><textarea class="si-desc" rows="3" placeholder="예: 많은 자동 수기 인형 여성들이 오고 있다."></textarea></label>
     <div class="si-row top"><span>분위기</span><div><div class="chips si-mood"></div>
       <input class="si-add" placeholder="직접 넣기 (Enter)"></div></div>
-    <p class="hint">대본 문서에는 "# 장소 (시간)" 아래 (상황)과 분위기가 들어가요</p>`;
+    <p class="hint">Esc 또는 바깥을 누르면 닫혀요 · 대본 문서에는 "# 장소 (시간)" 아래 (상황)과 분위기가 들어가요</p>`;
   const place = box.querySelector(".si-place"), desc = box.querySelector(".si-desc");
   place.value = seg.text === NEW_TEXT.scene ? "" : seg.text;
   desc.value = seg.desc || "";
@@ -38,7 +46,8 @@ function openSceneInfo(i, anchor) {
   const changed = () => {
     if (!snapped) { snap(); snapped = true; }
     setDirty(true);
-    fillBody(rowBody(i), seg);
+    fillTxt(body.querySelector(".txt"), seg.text);
+    body.querySelector(".scn-meta").replaceWith(sceneMeta(seg));
   };
   place.oninput = () => { seg.text = place.value.trim() || NEW_TEXT.scene; changed(); };
   desc.oninput = () => {
@@ -66,21 +75,28 @@ function openSceneInfo(i, anchor) {
   const add = box.querySelector(".si-add");
   add.onkeydown = (e) => {
     e.stopPropagation();
+    if (e.key === "Escape") return closeSceneInfo();
     if (e.key !== "Enter" || e.isComposing || !add.value.trim()) return;
     seg.mood = [...new Set([...(seg.mood || []), add.value.trim()])];
     add.value = "";
     changed();
     drawMood();
   };
-  for (const el of [place, desc]) el.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape") menu.hidden = true; };
+  for (const el of [place, desc]) el.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") closeSceneInfo();
+    else if (e.key === "Enter" && el === place && !e.isComposing) { e.preventDefault(); desc.focus(); }
+  };
   box.onclick = (e) => e.stopPropagation();
-  menu.append(box);
-  placeMenu(menu, anchor);
+  body.append(box);
+  sceneBox = box;
+  box.scrollIntoView({ block: "nearest" });
   (place.value ? desc : place).focus();
 }
 
 /* ── 대본 보기 [목록 | 대본]: 같은 줄들을 인쇄용 모양으로 (CSS .p-script.doc). 고치기·단축키는 목록과 같다 ── */
 function setLinesView(v) {
+  if (v === "doc") clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
   $("viewSeg").closest(".panel").classList.toggle("doc", v === "doc");
   for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);
 }
