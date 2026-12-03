@@ -169,27 +169,47 @@ function addLineAt(at) {
   const t = prev ? Math.min(prev.end, next?.start ?? Infinity) : Math.max(0, (next?.start ?? 2) - 2);
   openDraft(+t.toFixed(2), at);
 }
+const DRAFT_KINDS = [["", "대사", "대사 입력…"], ["scene", "# 장면", "장소 (예: 학교 옥상)"], ["effect", "E. 효과", "효과음이나 상황 (예: 문 닫히는 소리)"],
+  ["music", "M. 음악", "음악 제목"], ["stop", "■ 음악 끝", "여기서 음악이 끝나요"], ["memo", "메모", "메모"]];
 function openDraft(t, at) {
   const a = segs();
   const prev = a.slice(0, at).findLast((s) => !s.kind), next = a.slice(at).find((s) => !s.kind);
   const row = document.createElement("form");
   row.className = "line draft";
-  row.innerHTML = `<span class="idx">+</span><span class="time"></span><span class="draft-kind" hidden></span><select title="화자 (Alt+1~9)"></select>
-    <div class="body"><input placeholder="대사 입력…  # 장면 · E. 효과 · M. 음악 · // 메모" spellcheck="false" aria-label="새 줄"><span class="draft-hint">Enter 넣기</span><button type="button" class="draft-x" title="취소 (Esc)">×</button></div>`;
+  row.innerHTML = `<span class="idx">+</span><span class="time"></span><select title="화자 (Alt+1~9)"></select>
+    <div class="body"><span class="draft-kinds"></span><input spellcheck="false" aria-label="새 줄"><button type="button" class="draft-x" title="취소 (Esc)">×</button></div>`;
   row.querySelector(".time").textContent = fmt(t);
-  const sel = row.querySelector("select"), input = row.querySelector("input"), kindEl = row.querySelector(".draft-kind");
+  const sel = row.querySelector("select"), input = row.querySelector("input"), kinds = row.querySelector(".draft-kinds");
   const ids = Object.keys(S.project.speakers).sort((x, y) => spkNum(x) - spkNum(y));
   sel.replaceChildren(...(ids.length ? ids : ["SPEAKER_0"]).map((id, n) => new Option(`${n < 9 ? n + 1 + " " : ""}${spkName(id)}`, id)));
   sel.value = prev?.speaker || next?.speaker || sel.value;
   const paint = () => row.style.setProperty("--c", color(sel.value));
   sel.onchange = () => { paint(); input.focus(); };
   paint();
-  input.oninput = () => {  // 맨 앞 글자로 종류가 바뀌면 화자 대신 종류 이름
-    const { kind } = draftKind(input.value);
-    kindEl.hidden = !kind;
-    sel.hidden = !!kind;
-    kindEl.textContent = KIND_NAMES[kind] || "";
-    row.dataset.kind = kind;
+  // 종류: 버튼으로 고르거나 맨 앞에 # · E. · M. · ■ · // 를 쳐도 된다 (친 기호는 지운다)
+  const setKind = (k) => {
+    row.dataset.kind = k;
+    for (const b of kinds.children) b.classList.toggle("on", b.dataset.k === k);
+    sel.style.visibility = k ? "hidden" : "";  // 칸 자리는 그대로 (목록 보기 격자가 밀리지 않게)
+    input.readOnly = k === "stop";
+    if (k === "stop") input.value = "";
+    input.placeholder = DRAFT_KINDS.find(([v]) => v === k)[2] + " · Enter";
+  };
+  for (const [k, label] of DRAFT_KINDS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.k = k;
+    b.textContent = label;
+    b.onclick = () => { setKind(k); input.focus(); };
+    kinds.append(b);
+  }
+  setKind("");
+  input.oninput = (e) => {
+    if (e.isComposing) return;
+    const { kind, text } = draftKind(input.value);
+    if (!kind) return;
+    setKind(text === "■" ? "stop" : kind);
+    if (text !== "■") input.value = text;
   };
   row.onkeydown = (e) => {
     e.stopPropagation();  // 입력 중에는 재생 단축키가 먹지 않게
@@ -221,7 +241,8 @@ function closeDraft() {
   DRAFT.el = null;
 }
 function commitDraft() {
-  const row = DRAFT.el, { kind, text } = draftKind(row.querySelector("input").value);
+  const row = DRAFT.el, stop = row.dataset.kind === "stop";
+  const kind = stop ? "music" : row.dataset.kind, text = stop ? "■" : row.querySelector("input").value.trim();
   if (!text) return row.querySelector("input").focus();
   const t = DRAFT.t, a = segs(), at = Math.min(DRAFT.at, a.length);
   const id = Math.max(-1, ...a.map((s) => s.id)) + 1;

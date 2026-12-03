@@ -632,7 +632,7 @@ $("lines").addEventListener("click", (e) => {
   const ktxt = segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
   if (ktxt) { setActive(i); return startEdit(ktxt, i); }
   playLine(i);
-  openLineBox(i);  // 누른 줄 아래에 감정 칩(대사) · 장면 정보(장면)
+  if (isDocView()) openLineBox(i);  // 대본 보기에서만: 누른 줄 아래에 감정 칩(대사) · 장면 정보(장면)
 });
 $("lines").addEventListener("dblclick", (e) => {
   const txt = e.target.closest(".txt");

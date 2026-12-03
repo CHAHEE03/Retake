@@ -26,6 +26,7 @@ function closeLineBox() {
 }
 document.addEventListener("mousedown", (e) => { if (lineBox && !e.target.closest(".scene-info")) closeLineBox(); }, true);
 
+const isDocView = () => $("viewSeg").closest(".panel").classList.contains("doc");
 function openLineBox(i) {
   const seg = segs()[i];
   if (seg.kind === "scene") openSceneInfo(i);
@@ -165,6 +166,7 @@ function openSceneInfo(i) {
 
 /* ── 대본 보기 [목록 | 대본]: 같은 줄들을 인쇄용 모양으로 (CSS .p-script.doc). 고치기·단축키는 목록과 같다 ── */
 function setLinesView(v) {
+  closeLineBox();
   if (v === "doc") clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
   $("viewSeg").closest(".panel").classList.toggle("doc", v === "doc");
   for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);
