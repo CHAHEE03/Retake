@@ -456,12 +456,24 @@ function editDir(i) {
 }
 
 const MAX_SHOTS = 3;
-// 사진 한 장 더 (한 줄에 3장까지). t 를 안 주면 지금 재생 위치(그 줄 안일 때) 또는 대사 가운데
+// 사진을 찍을 구간: 대사는 그 대사, 장면·효과 줄(길이 0)은 다음 줄이 시작할 때까지
+function shotSpan(i) {
+  const seg = segs()[i];
+  if (!seg.kind) return [seg.start, seg.end];
+  const nx = segs().slice(i + 1).find((s) => s.start > seg.start + 0.3);
+  return [seg.start, nx ? nx.start : seg.start + 5];
+}
+// shortcut: 찍은 시간은 앱을 켜 둔 동안만 기억한다 (다시 열면 예전 사진과 같은 자리가 나올 수 있음), 문제 되면 seg 에 저장
+const shotTimes = {};  // 줄마다 이미 찍은 시간들 — 같은 자리를 또 찍지 않게
+// 사진 한 장 더 (한 줄에 3장까지). t 를 안 주면: 재생 위치가 그 구간 안이고 방금 찍은 자리가 아니면 거기,
+// 아니면 구간의 가운데 → 앞쪽 → 뒤쪽 순서로 (같은 그림 3장이 되지 않게)
 async function shoot(i, kind, t) {
   const seg = segs()[i], have = seg.shots || [];
   if (have.length >= MAX_SHOTS) { toast("한 줄에 사진은 3장까지예요. 하나를 빼고 넣어 주세요", true); return false; }
-  const inLine = S.active === i && video.currentTime >= seg.start && video.currentTime <= seg.end;
-  t ??= inLine ? video.currentTime : (seg.start + seg.end) / 2;
+  const [a, b] = shotSpan(i), now = video.currentTime;
+  const used = (shotTimes[seg.id] ??= []), free = (x) => used.every((u) => Math.abs(u - x) > 0.3);
+  t ??= now >= a && now <= b && free(now) ? now : [0.5, 0.2, 0.8, 0.35, 0.65].map((f) => a + (b - a) * f).find(free) ?? (a + b) / 2;
+  if (kind === "jpg") used.push(t);
   const slot = [0, 1, 2].find((k) => !have.some((f) => f.replace(/\.\w+$/, "") === `L${seg.id}${k ? "_" + k : ""}`));
   const r = await api.capture(S.projectPath, { id: seg.id, start: seg.start, end: seg.end }, kind, t, slot);
   if (r.error) { toast(r.error, true); return false; }

@@ -175,7 +175,7 @@ function openDraft(t, at) {
   const row = document.createElement("form");
   row.className = "line draft";
   row.innerHTML = `<span class="idx">+</span><span class="time"></span><span class="draft-kind" hidden></span><select title="화자 (Alt+1~9)"></select>
-    <div class="body"><input placeholder="대사 입력…  # 장면 · E. 효과 · M. 음악 · // 메모" spellcheck="false" aria-label="새 줄"><span class="draft-hint">Enter 넣기 · Esc 취소</span></div>`;
+    <div class="body"><input placeholder="대사 입력…  # 장면 · E. 효과 · M. 음악 · // 메모" spellcheck="false" aria-label="새 줄"><span class="draft-hint">Enter 넣기</span><button type="button" class="draft-x" title="취소 (Esc)">×</button></div>`;
   row.querySelector(".time").textContent = fmt(t);
   const sel = row.querySelector("select"), input = row.querySelector("input"), kindEl = row.querySelector(".draft-kind");
   const ids = Object.keys(S.project.speakers).sort((x, y) => spkNum(x) - spkNum(y));
@@ -202,6 +202,7 @@ function openDraft(t, at) {
     }
   };
   row.onsubmit = (e) => { e.preventDefault(); commitDraft(); };
+  row.querySelector(".draft-x").onclick = closeDraft;
   DRAFT.t = t;
   DRAFT.at = at;
   DRAFT.el = row;

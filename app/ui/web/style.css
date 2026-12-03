@@ -915,3 +915,9 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .line .acts button:hover { color: #1b1b1f; background: rgba(0, 0, 0, .06); }
 .p-script.doc .line .acts [data-act="dir"], .p-script.doc .line .acts [data-act="gif"] { display: none; }
 .p-script.doc .line.active:not(:hover) .acts { opacity: 0; }
+/* 입력 줄: 마우스를 대도 넓이가 그대로 (줄 버튼 자리를 비우지 않는다) + × 취소 */
+.line.draft .body, .line.draft:hover .body { padding-right: 4px; }
+.draft-x { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font-size: 17px; line-height: 24px; cursor: pointer; }
+.draft-x:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+.p-script.doc .draft-x { color: #7a7a85; }
+.p-script.doc .draft-x:hover { background: rgba(0, 0, 0, .06); color: #1b1b1f; }
