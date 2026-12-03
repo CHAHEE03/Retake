@@ -301,6 +301,7 @@ function openProject(p, path) {
   S.projectPath = path;
   S.active = -1;
   S.loopIdx = -1;
+  S.focusSpk = S.only = null;
   S.undo = [];
   S.redo = [];
   renderUndo();
@@ -345,6 +346,7 @@ function renderLines() {
       const code = codesOf(seg.speaker);
       chip.dataset.code = code ? code + ")" : "";
       if (isMe(seg.speaker)) row.classList.add("me");
+      if (S.focusSpk === seg.speaker) row.classList.add("fx");
       if (prev === seg.speaker) row.classList.add("cont");
     }
     prev = seg.kind ? null : seg.speaker;
@@ -544,8 +546,25 @@ function renderSpeakers() {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);
     const row = document.createElement("div");
-    row.className = "spk" + (isMe(id) ? " me" : "");
+    row.className = "spk" + (isMe(id) ? " me" : "") + (S.focusSpk === id ? " focus" : "");
     row.style.setProperty("--c", color(id));
+    // 번호 = 숫자키. 끌어다 다른 화자 카드에 놓으면 합친다
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = ids.indexOf(id) < 9 ? ids.indexOf(id) + 1 : "·";
+    num.title = "숫자키로 지금 줄을 이 화자로 · 끌어다 다른 화자에 놓으면 합치기";
+    num.draggable = true;
+    num.ondragstart = (e) => { e.dataTransfer.setData("text/spk", id); e.dataTransfer.setDragImage(row, 20, 20); row.classList.add("dragging"); };
+    num.ondragend = () => row.classList.remove("dragging");
+    row.ondragover = (e) => { if (e.dataTransfer.types.includes("text/spk")) { e.preventDefault(); row.classList.add("drop"); } };
+    row.ondragleave = () => row.classList.remove("drop");
+    row.ondrop = (e) => {
+      row.classList.remove("drop");
+      const from = e.dataTransfer.getData("text/spk");
+      if (from && from !== id) mergeSpeaker(from, id);
+    };
+    // 빈 곳을 누르면 이 화자 줄만 모아 보기
+    row.onclick = (e) => { if (!e.target.closest("input, button")) focusSpeaker(id); };
     const star = document.createElement("button");
     star.className = "star";
     star.title = isMe(id) ? "내 배역 (눌러서 해제)" : "내 배역으로 정하기 — 대본에서 강조돼요";
@@ -571,7 +590,7 @@ function renderSpeakers() {
       setDirty(true);
       renderSpeakers();
     };
-    row.append(star, input, gender);
+    row.append(num, star, input, gender);
     if (S.project.schemes?.length) {  // 읽는 사람 기호 (구성마다 하나씩, 예: ㄱa)
       const codes = document.createElement("button");
       codes.className = "codes";
@@ -580,20 +599,17 @@ function renderSpeakers() {
       codes.onclick = openCast;
       row.append(codes);
     }
-    const cnt = document.createElement("span");
+    const cnt = document.createElement("button");
     cnt.className = "cnt";
-    cnt.textContent = `${n}줄`;
+    cnt.textContent = `${n}줄 ▾`;
+    cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기";
+    cnt.onclick = () => speakerMenu(id, cnt);
     const info = document.createElement("button");
     info.className = "info" + (c.desc ? " has" : "");
     info.title = "인물 소개 (대본 맨 앞 등장인물에 들어가요)";
     info.textContent = "소개";
     info.onclick = () => openCastInfo(id, info);
-    const del = document.createElement("button");
-    del.className = "del";
-    del.title = n ? "이 화자 지우기 (줄은 다른 화자에게)" : "이 화자 지우기";
-    del.textContent = "×";
-    del.onclick = () => removeSpeaker(id, del);
-    row.append(cnt, info, del);
+    row.append(cnt, info);
     box.append(row);
   }
   renderStatus();
@@ -747,7 +763,7 @@ function openSpkMenu(i, anchor) {
 
 document.addEventListener("click", (e) => {
   // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
-  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .del, #btnRediar, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
+  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #btnRediar, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
 });
 
 /* ── 재생 ── */
@@ -844,6 +860,7 @@ function setActive(i, scroll = false) {
 function playLine(i) {
   const seg = segs()[i];
   if (!seg) return;
+  S.only = null;  // 화자만 이어 듣기는 다른 줄을 누르면 풀린다
   S.loopIdx = i;
   S.stopAt = null;
   video.currentTime = S.playFrom = seg.start;
@@ -914,6 +931,11 @@ function tick() {
       if (s && !s.kind && t >= s.end) { video.currentTime = t = s.start; }
     }
     if (S.stopAt != null && !video.paused && t >= S.stopAt) { video.pause(); S.stopAt = null; }
+    if (S.only && !video.paused) {  // 한 화자만 이어 듣기
+      const k = nextOnly(t);
+      if (k === -1) { video.pause(); toast("그 화자 줄을 다 들었어요"); }
+      else if (k != null) video.currentTime = t = segs()[k].start;
+    }
     const i = findIdx(t);
     if (i !== S.active) setActive(i, !video.paused);
     $("tcNow").textContent = fmt(t);
@@ -930,7 +952,7 @@ requestAnimationFrame(tick);
 document.addEventListener("keydown", (e) => {
   if (!$("overlay").hidden) return;  // 변환 중에는 뒤 화면을 건드리지 않게
   if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); save(); return; }
-  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeCard(); }
+  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeCard(); S.only = null; }
   if (document.querySelector(".modal:not([hidden])")) return;  // 대화상자가 떠 있으면 뒤 화면 단축키는 쉰다
   const editing = S.project && !$("editor").hidden;
   if (e.ctrlKey && e.code === "KeyZ" && !busy() && editing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -944,6 +966,8 @@ document.addEventListener("keydown", (e) => {
     nudgeEdge(e.altKey ? "start" : "end", e.code === "ArrowLeft" ? -0.05 : 0.05);
     return;
   }
+  const dig = /^(Digit|Numpad)([0-9])$/.exec(e.code);
+  if (dig && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); return speakerKey(+dig[2]); }
   if (e.code === "Delete") {  // 고른 줄들, 없으면 지금 줄 (Ctrl+Z로 되돌림)
     e.preventDefault();
     return deleteRows(S.sel.size ? selList() : S.active >= 0 ? [S.active] : []);

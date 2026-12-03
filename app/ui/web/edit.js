@@ -738,38 +738,120 @@ $("btnSpkAdd").onclick = () => {
   toast(`${spkName(id)}를 만들었어요 · 줄의 화자 칸을 눌러 옮겨요`);
 };
 
-// 줄이 있으면 누구에게 넘길지 고르고 지운다
-function removeSpeaker(id, anchor) {
+const spkIds = () => Object.keys(S.project.speakers).sort((a, b) => spkNum(a) - spkNum(b));
+
+// id 화자를 to 에게 합친다 (줄을 넘기고 id 는 지운다). to 가 없으면 줄 없는 화자 지우기
+function mergeSpeaker(id, to) {
   const mine = segs().filter((s) => !s.kind && s.speaker === id);
-  const drop = (to) => {
-    snap();
-    for (const s of mine) s.speaker = to;
-    delete S.project.speakers[id];
-    delete S.project.cast?.[id];
-    if (S.project.me) S.project.me = S.project.me.filter((x) => x !== id);
-    $("spkMenu").hidden = true;
-    rerenderAll();
-    setDirty(true);
-    toast(mine.length ? `${mine.length}줄을 ${spkName(to)}에게 넘기고 지웠어요 · Ctrl+Z로 되돌리기` : "지웠어요");
-  };
-  if (!mine.length) return drop(null);
+  if (mine.length && !to) return;
+  snap();
+  for (const s of mine) s.speaker = to;
+  delete S.project.speakers[id];
+  delete S.project.cast?.[id];
+  if (S.project.me) S.project.me = S.project.me.filter((x) => x !== id);
+  if (S.focusSpk === id) S.focusSpk = to || null;
+  $("spkMenu").hidden = true;
+  rerenderAll();
+  setDirty(true);
+  toast(mine.length ? `${mine.length}줄을 ${spkName(to)}에게 합쳤어요 · Ctrl+Z로 되돌리기` : "지웠어요");
+}
+
+// 화자 카드의 "N줄 ▾": 이 화자만 듣기 · 둘로 나누기 · 다른 화자에 합치기 · 지우기
+function speakerMenu(id, anchor) {
+  const n = segs().filter((s) => !s.kind && s.speaker === id).length;
   const menu = $("spkMenu");
   menu.textContent = "";
-  const h = document.createElement("div");
-  h.className = "menu-note";
-  h.textContent = `${spkName(id)}의 ${mine.length}줄을 누구에게?`;
-  menu.append(h);
-  for (const o of Object.keys(S.project.speakers).filter((x) => x !== id).sort((a, b) => spkNum(a) - spkNum(b))) {
+  const item = (label, fn, cls) => {
     const b = document.createElement("button");
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    setChip(chip, o);
-    b.append(chip);
-    b.onclick = () => drop(o);
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.onclick = () => { menu.hidden = true; fn(); };
     menu.append(b);
+    return b;
+  };
+  const note = (t) => {
+    const h = document.createElement("div");
+    h.className = "menu-note";
+    h.textContent = t;
+    menu.append(h);
+  };
+  if (n) {
+    item(S.focusSpk === id ? "모아 보기 끄기" : "이 화자 줄만 모아 보기", () => focusSpeaker(id));
+    item("▶ 이 화자만 이어 듣기", () => playOnly(id));
   }
-  if (menu.children.length < 2) return toast("넘길 다른 화자가 없어요. + 화자로 먼저 만들어 주세요");
+  if (n >= 2) {
+    menu.append(document.createElement("hr"));
+    note("목소리로 다시 나누기 (두 사람이 섞였을 때)");
+    const grid = document.createElement("div");
+    grid.className = "menu-grid";
+    for (const k of [2, 3, 4]) {
+      if (k > n) break;
+      const b = document.createElement("button");
+      b.textContent = `${k}명으로`;
+      b.onclick = () => { menu.hidden = true; rediarize(k, id); };
+      grid.append(b);
+    }
+    menu.append(grid);
+  }
+  const others = spkIds().filter((x) => x !== id);
+  if (n && others.length) {
+    menu.append(document.createElement("hr"));
+    note("다른 화자에 합치기 (번호를 끌어다 놓아도 돼요)");
+    for (const o of others) {
+      const b = document.createElement("button");
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      setChip(chip, o);
+      b.append(chip);
+      b.onclick = () => mergeSpeaker(id, o);
+      menu.append(b);
+    }
+  }
+  if (!n) item("이 화자 지우기", () => mergeSpeaker(id, null), "danger");
   placeMenu(menu, anchor);
+}
+
+// 숫자키 1~9: 지금 줄(고른 줄이 있으면 그 줄들)을 배역 칸 n번째 화자로, 0 은 새 화자로
+function speakerKey(n) {
+  const ks = (S.sel.size ? selList() : S.active >= 0 ? [S.active] : []).filter((k) => !segs()[k].kind);
+  if (!ks.length) return toast("화자를 바꿀 대사 줄을 골라 주세요");
+  const ids = spkIds();
+  if (n > ids.length) return toast(`${n}번 화자가 없어요 · 0 은 새 화자`);
+  snap();
+  const id = n ? ids[n - 1] : newSpeaker();
+  for (const k of ks) segs()[k].speaker = id;
+  rerenderAll();
+  setDirty(true);
+  toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
+}
+
+// 한 화자 줄만 또렷하게 (나머지는 흐리게). 같은 화자를 다시 고르면 끈다
+function focusSpeaker(id) {
+  S.focusSpk = S.focusSpk === id ? null : id;
+  renderSpeakers();
+  renderLines();
+  setActive(S.active);
+  if (S.focusSpk) document.querySelector(".line.fx")?.scrollIntoView({ block: "center" });
+}
+
+// 그 화자 줄만 이어서 재생 (tick 이 줄 끝에서 다음 같은 화자 줄로 건너뛴다). 다른 줄을 누르면 풀린다
+function playOnly(id) {
+  const t = video.currentTime;
+  const ks = segs().map((s, k) => k).filter((k) => !segs()[k].kind && segs()[k].speaker === id);
+  if (!ks.length) return;
+  const k = ks.find((k) => segs()[k].end > t + 0.05) ?? ks[0];
+  if (S.focusSpk !== id) focusSpeaker(id);
+  playLine(k);
+  S.only = { id, k };
+  toast(`${spkName(id)} 줄만 이어서 들어요 · 멈추려면 Space`);
+}
+function nextOnly(t) {
+  const o = S.only, s = segs()[o.k];
+  if (!s || s.speaker !== o.id || t < s.end) return null;
+  const k = segs().findIndex((x, j) => j > o.k && !x.kind && x.speaker === o.id);
+  if (k < 0) { S.only = null; return -1; }
+  o.k = k;
+  return k;
 }
 
 /* 다시 나눈 묶음 → 화자: 줄이 가장 많이 겹치는 원래 화자 이름·배역을 이어받는다 (한 화자는 한 묶음에만).
@@ -813,8 +895,9 @@ $("btnRediar").onclick = (e) => {
   placeMenu(menu, e.currentTarget);
 };
 
-async function rediarize(count) {
-  const ds = segs().filter((s) => !s.kind);
+// only: 그 화자의 줄만 다시 나눈다 (가장 큰 묶음이 그 화자로 남고 나머지는 새 화자)
+async function rediarize(count, only) {
+  const ds = segs().filter((s) => !s.kind && (!only || s.speaker === only));
   if (!ds.length) return toast("대사 줄이 없어요");
   const r = await withProgress(baseName(S.project.media_path), "화자 구분 중",
     () => api.rediarize(S.project.media_path, ds.map((s) => [s.start, s.end]), count));
@@ -826,6 +909,7 @@ async function rediarize(count) {
   ds.forEach((s, k) => { const to = map[r.labels[k]]; if (s.speaker !== to) moved++; s.speaker = to; });
   rerenderAll();
   setDirty(true);
+  if (only) return toast(`${spkName(only)}을(를) ${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄이 새 화자로 · Ctrl+Z로 되돌리기`);
   const empty = Object.keys(S.project.speakers).filter((id) => !ds.some((s) => s.speaker === id)).length;
-  toast(`${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄의 화자가 바뀜` + (empty ? ` · 줄 없는 화자 ${empty}명은 ×로 지울 수 있어요` : "") + " · Ctrl+Z로 되돌리기");
+  toast(`${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄의 화자가 바뀜` + (empty ? ` · 줄 없는 화자 ${empty}명은 "N줄 ▾"에서 지울 수 있어요` : "") + " · Ctrl+Z로 되돌리기");
 }
