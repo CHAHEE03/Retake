@@ -6,6 +6,8 @@ SR = 16000
 # (TTS 시험 20명: 남자 최고 162Hz, 여자 최저 180Hz → 17/20 에서 20/20)
 SPLIT_HZ = 170.0
 LOW_Q = 25
+# 성별은 음색을 보는 모델(models.gender_models)이 먼저, 다만 이보다 낮은 목소리는 남자로 본다 (모델이 놓친 굵은 남자 목소리)
+LOW_MALE_HZ = 150.0
 
 
 def _f0(frame):
@@ -33,12 +35,61 @@ def pitch(samples, segments, q=50):
     return float(np.percentile(vals, q)) if len(vals) >= 5 else None
 
 
-def guess_genders(samples, segments):
+_model = None
+
+
+def _load_model():
+    """(목소리 특징 추출기, 판별기) 또는 실패하면 None (그때는 목소리 높이만 쓴다)"""
+    global _model
+    if _model is None:
+        try:
+            import onnxruntime as ort
+            import sherpa_onnx
+            from .models import gender_models
+            emb, head = gender_models()
+            ex = sherpa_onnx.SpeakerEmbeddingExtractor(sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=emb))
+            _model = (ex, ort.InferenceSession(head, providers=["CPUExecutionProvider"]))
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            _model = False
+    return _model or None
+
+
+def male_prob(samples, segments, model, most=30):
+    """줄마다 남자일 확률을 줄 길이로 가중 평균 (긴 줄 most 개만)"""
+    ex, head = model
+    ps, ws = [], []
+    for s in sorted(segments, key=lambda s: s["start"] - s["end"])[:most]:
+        a, b = s["start"], s["end"]
+        if b - a < 1.0:  # 너무 짧으면 앞뒤로 넓혀 읽는다 (화자 구분과 같게)
+            m = (a + b) / 2
+            a, b = max(0.0, m - 0.5), m + 0.5
+        st = ex.create_stream()
+        st.accept_waveform(SR, samples[int(a * SR):int(b * SR)])
+        st.input_finished()
+        e = np.asarray(ex.compute(st), np.float32).reshape(1, -1)
+        lg = head.run(["logits"], {"embedding": e})[0][0]  # 0 여자, 1 남자
+        p = np.exp(lg - lg.max())
+        ps.append(p[1] / p.sum())
+        ws.append(b - a)
+    return float(np.average(ps, weights=ws)) if ps else None
+
+
+def guess_genders(samples, segments, use_model=True):
     """{speaker_id: "남"/"여"} (못 재면 빠짐)"""
+    model = _load_model() if use_model else None
     out = {}
     for spk in {s["speaker"] for s in segments}:
-        hz = pitch(samples, [s for s in segments if s["speaker"] == spk], LOW_Q)
-        if hz:
+        mine = [s for s in segments if s["speaker"] == spk]
+        hz = pitch(samples, mine, LOW_Q)
+        if hz and hz < LOW_MALE_HZ:
+            out[spk] = "남"
+            continue
+        p = male_prob(samples, mine, model) if model else None
+        if p is not None:
+            out[spk] = "남" if p >= 0.5 else "여"
+        elif hz:
             out[spk] = "여" if hz >= SPLIT_HZ else "남"
     return out
 
@@ -49,6 +100,6 @@ if __name__ == "__main__":
     high = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
     x = np.concatenate([low, high])
     segs = [{"start": 0, "end": 2, "speaker": "A"}, {"start": 2, "end": 4, "speaker": "B"}]
-    g = guess_genders(x, segs)
+    g = guess_genders(x, segs, use_model=False)
     assert g == {"A": "남", "B": "여"}, g
     print("voice ok", round(pitch(x, segs[:1])), round(pitch(x, segs[1:])))

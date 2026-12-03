@@ -23,6 +23,13 @@ WHISPER_FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokeni
 EMBEDDING_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
                  "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
 
+# 성별: 영어 CAM++ 목소리 특징 위에 작은 판별기(AfriSpeech Gender-ID, CC-BY-4.0). 목소리 높이로는 소리 지르는 남자를
+# 여자로 봤다 (오징어게임3: 높이 8/12 → 모델 11/12, 낮은 목소리 규칙까지 12/12)
+GENDER_EMB_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
+                  "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx")
+GENDER_HEAD_URL = ("https://huggingface.co/AfriSpeech/afrispeech-gender-id/resolve/"
+                   "e0137ae093a912a809fc38427a8edab2e62fce70/onnx/model.onnx")  # 받는 파일이 바뀌지 않게 버전 고정
+
 
 def app_dir() -> Path:
     d = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME
@@ -63,6 +70,24 @@ def embedding_model(progress=None) -> str:
     if not emb.exists():
         _download(EMBEDDING_URL, emb, progress)
     return str(emb)
+
+
+def _gender_paths():
+    return models_dir() / GENDER_EMB_URL.rsplit("/", 1)[1], models_dir() / "afrispeech_gender_head.onnx"
+
+
+def gender_models(progress=None):
+    """(목소리 특징 모델, 성별 판별기) 경로. 없으면 내려받는다."""
+    emb, head = _gender_paths()
+    if not head.exists():
+        _download(GENDER_HEAD_URL, head)
+    if not emb.exists():
+        _download(GENDER_EMB_URL, emb, progress)
+    return str(emb), str(head)
+
+
+def _ok(p: Path):
+    return p.is_file() and p.stat().st_size > 0
 
 
 def whisper_dir() -> str:
@@ -126,18 +151,19 @@ SETUP_ITEMS = [
     ("빠름", "음성 인식 · 빠름", "약 0.5GB"),
     ("보통", "음성 인식 · 보통", "약 1.5GB"),
     ("정확", "음성 인식 · 정확", "약 3GB"),
-    ("speaker", "화자 구분", "약 30MB"),
+    ("speaker", "화자 · 성별 구분", "약 60MB"),
 ]
 
 
 def setup_status():
     return [{"key": k, "label": label, "size": size,
-             "ready": _embedding_path().is_file() and _embedding_path().stat().st_size > 0 if k == "speaker" else whisper_local(k) is not None}
+             "ready": all(map(_ok, (_embedding_path(), *_gender_paths()))) if k == "speaker" else whisper_local(k) is not None}
             for k, label, size in SETUP_ITEMS]
 
 
 def setup_download(key, progress=None):
     if key == "speaker":
-        embedding_model(progress)
+        embedding_model(progress and (lambda f: progress(f / 2)))
+        gender_models(progress and (lambda f: progress(0.5 + f / 2)))
     else:
         whisper_model(key, progress)
