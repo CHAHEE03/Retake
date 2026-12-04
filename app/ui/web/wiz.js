@@ -138,12 +138,11 @@ function wizRender(quiet) {
     const n = document.createElement("span");
     n.className = "n";
     n.textContent = segs().filter((x) => x.ok && x.speaker === id).length + "줄";
-    // 성별: 보이기만 한다 (잘못 눌러 바뀌지 않게). 바꾸려면 버튼을 오른쪽 클릭 (남 → 여 → 모름)
+    // 성별: 보이기만 한다. 바꾸는 곳은 배역 칸 하나
     const c = castOf(id), g = document.createElement("span");
     g.className = "g";
     g.textContent = c.gender || "성별?";
-    b.title = "눌러서 이 사람으로 · 오른쪽 클릭: 성별 바꾸기";
-    b.oncontextmenu = (e) => { e.preventDefault(); snap(); c.gender = { 남: "여", 여: "", "": "남" }[c.gender || ""]; setDirty(true); renderSpeakers(); wizRefresh(); };
+    b.title = "눌러서 이 사람으로";
     b.append(spkName(id), g, n);
     b.onclick = () => wizAnswer(id);
     box.append(b);

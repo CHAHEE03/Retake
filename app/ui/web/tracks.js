@@ -53,7 +53,7 @@ function tkRow(r) {
 }
 
 function tkSpkHead(head, id, row) {
-  const ids = spkIds(), k = ids.indexOf(id), n = tkLines(id).length, c = castOf(id);
+  const ids = spkIds(), k = ids.indexOf(id), n = tkLines(id).length;
   const num = document.createElement("span");
   num.className = "num";
   num.textContent = k < 9 ? k + 1 : "·";
@@ -76,11 +76,6 @@ function tkSpkHead(head, id, row) {
   name.ondblclick = () => { name.readOnly = false; name.focus(); name.select(); };
   name.onblur = () => { name.readOnly = true; };
   name.onchange = () => renderSpeakers();
-  const g = document.createElement("button");
-  g.className = "gender";
-  g.title = "성별 (눌러서 바꾸기)";
-  g.textContent = c.gender || "성별";
-  g.onclick = () => { snap(); c.gender = { 남: "여", 여: "", "": "남" }[c.gender || ""]; setDirty(true); renderSpeakers(); };
   const say = document.createElement("button");
   say.className = "say";
   say.textContent = "🔊";
@@ -93,7 +88,7 @@ function tkSpkHead(head, id, row) {
   cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기 (머리 오른쪽 클릭도 돼요)";
   cnt.onclick = () => speakerMenu(id, cnt);
   head.oncontextmenu = (e) => { e.preventDefault(); speakerMenu(id, cnt); };
-  head.append(num, name, g, say, cnt);
+  head.append(num, name, say, cnt);  // 성별은 배역 칸에서만
   head.dataset.pick = id;
   if (S.selSpk === id) head.classList.add("picked");
   head.title = "눌러서 고르기 · Delete: 화자 지우기";

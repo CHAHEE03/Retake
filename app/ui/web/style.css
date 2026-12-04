@@ -1124,7 +1124,6 @@ kbd + kbd { margin-left: 2px; }
 .tk-head { gap: 6px; padding: 0 10px 0 8px; border-left-width: 4px; }
 .tk-head .num { width: 16px; height: 16px; font-size: 10px; cursor: default; opacity: .8; }
 .tk-head .nm { font-size: 13px; font-weight: 600; }
-.tk-head .gender { padding: 0 7px !important; height: 18px !important; border-radius: 9px !important; background: var(--raise) !important; font-size: 11px !important; }
 .tk-head .say { display: none; }
 .tk-head:hover .say { display: inline-block; }
 .tk-head .cnt { margin-left: auto; }
