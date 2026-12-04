@@ -741,12 +741,13 @@ $("btnSpkMenu").onclick = () => {
     { label: "+ 새 화자", fn: spkAdd },
     "hr",
     { label: (S.meOnly ? "✓ " : "") + "내 배역만 강조 · 나머지 대사 흐리게" + why, disabled: !me.length, fn: () => { S.meOnly = !S.meOnly; renderSpeakers(); } },
-    { label: (meMuted ? "✓ " : "") + "내 배역 소리 끄기 · 상대 대사만 들으며 연습" + why, disabled: !me.length, fn: () => {
+    { label: (meMuted ? "✓ " : "") + "내 배역 목소리 빼기 · 상대 대사만 들으며 연습" + why, disabled: !me.length, fn: async () => {
+      if (!meMuted && !(await mrLoad())) return;
       for (const id of me) meMuted ? TK.mute.delete(id) : TK.mute.add(id);
       renderTracks();
-      toast(meMuted ? "내 배역 소리를 다시 켰어요" : "재생하면 내 배역 대사 시간엔 소리가 꺼져요 · 화자 트랙의 M 과 같아요");
+      toast(meMuted ? "내 배역 소리를 다시 켰어요" : "내 배역 목소리를 뺐어요 · 배경음은 그대로 · 화자 트랙의 M 과 같아요");
     } },
-    { label: "트랙 소리 끄기·이 트랙만 듣기 모두 풀기", disabled: !TK.mute.size && !TK.solo.size, fn: () => { TK.mute.clear(); TK.solo.clear(); renderTracks(); } },
+    { label: "화자 트랙 M·S 모두 풀기", disabled: !TK.mute.size && !TK.solo.size, fn: () => { TK.mute.clear(); TK.solo.clear(); renderTracks(); } },
     "hr",
     { label: `줄 없는 화자 지우기 (${empty.length})`, disabled: !empty.length, fn: () => {
       snap();

@@ -151,6 +151,8 @@ async function toolInsert(k, t, at, spk) {
   openCard(i);  // 대사든 장면이든 대본의 그 줄 아래 카드에 쓴다 (대사는 화자도 거기서)
   CARD.fresh = s;
   CARD.freshSnap = S.undo.at(-1);
+  placeCard();  // 넣기 탭이면 넣기 버튼 밑으로 옮긴다
+  CARD.el?.querySelector(".cd-main")?.focus();
 }
 // 감정을 붙일 대사: 대본은 놓은 줄, 타임라인·트랙은 그 시간에 말하는 대사
 function dirTarget(e) {
@@ -198,6 +200,7 @@ function editLine(i) {
 }
 function closeCard() {
   stopBgm();
+  document.querySelectorAll(".line.writing").forEach((r) => r.classList.remove("writing"));
   CARD.el?.remove();
   CARD.el = null;
   CARD.i = -1;
@@ -218,6 +221,12 @@ function placeCard() {
   const box = $("lines");
   if (CARD.fresh) CARD.i = segs().indexOf(CARD.fresh);  // 열어 둔 채 박스를 끌면 순서가 바뀔 수 있다 (없어졌으면 -1 → 닫기)
   if (CARD.fresh && CARD.i < 0) return closeCard();
+  if (CARD.fresh && TK.view === "tools") {  // 넣기 탭에서 만든 줄: 쓰는 칸은 넣기 버튼 밑, 대본·트랙엔 쓰는 대로 바로 보인다 (live)
+    box.querySelectorAll(".line.writing").forEach((r) => r.classList.remove("writing"));
+    box.querySelector(`.line[data-i="${CARD.i}"]`)?.classList.add("writing");
+    if (CARD.el.parentNode !== $("tools")) $("tools").append(CARD.el);
+    return;
+  }
   if (CARD.i < 0) return box.insertBefore(CARD.el, box.querySelector(`.line[data-i="${Math.min(CARD.at, segs().length)}"]`));
   const row = box.querySelector(`.line[data-i="${CARD.i}"]`);
   if (row) row.after(CARD.el); else closeCard();

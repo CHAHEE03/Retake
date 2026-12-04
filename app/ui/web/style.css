@@ -687,7 +687,9 @@ kbd + kbd { margin-left: 2px; }
 .search { display: flex; align-items: center; gap: 2px; width: 150px; padding: 0 4px 0 8px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--bg); color: var(--muted); cursor: text; transition: width .15s, border-color .15s; }
 .search:focus-within, .search:has(input:not(:placeholder-shown)) { width: 260px; border-color: var(--accent); }
 .search > svg { width: 14px; height: 14px; flex: none; }
-.search input { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; outline: none; }
+.search input { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.panel-head > .search > svg { width: 15px; height: 15px; }
+.panel-head > .search .find-cnt { font-size: 11.5px; padding: 0 4px; }
 .search .find-cnt { min-width: 0; font-size: 11px; }
 .ib.xs { width: 22px; height: 22px; border-radius: 4px; }
 .ib.xs svg { width: 14px; height: 14px; }
@@ -966,7 +968,10 @@ kbd + kbd { margin-left: 2px; }
 .cd-foot > button.danger { color: #ff7a7a; }
 .cd-foot > button:disabled { opacity: .5; }
 /* 고치기 카드 · 감정 칸: 늘 대본의 그 줄 바로 아래 (타임라인·트랙에서 해도 대본에서 연다) */
-#lines .card { overflow: visible; transition: none; }
+#lines .card, #tools .card { overflow: visible; transition: none; }
+#tools .card { margin: 0; }
+#tools .card:hover { transform: none; box-shadow: none; }
+#lines .line.writing { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-bg); }
 #lines .card:hover { transform: none; box-shadow: none; }
 #lines > .dir-pop { position: static; width: auto; margin: 2px 12px 8px; padding: 10px 12px; border-color: #c9a86a; box-shadow: none; background: var(--panel-2); border-radius: 10px; }
 .p-script.doc #lines > .dir-pop { max-width: 760px; margin: 4px auto 10px; background: #fff; color: #1b1b1f; }
@@ -1108,9 +1113,8 @@ kbd + kbd { margin-left: 2px; }
 /* 화자를 골라 그 화자 줄만 보는 중 */
 .only-note { padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--accent-bg); color: var(--text); font-size: 12px; }
 /* 대본 머리: 좁아지면 검색 칸부터 줄어든다 */
-.panel-head > .search { flex: 0 1 150px; min-width: 72px; }
+.panel-head > .search { flex: 1 1 240px; max-width: 420px; min-width: 120px; height: 30px; padding: 0 4px 0 10px; margin: 0 auto 0 8px; }  /* 목록·대본 바로 옆, 남는 폭만큼 (버튼들은 오른쪽 끝) */
 .only-note[hidden] { display: none; }
-.panel-head > .search:focus-within, .panel-head > .search:has(input:not(:placeholder-shown)) { flex-basis: 260px; }
 .panel-head > #lineCount { flex: none; }
 
 /* 화자 트랙: 모든 화자를 넉넉한 줄로. 머리는 색 띠 · 이름 · 줄 수, 듣기(🔊)는 올렸을 때만 */
