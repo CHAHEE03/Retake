@@ -126,6 +126,21 @@ $("wizYes").onclick = () => wizAnswer(wzMap()[segs()[WZ.k].speaker]);
 $("wizNo").onclick = wizNo;
 $("wizAgain").onclick = () => playOnce(WZ.k);
 $("wizBack").onclick = wizBack;
+// 처음부터 다시: 답한 표시(s.ok)와 목소리 묶음 → 인물 짝만 지운다. 정한 인물과 바뀐 화자는 그대로
+$("wizReset").onclick = () => {
+  const n = segs().filter((s) => s.ok).length;
+  if (n && !confirm(`배역 맞추기를 처음부터 다시 할까요?
+
+답한 ${n}줄의 확인 표시가 지워지고 첫 줄부터 다시 물어요.
+정한 인물과 지금 화자는 그대로예요. (Ctrl+Z로 되돌릴 수 있어요)`)) return;
+  snap();
+  for (const s of segs()) delete s.ok;
+  S.project.wiz = {};
+  WZ.n = 0;
+  rerenderAll();
+  setDirty(true);
+  wizShow();
+};
 
 // 떠 있는 동안 키는 여기서 먼저 받는다 (뒤 화면의 숫자키·Enter 와 겹치지 않게)
 addEventListener("keydown", (e) => {
