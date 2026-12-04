@@ -107,6 +107,7 @@ async function toolInsert(k, t, at) {
   rerenderAll();
   setDirty(true);
   const i = segs().indexOf(s);
+  if (kind) holdKind(i);  // 넣은 줄이 지금 줄이 되게 (Delete 가 옆 대사를 지우지 않게)
   if (s.text) { setActive(i); return toast(`${CARD_TITLE[k]}을(를) 넣었어요 · 눌러서 고치기 · Ctrl+Z 되돌리기`); }
   openCard(i);
   CARD.fresh = s;

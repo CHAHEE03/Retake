@@ -685,9 +685,16 @@ $("lines").addEventListener("click", (e) => {
   if (e.target.closest(".idx")) return toggleSel(i, e.shiftKey);
   if (e.target.isContentEditable) return;
   const ktxt = !isDocView() && segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
-  if (ktxt) { setActive(i); return startEdit(ktxt, i); }
+  if (ktxt) { holdKind(i); return startEdit(ktxt, i); }
+  if (segs()[i].kind) return holdKind(i);  // 장면·효과·음악·메모 줄은 재생하지 않고 그 줄을 고른다 (Delete 가 이 줄을 지우게)
   playLine(i);
 });
+// 장면·효과 같은 줄을 지금 줄로: 멈추고 그 시간으로. 멈춰 있는 동안은 tick 이 옆 대사로 옮기지 않는다
+function holdKind(i) {
+  video.pause();
+  video.currentTime = segs()[i].start;
+  setActive(i);
+}
 $("lines").addEventListener("dblclick", (e) => {
   const txt = e.target.closest(".txt");
   if (!txt) return;
@@ -961,8 +968,9 @@ function tick() {
       if (k === -1) { video.pause(); toast("그 화자 줄을 다 들었어요"); }
       else if (k != null) video.currentTime = t = segs()[k].start;
     }
-    const i = findIdx(t);
-    if (i !== S.active) setActive(i, !video.paused);
+    const i = findIdx(t), cur = segs()[S.active];
+    const held = video.paused && cur?.kind && Math.abs(t - cur.start) < 0.05;  // 고른 장면·효과 줄은 그대로 (holdKind)
+    if (i !== S.active && !held) setActive(i, !video.paused);
     $("tcNow").textContent = fmt(t);
     updateCaption(t);
     const pct = video.duration ? (t / video.duration) * 100 + "%" : "0%";
