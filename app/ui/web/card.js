@@ -392,6 +392,7 @@ function openCard(i, t = 0, o = {}) {
     if (kind === "scene") { put("when", v.when); put("mood", v.mood); put("desc", v.desc.trim().replace(/^\((.*)\)$/s, "$1")); }
     if (kind === "music" && !stop) put("bgm", v.bgm);
     if (!kind) S.project.speakers[v.speaker] ??= "화자1";
+    const added = isNew || CARD.fresh === s;  // 넣기로 끌어다 놓아 먼저 생긴 줄도 새 줄 (배역 맞추기가 누구인지 묻게)
     closeCard();
     if (S.undo.at(-1) === JSON.stringify(S.project)) { S.undo.pop(); renderUndo(); return; }  // 바뀐 게 없으면 되돌리기에 안 남긴다
     renderSpeakers();
@@ -399,7 +400,7 @@ function openCard(i, t = 0, o = {}) {
     renderScrubSegs();
     setActive(idx, isNew);
     setDirty(true);
-    if (isNew && !kind && wzOn()) return wizShow(idx);  // 배역 맞추기 중이면 넣은 줄이 누구인지 바로 묻는다
+    if (added && !kind && wzOn()) return wizShow(idx);  // 배역 맞추기 중이면 넣은 줄이 누구인지 바로 묻는다
     if (isNew && !kind) toast(`${fmt(CARD.t)}에 대사를 넣었어요 · 끝 시간은 타임라인에서 맞출 수 있어요`);
   }
 

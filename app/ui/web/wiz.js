@@ -3,14 +3,14 @@
    - 기계가 나눈 화자(목소리 묶음)를 처음 들으면 "누구인가요?" → 이름 적기 / 이미 정한 인물
    - 그 뒤 같은 묶음 줄은 "기훈인가요?" → 예(Enter) / 아니요(N) / 인물 버튼을 눌러 바로 다른 인물
    답한 줄은 s.ok, 묶음 → 인물은 S.project.wiz, 인물 순서(숫자키 1, 2…)는 S.project.order */
-const WZ = { k: -1, ask: false, n: 0 };
+const WZ = { k: -1, ask: false, marks: [] };  // marks: 답할 때마다 남긴 되돌리기 칸 (Backspace 가 답만 되돌리게)
 const wzMap = () => (S.project.wiz ??= {});
 const wzOn = () => !$("wiz").hidden;
 
 function wizStart() {
   if (!segs().some((s) => !s.kind)) return toast("대사 줄이 없어요");
   S.project.order ??= [];
-  WZ.n = 0;
+  WZ.marks = [];
   WZ.k = -1;
   $("wiz").hidden = false;
   $("editor").classList.add("wiz-on");
@@ -29,9 +29,11 @@ function wizStop() {
 
 // t: 이 줄을 묻는다 (방금 넣은 줄). 없으면 아직 안 답한 첫 줄
 // quiet: 대본·타임라인에서 고친 걸 칸에 다시 그리기만 (재생 · 포커스 · 쓰던 이름 그대로)
-// re: 이미 답한 줄을 다시 맞추기 (대본에서 그 줄의 화자를 눌렀을 때)
+// re: 이미 답한 줄을 다시 맞추기 (대본에서 그 줄의 화자를 눌렀을 때). 아직 안 답한 줄이면 그 줄로 건너가 평소처럼 묻는다
 function wizShow(t, quiet, re) {
   const k = t ?? segs().findIndex((s) => !s.kind && !s.ok);
+  if (!quiet) WZ.jump = !!re && k >= 0 && !segs()[k].ok;
+  if (WZ.jump) re = false;
   if (k < 0) return wizDone(quiet);
   if (!quiet || segs()[k] !== WZ.seg) WZ.no = false;  // 다른 줄로 넘어가면 "아니요" 상태는 풀린다
   if (!quiet) WZ.editSeg = null;
@@ -44,7 +46,8 @@ function wizShow(t, quiet, re) {
   // 기계가 2 2 2 로 붙인 이어진 줄은 첫 줄을 1로 고치면 뒤 줄도 1인 경우가 많다
   const prev = segs().slice(0, k).reverse().find((x) => !x.kind);
   const run = prev?.ok && (prev.vc ?? prev.speaker) === (s.vc ?? s.speaker) && prev.speaker in sp ? prev.speaker : null;
-  const to = (WZ.guess = WZ.re ? s.speaker : run ?? wzMap()[s.speaker]);
+  // 짐작: 다시 맞추기면 지금 화자, 아니면 이어진 줄 → 목소리 묶음의 답 → 이미 정한 인물로 바뀌어 있으면 그 인물
+  const to = (WZ.guess = WZ.re ? s.speaker : run ?? wzMap()[s.speaker] ?? ((S.project.order || []).includes(s.speaker) ? s.speaker : undefined));
   $("wizProg").textContent = `${all.filter((x) => x.ok).length + 1} / ${all.length}`;
   // 지금 줄만 크게 (앞뒤 흐름은 아래 대본에서 보인다)
   const ctx = $("wizCtx"), ls = segs().map((x, j) => j).filter((j) => !segs()[j].kind), at = ls.indexOf(k);
@@ -62,13 +65,14 @@ function wizShow(t, quiet, re) {
     li.append(c, t);
     ctx.append(li);
   }
-  WZ.ask = (t != null && !WZ.re) || WZ.no || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
+  const added = t != null && !WZ.re && !WZ.jump;  // 넣기로 막 넣은 줄
+  WZ.ask = added || WZ.no || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
   // 이름은 글씨 대신 대본·타임라인과 같은 색 배역 표시로
   const chip = (id) => { const c = document.createElement("span"); c.className = "chip"; setChip(c, id); if (castOf(id).gender) c.append(` · ${castOf(id).gender}`); return c; };
   const q = $("wizQ");
   q.textContent = "";
   if (WZ.re && !WZ.no) q.append("다시 맞추기 · ", chip(to), " 맞나요?");
-  else if (t != null && !WZ.re) q.append("넣은 대사예요. 누구인가요?");
+  else if (added) q.append("넣은 대사예요. 누구인가요?");
   else if (WZ.no) q.append("그럼 누구인가요?");
   else if (WZ.ask) q.append(chip(s.speaker), " 처음 듣는 목소리예요. 누구인가요?");
   else q.append(chip(to), " 인가요?");
@@ -171,7 +175,7 @@ function wizAnswer(to) {
   s.speaker = to;
   s.ok = 1;
   delete s.unsure;
-  WZ.n++;
+  WZ.marks.push(S.undo.at(-1));
   rerenderAll();
   setDirty(true);
   wizShow();
@@ -183,9 +187,12 @@ function wizNo() {
   wizRender();
 }
 
+// 바로 앞 답만 되돌린다. 그 뒤에 다른 걸 고쳤으면 (Ctrl+Z 로 이미 되돌렸거나) 엉뚱한 걸 되돌리지 않게 멈춘다
 function wizBack() {
-  if (!WZ.n) return toast("이번에 답한 줄이 없어요");
-  WZ.n--;
+  while (WZ.marks.length && !S.undo.includes(WZ.marks.at(-1))) WZ.marks.pop();  // Ctrl+Z 로 이미 되돌린 답
+  if (!WZ.marks.length) return toast("이번에 답한 줄이 없어요");
+  if (WZ.marks.at(-1) !== S.undo.at(-1)) return toast("답한 뒤에 다른 걸 고쳤어요 · Ctrl+Z 로 하나씩 되돌려 주세요");
+  WZ.marks.pop();
   undo();
   wizShow();
 }
@@ -206,7 +213,7 @@ $("wizReset").onclick = () => {
   snap();
   for (const s of segs()) delete s.ok;
   S.project.wiz = {};
-  WZ.n = 0;
+  WZ.marks = [];
   rerenderAll();
   setDirty(true);
   wizShow();
