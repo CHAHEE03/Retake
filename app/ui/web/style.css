@@ -1023,7 +1023,6 @@ kbd + kbd { margin-left: 2px; }
 .tk-head { display: flex; align-items: center; gap: 4px; padding: 0 6px; min-width: 0; border-left: 3px solid var(--c, transparent); background: var(--panel-2); }
 .tk-head .num { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 5px; background: color-mix(in srgb, var(--c) 28%, transparent); font: 600 11px var(--mono); cursor: grab; }
 .tk-head .nm { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--text); font: 560 12px inherit; font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
-.tk-head input.nm:focus { outline: none; background: rgba(0,0,0,.3); }
 .tk-head .nm.muted { color: var(--muted); font-weight: 450; }
 .tk-head button:not(.nm) { flex: none; border: 0; background: none; color: var(--muted); font-size: 11px; height: 22px; padding: 0 4px; border-radius: 4px; cursor: pointer; font-family: inherit; }
 .tk-head button:not(.nm):hover { color: var(--text); background: var(--raise); }

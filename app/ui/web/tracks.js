@@ -58,24 +58,10 @@ function tkSpkHead(head, id, row) {
   num.className = "num";
   num.textContent = k < 9 ? k + 1 : "·";
   num.title = "숫자키로 고른 줄을 이 화자로";
-  const name = document.createElement("input");
+  const name = document.createElement("span");  // 이름은 배역 칸에서만 바꾼다
   name.className = "nm";
-  name.value = spkName(id);
-  name.spellcheck = false;
-  name.onfocus = () => snap();
-  name.oninput = () => {
-    S.project.speakers[id] = name.value.trim() || spkDefault(id);
-    document.querySelectorAll(`[data-spk="${id}"]`).forEach((el) => (el.textContent = spkName(id)));
-    setDirty(true);
-  };
-  name.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") name.blur(); };
-  // 한 번 누르면 화자 고르기, 두 번 누르면 이름 고치기
-  name.readOnly = true;
-  name.title = "두 번 눌러 이름 바꾸기";
-  name.onmousedown = (e) => { if (name.readOnly) e.preventDefault(); };
-  name.ondblclick = () => { name.readOnly = false; name.focus(); name.select(); };
-  name.onblur = () => { name.readOnly = true; };
-  name.onchange = () => renderSpeakers();
+  name.dataset.spk = id;
+  name.textContent = spkName(id);
   const say = document.createElement("button");
   say.className = "say";
   say.textContent = "🔊";
