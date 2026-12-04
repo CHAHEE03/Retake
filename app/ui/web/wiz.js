@@ -31,7 +31,12 @@ function wizShow(t) {
   const k = t ?? segs().findIndex((s) => !s.kind && !s.ok);
   if (k < 0) { wizStop(); return toast("모든 줄의 배역을 맞췄어요"); }
   WZ.k = k;
-  const s = segs()[k], to = wzMap()[s.speaker], all = segs().filter((x) => !x.kind);
+  const s = segs()[k], all = segs().filter((x) => !x.kind), sp = S.project.speakers;
+  // 바로 앞 대사가 같은 목소리 묶음(vc: 답하기 전 화자)이고 이미 답했으면 그 답을 짐작으로:
+  // 기계가 2 2 2 로 붙인 이어진 줄은 첫 줄을 1로 고치면 뒤 줄도 1인 경우가 많다
+  const prev = segs().slice(0, k).reverse().find((x) => !x.kind);
+  const run = prev?.ok && (prev.vc ?? prev.speaker) === (s.vc ?? s.speaker) && prev.speaker in sp ? prev.speaker : null;
+  const to = (WZ.guess = run ?? wzMap()[s.speaker]);
   $("wizProg").textContent = `${all.filter((x) => x.ok).length + 1} / ${all.length}`;
   // 지금 줄만 크게 (앞뒤 흐름은 아래 대본에서 보인다)
   const ctx = $("wizCtx"), ls = segs().map((x, j) => j).filter((j) => !segs()[j].kind), at = ls.indexOf(k);
@@ -105,6 +110,7 @@ function wizAnswer(to) {
     to = id;
   }
   if (first) map[s.speaker] = to;
+  s.vc ??= s.speaker;  // 기계가 붙였던 화자 (이어진 줄 짐작에 쓴다)
   s.speaker = to;
   s.ok = 1;
   delete s.unsure;
@@ -129,7 +135,7 @@ function wizBack() {
 
 $("btnWiz").onclick = wizStart;
 $("wizClose").onclick = wizStop;
-$("wizYes").onclick = () => wizAnswer(wzMap()[segs()[WZ.k].speaker]);
+$("wizYes").onclick = () => wizAnswer(WZ.guess);
 $("wizNo").onclick = wizNo;
 $("wizAgain").onclick = () => playOnce(WZ.k);
 $("wizBack").onclick = wizBack;
