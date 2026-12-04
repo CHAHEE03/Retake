@@ -1073,7 +1073,6 @@ kbd + kbd { margin-left: 2px; }
 .editor.wiz-on .line:not(.ok) .chip { opacity: .45; }
 .editor.wiz-on .line.ok .chip::after { content: "✓"; margin-left: 2px; font-size: 11px; }
 .wiz-pick .g { margin-left: 6px; padding: 0 5px; border-radius: 4px; color: var(--muted); font-size: 11px; }
-.wiz-pick .g:hover { color: var(--text); background: var(--raise); }
 .wiz-keys { color: var(--muted); font-size: 12px; align-self: center; }
 .wiz-q .chip { height: 30px; padding: 0 12px 0 10px; border-radius: 15px; font-size: 17px; vertical-align: 2px; }
 .wiz-q .chip::before { width: 9px; height: 9px; }
