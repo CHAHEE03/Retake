@@ -50,14 +50,17 @@ $("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
   b.innerHTML = `<span class="ic">+</span><span class="nm">새 화자</span><span class="ds">이름·성별 정해 만들기</span>`;
   return b;
 })());
-// 넣기 탭 빈 곳 오른쪽: 각 버튼 간단 설명 (버튼과 같은 색 이름 + 설명)
-$("toolKinds").append(...[...CARD_KINDS, ["dir"], ["new"]].flatMap(([k]) => {
-  const nm = document.createElement("kbd"), ds = document.createElement("i");
-  if (k === "new") { nm.textContent = "새 화자"; ds.textContent = "이름·성별 정해 만들기 · 끌어 놓으면 새 화자 대사"; return [nm, ds]; }
-  nm.textContent = CARD_TITLE[k];
-  nm.style.color = KIND_LOOK[k][0];
-  ds.textContent = KIND_LOOK[k][2];
-  return [nm, ds];
+// 넣기 탭 기본 상태: 버튼 바로 밑에 같은 폭으로 그 버튼 설명 (버튼과 같은 순서·같은 줄바꿈)
+const TOOL_DESC = { "": ["말하는 대사", "화자 트랙에 놓으면 그 화자로"], scene: ["장소·시간이 바뀌는 곳", "대본에 # 제목으로 나와요"],
+  effect: ["효과음·상황", "대본에 E. 로 나와요"], music: ["배경 음악 파일", "끝(■)은 막대를 끌어 맞춰요"], memo: ["나만 보는 메모", "대본에 * 로 나와요"],
+  dir: ["(웃으며) 같은 감정·지문", "대사 위에 놓으면 골라 붙여요"], new: ["이름·성별 정해 만들기", "끌어 놓으면 새 화자 대사로"] };
+$("toolDesc").append(...[...CARD_KINDS.map(([k]) => k), "dir", "new"].map((k) => {
+  const d = document.createElement("div"), [a, b] = TOOL_DESC[k];
+  d.style.setProperty("--c", KIND_LOOK[k]?.[0] || "#9aa0aa");
+  d.innerHTML = "<b></b><span></span>";
+  d.firstChild.textContent = a;
+  d.lastChild.textContent = b;
+  return d;
 }));
 let toolDrag = null;
 // spk: 그 화자의 대사로 ("new" 면 새 화자) · tap: 끌지 않고 눌렀을 때 (없으면 재생 위치에 넣기, null 이면 아무것도)
