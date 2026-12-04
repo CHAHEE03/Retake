@@ -1116,8 +1116,7 @@ kbd + kbd { margin-left: 2px; }
 .tool-idle kbd { display: inline-block; min-width: 64px; margin-right: 8px; padding: 1px 6px; border-radius: 5px; background: var(--raise, #2a2a30); color: var(--text-2); font: 600 11px inherit; font-family: inherit; text-align: center; }
 .tool-idle span kbd + kbd, .tool-idle span > kbd:not(:first-child) { min-width: 0; margin: 0 2px; }
 #tools:has(> .card, > .dir-pop:not([hidden])) .tool-idle { display: none; }
-#tools:has(> .card, > .dir-pop:not([hidden])) .tool-items { display: flex; flex-wrap: wrap; gap: 6px; }
-#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add { grid-template-columns: 22px auto; grid-template-rows: auto; column-gap: 6px; padding: 4px 10px 4px 5px; }
+#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add { grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: auto; column-gap: 6px; padding: 4px 8px 4px 5px; }  /* 작아져도 7칸으로 좌우를 꽉 채운다 */
 #tools:has(> .card, > .dir-pop:not([hidden])) .tool-add .ic { grid-row: auto; width: 22px; height: 22px; }
 #tools:has(> .card, > .dir-pop:not([hidden])) .tool-add .ds { display: none; }
 #spkNew { margin: 0; } #spkNew:hover { transform: none; box-shadow: none; }
