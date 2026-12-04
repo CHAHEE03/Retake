@@ -225,6 +225,7 @@ tlCv.addEventListener("pointerup", (e) => {
   if (d.range) return;
   if (d.pan) { tlCv.style.cursor = "grab"; if (!d.moved) tlSeek(e); return; }
   if (d.body && !d.moved) {  // 블록 클릭: 그 줄 선택 + 누른 자리로 재생 위치 (Ctrl·Shift로 더 고를 때는 그대로)
+    if (wzOn() && !d.add && !segs()[d.i].kind) return wizShow(d.i, false, true);  // 배역 맞추기 중: 박스를 누르면 그 줄 다시 맞추기
     if (!d.add) { S.sel.clear(); tlSeek(e); }
     toggleSel(d.i);
     document.querySelector(`.line[data-i="${d.i}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
