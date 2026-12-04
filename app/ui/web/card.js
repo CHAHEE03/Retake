@@ -126,6 +126,10 @@ async function toolInsert(k, t, at, spk) {
   if (!k && spk === "new") spk = newSpeaker();
   const a = segs(), id = Math.max(-1, ...a.map((x) => x.id)) + 1, kind = k === "stop" ? "music" : k;
   at = Math.min(at, a.length);
+  if (k === "scene") {  // 장면은 그 대사 위에서 시작한다: 말하는 중인 대사 한가운데면 그 대사 앞으로 (뒤로 가면 다음 대사에 붙는다)
+    const j = a.findIndex((x) => !x.kind && x.start <= t && t < x.end);
+    if (j >= 0 && j < at) { at = j; t = a[j].start; }
+  }
   let s;
   if (kind) s = { id, kind, start: t, end: t, text: k === "stop" ? "■" : baseName(bgm).replace(/\.[^.]+$/, ""), ...(bgm ? { bgm } : {}) };
   else {
@@ -189,7 +193,7 @@ function toolDropAt(e, k = "") {
     return last ? { t: a.at(-1)?.end ?? 0, at: a.length, row: last, below: true } : null;
   }
   const j = +row.dataset.i, r = row.getBoundingClientRect();
-  if (e.clientY > r.top + r.height / 2) return { t: a[j].end, at: j + 1, row, below: true };
+  if (e.clientY > r.top + r.height / 2 && k !== "scene") return { t: a[j].end, at: j + 1, row, below: true };
   return { t: Math.min(a[j].start, a[j - 1]?.end ?? a[j].start), at: j, row };
 }
 
