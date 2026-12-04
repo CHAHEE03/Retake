@@ -205,7 +205,7 @@ function openCard(i, t = 0, o = {}) {
   const isNew = i < 0, a = segs(), seg = a[i], doc = true;  // 늘 같은 모양의 뜨는 창 (예전엔 목록 보기에서 한 줄짜리)
   const at = isNew ? o.at ?? draftAt(t) : i;
   const prev = a.slice(0, at).findLast((s) => !s.kind), next = a.slice(isNew ? at : at + 1).find((s) => !s.kind);
-  const ids = Object.keys(S.project.speakers).sort((x, y) => spkNum(x) - spkNum(y));
+  const ids = spkIds();  // 번호 = 숫자키 순서 (대사 많은 순)
   // 고치는 값들. 완료를 눌러야 줄에 들어간다
   const v = isNew
     ? { kind: o.kind || "", text: "", speaker: prev?.speaker || next?.speaker || ids[0] || "SPEAKER_0", dir: "", when: "", mood: [], desc: "", bgm: "" }
@@ -244,7 +244,8 @@ function openCard(i, t = 0, o = {}) {
     // 종류마다 필요한 칸
     const row = (...kids) => { const r = mk("div", "cd-row"); r.append(...kids); card.append(r); return r; };
     if (v.kind === "") {
-      row(speakerSel(), mainInput());  // 감정은 붙은 (지문)을 누르거나 넣기 탭 감정으로
+      row(speakerSel());
+      row(mainInput());  // 감정은 붙은 (지문)을 누르거나 넣기 탭 감정으로
       const c = mk("div", "chips cd-chips");  // 대사 없는 소리: 누르면 "(기침)" 대사로 바로
       c.append(mk("span", "cd-label", "소리"));
       for (const x of SOUND_LINES) c.append(btn(x, () => { v.text = `(${x})`; commit(); }));
@@ -291,14 +292,16 @@ function openCard(i, t = 0, o = {}) {
     foot.append(mk("span", "grow"), btn("취소", closeCard), btn(isNew ? "넣기 (Enter)" : "완료 (Enter)", commit, "ok"));
     card.append(foot);
   };
+  // 화자: 펼치는 목록 대신 색 버튼을 다 펼쳐 둔다 (눈에 바로 보이게). Alt+1~9 도 된다
   function speakerSel() {
-    const sel = mk("select", "cd-spk");
-    sel.title = "화자 (Alt+1~9)";
-    sel.replaceChildren(...(ids.length ? ids : ["SPEAKER_0"]).map((id, n) => new Option(`${n < 9 ? n + 1 + " " : ""}${spkName(id)}`, id)));
-    sel.value = v.speaker;
-    sel.style.setProperty("--c", color(v.speaker));
-    sel.onchange = () => { v.speaker = sel.value; sel.style.setProperty("--c", color(v.speaker)); card.querySelector(".cd-main")?.focus(); };
-    return sel;
+    const box = mk("span", "chips cd-spks");
+    box.title = "화자 (Alt+1~9)";
+    (ids.length ? ids : ["SPEAKER_0"]).forEach((id, n) => {
+      const b = btn(`${n < 9 ? n + 1 + " " : ""}${spkName(id)}`, () => { v.speaker = id; draw(); focusMain(); }, id === v.speaker ? "on" : "");
+      b.style.setProperty("--c", color(id));
+      box.append(b);
+    });
+    return box;
   }
   function mainInput() {
     const inp = mk("input", "cd-main");
@@ -407,7 +410,7 @@ function openCard(i, t = 0, o = {}) {
     else if (e.altKey && /^Digit[1-9]$/.test(e.code) && !v.kind) {
       e.preventDefault();
       const id = ids[+e.code.slice(5) - 1];
-      if (id) { v.speaker = id; const s = card.querySelector(".cd-spk"); s.value = id; s.style.setProperty("--c", color(id)); }
+      if (id) { v.speaker = id; draw(); focusMain(); }
     }
   };
   CARD.el = card;

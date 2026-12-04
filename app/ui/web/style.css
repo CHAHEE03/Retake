@@ -955,8 +955,8 @@ kbd + kbd { margin-left: 2px; }
 .card input:focus { border-color: var(--accent); }
 .card .cd-main { flex: 1; font-size: 14px; }
 .card .cd-add { width: 130px; height: 26px; border-radius: 99px; font-size: 12px; }
-.card .cd-spk { flex: none; max-width: 130px; height: 30px; padding: 0 8px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
-  background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--text); font: inherit; font-size: 12.5px; }
+.card .chips.cd-spks button { border-color: color-mix(in srgb, var(--c) 55%, transparent); color: var(--text); font-weight: 560; }
+.card .chips.cd-spks button.on { background: var(--c); border-color: var(--c); color: #111; }
 .card .chips { align-items: center; }
 .card .cd-more { border-style: dashed; }
 .cd-file { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -980,10 +980,8 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .card { max-width: 760px; margin: 8px auto; background: #fff; border-color: #b9c9ff; color: #1b1b1f; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
 .p-script.doc .card input { background: #fff; color: #1b1b1f; border-color: #d4d4da; }
 .p-script.doc .card input:focus { border-color: var(--accent); }
-.p-script.doc .card .cd-spk { color: #1b1b1f; }
-/* 펼친 화자 목록: 대본 보기(흰 화면)에서 어두운 목록에 어두운 글씨가 되어 안 보이던 것 */
-.card .cd-spk option { background: #242428; color: #ececef; }
-.p-script.doc .card .cd-spk option { background: #fff; color: #1b1b1f; }
+.p-script.doc .card .chips.cd-spks button { color: #1b1b1f; }
+.p-script.doc .card .chips.cd-spks button.on { color: #111; }
 .p-script.doc .cd-label, .p-script.doc .cd-file { color: #7a7a85; }
 .p-script.doc .card .chips button { color: #555; border-color: #ccc; }
 .p-script.doc .card .chips button.on { color: #fff; border-color: var(--accent); }
