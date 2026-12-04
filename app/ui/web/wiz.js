@@ -12,11 +12,13 @@ function wizStart() {
   S.project.order ??= [];
   WZ.n = 0;
   $("wiz").hidden = false;
+  $("editor").classList.add("wiz-on");
   wizShow();
 }
 
 function wizStop() {
   $("wiz").hidden = true;
+  $("editor").classList.remove("wiz-on");
   video.pause();
   // 다 옮겨져 빈 목소리 묶음은 지운다
   const sp = S.project.speakers, o = S.project.order || [];
@@ -30,7 +32,17 @@ function wizShow() {
   WZ.k = k;
   const s = segs()[k], to = wzMap()[s.speaker], all = segs().filter((x) => !x.kind);
   $("wizProg").textContent = `${all.filter((x) => x.ok).length + 1} / ${all.length}`;
-  $("wizLine").textContent = s.text;
+  // 앞뒤 대사도 흐리게 보여 준다 (대화 흐름을 보면 누가 말하는지 알기 쉽다)
+  const ctx = $("wizCtx"), ls = segs().map((x, j) => j).filter((j) => !segs()[j].kind), at = ls.indexOf(k);
+  ctx.textContent = "";
+  for (const j of ls.slice(Math.max(0, at - 2), at + 3)) {
+    const li = document.createElement("li"), c = document.createElement("span"), x = segs()[j];
+    li.className = j === k ? "cur" : "";
+    c.className = "chip";
+    if (x.ok) setChip(c, x.speaker); else c.textContent = "";
+    li.append(c, x.text);
+    ctx.append(li);
+  }
   WZ.ask = !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
   $("wizQ").textContent = WZ.ask ? "처음 듣는 목소리예요. 누구인가요?" : `${spkName(to)}인가요?`;
   wizRender();
@@ -48,7 +60,10 @@ function wizRender() {
     b.className = "btn sm";
     b.style.setProperty("--c", color(id));
     b.innerHTML = `<kbd>${i < 9 ? i + 1 : ""}</kbd>`;
-    b.append(spkName(id));
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = segs().filter((x) => x.ok && x.speaker === id).length + "줄";
+    b.append(spkName(id), n);
     b.onclick = () => wizAnswer(id);
     box.append(b);
   });

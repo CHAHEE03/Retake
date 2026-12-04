@@ -333,6 +333,18 @@
     <div class="cols"><span>#</span><span>시간</span><span>화자</span><span>대사<em>클릭 재생 · 더블클릭 수정 · 대사에 / 를 넣으면 호흡 표시</em></span></div>
     <div class="lines" id="lines"></div>
   </section>
+  <!-- 배역 맞추기 (wiz.js): 켜면 대본 자리를 이 칸이 쓰고, 배역 칸은 숨겨 영상을 키운다 -->
+  <section class="panel wiz" id="wiz" hidden>
+    <header class="panel-head"><span>배역 맞추기</span><span class="wiz-prog" id="wizProg"></span><button class="btn ghost sm" id="wizClose" title="다음에 이어서 할 수 있어요">끝내기 <kbd>Esc</kbd></button></header>
+    <div class="wiz-body">
+      <ol class="wiz-ctx" id="wizCtx"></ol>
+      <h3 class="wiz-q" id="wizQ"></h3>
+      <div class="wiz-yn" id="wizYN"><button class="btn primary" id="wizYes">예 <kbd>Enter</kbd></button><button class="btn" id="wizNo">아니요 <kbd>N</kbd></button></div>
+      <div id="wizAsk"><input id="wizName" placeholder="새 인물 이름 적고 Enter" spellcheck="false"></div>
+      <div class="wiz-pick" id="wizPick"></div>
+      <footer class="wiz-foot"><button class="btn ghost sm" id="wizAgain">다시 듣기 <kbd>Space</kbd></button><button class="btn ghost sm" id="wizBack">이전 줄 <kbd>←</kbd></button></footer>
+    </div>
+  </section>
 </main>
 
 <div class="status" id="status">
@@ -377,17 +389,6 @@
 </div>
 
 <!-- 배역 나누기 -->
-<!-- 배역 맞추기 (wiz.js): 영상과 대본이 보이게 모달이 아닌 떠 있는 칸 -->
-<section class="wiz" id="wiz" hidden>
-  <header class="wiz-top"><b>배역 맞추기</b><span class="wiz-prog" id="wizProg"></span><button class="ib" id="wizClose" title="멈추기 (Esc) · 다음에 이어서 할 수 있어요"><svg><use href="#i-x"/></svg></button></header>
-  <p class="wiz-line" id="wizLine"></p>
-  <h3 class="wiz-q" id="wizQ"></h3>
-  <div class="wiz-yn" id="wizYN"><button class="btn primary" id="wizYes">예 <kbd>Enter</kbd></button><button class="btn" id="wizNo">아니요 <kbd>N</kbd></button></div>
-  <div id="wizAsk"><input id="wizName" placeholder="새 인물 이름 적고 Enter" spellcheck="false"></div>
-  <div class="wiz-pick" id="wizPick"></div>
-  <footer class="wiz-foot"><button class="btn ghost sm" id="wizAgain">다시 듣기 <kbd>Space</kbd></button><button class="btn ghost sm" id="wizBack">이전 줄 <kbd>←</kbd></button></footer>
-</section>
-
 <div class="modal" id="castDlg" hidden>
   <section class="cast-card">
     <header class="dlg-head"><h2>배역 나누기</h2><button class="ib" id="castClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
