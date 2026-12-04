@@ -1033,10 +1033,10 @@ kbd + kbd { margin-left: 2px; }
 .tk-head { cursor: pointer; }
 
 /* 배역 맞추기 (wiz.js): 켜면 대본·배역 칸 대신 */
-/* 오른쪽 위에 질문, 그 아래는 원래 대본 (지금 줄로 따라 내려간다). 왼쪽은 배역 칸을 숨겨 영상을 크게 */
-.editor.wiz-on { grid-template-rows: auto 1fr; grid-template-areas: "player wiz" "player script"; }
+/* 왼쪽 아래(배역 칸 자리)에 질문 — 영상 바로 밑이라 보면서 답한다. 오른쪽은 대본 전체 (지금 줄로 따라 내려간다) */
+.editor.wiz-on { grid-template-areas: "player script" "wiz script"; }
 .editor.wiz-on .p-speakers { display: none; }
-.wiz { grid-area: wiz; }
+.wiz { grid-area: wiz; max-height: 58vh; overflow: auto; }
 .wiz-prog { flex: 1; text-align: right; font: 500 12px var(--mono); }
 .wiz-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
 .wiz-ctx { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -1059,6 +1059,7 @@ kbd + kbd { margin-left: 2px; }
 .wiz-ctx .txt:hover { background: rgba(255,255,255,.04); }
 .wiz-ctx .txt[contenteditable="true"] { background: rgba(0,0,0,.3); box-shadow: 0 0 0 1px var(--accent); }
 /* 배역 맞추기 중 대본: 시간 · 화자 · 대사와 "+ 대사"만. 확인한 줄은 ✓, 아직인 줄은 화자를 흐리게 */
+.editor.wiz-on .line .body { padding-right: 0; }  /* 줄 버튼(.acts)을 숨기니 그 자리도 비우지 않는다 */
 .editor.wiz-on .p-script :is(#viewSeg, #btnUnsure, .search, #btnAsr, #btnAutoShot, .bulkbar, .cols, .acts, .shots, .line[class*=" k-"]) { display: none !important; }
 .editor.wiz-on .line:not(.ok) .chip { opacity: .45; }
 .editor.wiz-on .line.ok .chip::after { content: "✓"; margin-left: 2px; font-size: 11px; }
