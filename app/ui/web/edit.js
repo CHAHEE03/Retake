@@ -363,8 +363,8 @@ function toggleSel(i, range) {
   }
   renderBulk();
 }
-/* ── 다시 인식 고르기: 상단 "다시 인식" → 고른 줄이 있으면 바로, 없으면 고르기 모드 ──
-   대본에서 줄을 누르면 고르기(Shift 범위), 타임라인 빈 곳을 끌면 그 시간에 걸친 줄을 고른다 (timeline.js) */
+/* ── 다시 인식 고르기: 도구 메뉴 "다시 인식" → 고른 줄이 있으면 바로, 없으면 고르기 모드 ──
+   대본에서 줄을 누르면 고르기(Shift 범위), 타임라인·화자 트랙을 끌면 그 시간에 걸친 줄을 고른다 (timeline.js · tracks.js) */
 const REDO = { on: false };
 function redoStart() {
   if (!S.project) return;
@@ -377,7 +377,6 @@ function redoEnd() {
   REDO.on = false;
   $("redoHint").hidden = true;
 }
-$("btnAsr").onclick = redoStart;
 $("redoCancel").onclick = () => { redoEnd(); clearSel(); };
 $("redoGo").onclick = () => $("bulkRedo").click();
 // 고르기 모드에선 대본 줄을 누르면 재생 대신 고르기

@@ -259,6 +259,11 @@ function tkStartDrag(i, e) {
 
 $("tracks").addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || e.target.tagName !== "CANVAS") return;
+  if (REDO.on) {  // 다시 인식 고르기: 조각 위든 빈 곳이든 끌면 그 시간에 걸친 줄을 고른다
+    e.target.setPointerCapture(e.pointerId);
+    TK.drag = { range: true, t0: tlTime(e) };
+    return selectTime(TK.drag.t0, TK.drag.t0);
+  }
   const row = e.target.parentElement, i = tkHit(row, e);
   if (i < 0) return;
   e.target.setPointerCapture(e.pointerId);
@@ -276,6 +281,7 @@ $("tracks").addEventListener("dblclick", (e) => {
 addEventListener("pointermove", (e) => {
   const d = TK.drag;
   if (!d) return;
+  if (d.range) return selectTime(d.t0, tlTime(e));
   d.x = e.clientX; d.y = e.clientY;
   if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
   if (!d.moved) {
@@ -293,6 +299,7 @@ addEventListener("pointerup", (e) => {
   const d = TK.drag;
   if (!d) return;
   TK.drag = null;
+  if (d.range) return;
   $("tkGhost").hidden = true;
   if (d.moved) return d.over && tkDrop(d.ks, d.over.tk, e);
   // 누르기: 그 줄 고르고 재생 위치를 옮긴 뒤 화자 목록 (Ctrl·Shift: 더 고르기만)

@@ -38,8 +38,7 @@
   <nav class="actions">
     <button class="btn ghost" id="btnHome"><svg class="ico"><use href="#i-home"/></svg>홈</button>
     <button class="ib" id="btnSettings" title="설정 (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
-    <nav class="mbar" id="mbar"><button data-m="file">파일</button><button data-m="edit">편집</button><button data-m="play">재생</button><button data-m="help">도움말</button></nav>
-    <nav class="mbar"><button id="btnAsr" title="고른 줄이 있으면 바로, 없으면 대본에서 줄을 고르거나 타임라인 빈 곳을 끌어 구간을 골라요">다시 인식</button></nav>
+    <nav class="mbar" id="mbar"><button data-m="file">파일</button><button data-m="edit">편집</button><button data-m="play">재생</button><button data-m="tool">도구</button><button data-m="help">도움말</button></nav>
   </nav>
   <div class="doc" id="docTitle"></div>
   <nav class="actions">
@@ -392,7 +391,7 @@
 <!-- 배역 나누기 -->
 <!-- 다시 인식 고르기 (edit.js REDO) -->
 <div class="redo-hint" id="redoHint" hidden>
-  <span>다시 인식할 구간을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 영상 아래 타임라인에서 끌기</span>
+  <span>다시 인식할 구간을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 왼쪽 트랙에서 끌기</span>
   <button class="btn sm primary" id="redoGo" disabled>다시 인식</button><button class="btn sm ghost" id="redoCancel">취소 <kbd>Esc</kbd></button>
 </div>
 
