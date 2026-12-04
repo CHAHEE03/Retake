@@ -587,13 +587,11 @@ function remapScheme(sc, change) {
 }
 
 let castDraft = null, castTab = 0;
+// 배역 나누기: 위 알약 = 읽는 인원 구성, "몇 명이서 읽나요?" −/+ 를 바꾸면 바로 자동 배정, 사람마다 칸에 배역 카드 (끌어서 옮기기)
 function openCast() {
   const p = S.project;
   castDraft = structuredClone(p.schemes || []);
   castTab = 0;
-  for (const sel of [$("castMen"), $("castWomen")]) {
-    sel.innerHTML = Array.from({ length: 7 }, (_, n) => `<option value="${n}">${n}명</option>`).join("");
-  }
   $("castStyle").innerHTML = STYLES.map((st) => `<option value="${st}">${STYLE_NAMES[st]}</option>`).join("");
   $("castTitle").value = p.title || docName();
   renderCast();
@@ -605,13 +603,13 @@ function renderCast() {
   castDraft.forEach((sc, n) => {
     const b = document.createElement("button");
     b.className = "cast-tab" + (n === castTab ? " on" : "");
-    b.textContent = `${schemeName(sc)} · ${STYLE_NAMES[sc.style].split(" ")[0]}`;
+    b.textContent = `${sc.men + sc.women}명 · 남${sc.men} 여${sc.women}`;
     b.onclick = () => { castTab = n; renderCast(); };
     tabs.append(b);
   });
   const add = document.createElement("button");
   add.className = "cast-tab add";
-  add.textContent = castDraft.length ? "+ 구성 추가" : "+ 읽는 인원 구성 만들기";
+  add.textContent = castDraft.length ? "+ 다른 인원으로" : "+ 읽는 사람 정하기";
   add.onclick = () => {
     const style = STYLES.find((st) => !castDraft.some((sc) => sc.style === st)) || "ㄱ";
     const sc = { style, men: 2, women: 1, solo: false, assign: {} };
@@ -622,48 +620,80 @@ function renderCast() {
   };
   tabs.append(add);
   const sc = castDraft[castTab];
-  $("castBody").hidden = !sc;
+  $("castBody").hidden = $("castDel").hidden = $("castStyleBox").hidden = !sc;
   if (!sc) return;
-  $("castMen").value = String(sc.men);
-  $("castWomen").value = String(sc.women);
   $("castStyle").value = sc.style;
-  renderCastPrev();
+  renderCastCols();
 }
-function renderCastPrev() {
-  const sc = castDraft[castTab], rs = readersOf(sc);
-  const ul = $("castPrev");
-  ul.textContent = "";
-  for (const r of rs) {
-    const who = Object.keys(sc.assign).filter((k) => sc.assign[k] === r.code && S.project.speakers[k] !== undefined);
-    const li = document.createElement("li");
-    li.innerHTML = `<b></b><span class="who"></span><span class="n"></span>`;
-    li.querySelector("b").textContent = `${r.gender} - ${codeLabel(sc, r.code)}`;
-    li.querySelector(".who").textContent = who.map(spkName).join(", ") || "아직 없음";
-    li.querySelector(".n").textContent = `${who.reduce((t, k) => t + lineCount(k), 0)}줄`;
-    ul.append(li);
-  }
-  if (!rs.length) ul.innerHTML = '<li class="empty">읽는 사람 수를 고르면 기호가 생겨요</li>';
-  // 배역마다 직접 정하기
-  const pick = $("castPick");
-  pick.textContent = "";
+// 사람마다 칸 (+ 안 정함): 맡은 배역 카드 · 대사 양 막대 · 바로 주고받는 두 배역을 같은 사람이 맡으면 경고
+function renderCastCols() {
+  const sc = castDraft[castTab], rs = readersOf(sc), talk = exchanges();
+  $("castMenN").textContent = sc.men;
+  $("castWomenN").textContent = sc.women;
   const ids = Object.keys(S.project.speakers).filter((k) => lineCount(k)).sort((a, b) => lineCount(b) - lineCount(a));
-  for (const id of ids) {
-    const li = document.createElement("li");
-    li.innerHTML = `<span class="nm"></span><span class="n"></span><select></select>`;
-    li.querySelector(".nm").textContent = spkName(id) + (castOf(id).gender ? ` (${castOf(id).gender})` : "");
-    li.querySelector(".n").textContent = `${lineCount(id)}줄`;
-    const sel = li.querySelector("select");
-    sel.innerHTML = '<option value="">—</option>' + rs.map((r) => `<option value="${r.code}">${codeLabel(sc, r.code)} ${r.gender}</option>`).join("");
-    sel.value = sc.assign[id] || "";
-    sel.onchange = () => { if (sel.value) sc.assign[id] = sel.value; else delete sc.assign[id]; renderCastPrev(); };
-    pick.append(li);
+  const mine = (r) => ids.filter((k) => (r ? sc.assign[k] === r.code : !rs.some((x) => x.code === sc.assign[k])));
+  const sum = (ks) => ks.reduce((t, k) => t + lineCount(k), 0);
+  const max = Math.max(1, ...rs.map((r) => sum(mine(r))));
+  const box = $("castCols");
+  box.textContent = "";
+  for (const r of [...rs, null]) {
+    const who = mine(r), col = document.createElement("div");
+    col.className = "cast-col" + (r ? "" : " none");
+    col.innerHTML = `<div class="cc-head"><b></b><span class="g"></span><span class="n"></span></div>`;
+    col.querySelector("b").textContent = r ? codeLabel(sc, r.code) : "안 정함";
+    col.querySelector(".g").textContent = r ? r.gender : "";
+    col.querySelector(".n").textContent = `${sum(who)}줄`;
+    if (r) {
+      const bar = document.createElement("div");
+      bar.className = "cc-load";
+      bar.innerHTML = `<i style="width:${Math.round((sum(who) / max) * 100)}%"></i>`;
+      col.append(bar);
+    }
+    for (const id of who) {
+      const c = document.createElement("div");
+      c.className = "cc-card";
+      c.draggable = true;
+      c.style.setProperty("--c", color(id));
+      c.title = "끌어서 다른 사람에게";
+      c.innerHTML = `<span class="nm"></span><span class="g"></span><em></em>`;
+      c.querySelector(".nm").textContent = spkName(id);
+      c.querySelector(".g").textContent = castOf(id).gender || "";
+      c.querySelector("em").textContent = lineCount(id);
+      c.ondragstart = (e) => { e.dataTransfer.setData("text/cast", id); c.classList.add("lift"); };
+      c.ondragend = () => c.classList.remove("lift");
+      col.append(c);
+    }
+    if (!r && !who.length) col.insertAdjacentHTML("beforeend", `<div class="cc-empty">카드를 여기로 끌면 빼기</div>`);
+    const clash = r && who.flatMap((a, i) => who.slice(i + 1).filter((b) => talk(a, b)).map((b) => [a, b]))[0];
+    if (clash) {
+      const w = document.createElement("div");
+      w.className = "cc-warn";
+      w.textContent = `${spkName(clash[0])} · ${spkName(clash[1])}가 바로 주고받아요`;
+      col.append(w);
+    }
+    col.ondragover = (e) => { if (e.dataTransfer.types.includes("text/cast")) { e.preventDefault(); col.classList.add("over"); } };
+    col.ondragleave = () => col.classList.remove("over");
+    col.ondrop = (e) => {
+      const id = e.dataTransfer.getData("text/cast");
+      if (!id) return;
+      if (r) sc.assign[id] = r.code; else delete sc.assign[id];
+      renderCastCols();
+    };
+    box.append(col);
   }
 }
 
 $("btnCast").onclick = openCast;
 $("castClose").onclick = () => ($("castDlg").hidden = true);
-$("castMen").onchange = $("castWomen").onchange = () => {
-  remapScheme(castDraft[castTab], (sc) => { sc.men = +$("castMen").value; sc.women = +$("castWomen").value; });
+// 남 · 여 −/+ : 같은 성별의 몇 번째 사람이었는지로 기호를 옮기고 바로 다시 나눈다
+$("castQ").onclick = (e) => {
+  const b = e.target.closest("button[data-d]");
+  if (!b) return;
+  const sc = castDraft[castTab], g = b.closest("[data-g]").dataset.g;
+  const v = Math.max(0, Math.min(6, sc[g] + +b.dataset.d));
+  if (v === sc[g] || sc.men + sc.women - sc[g] + v > CODE_SETS[sc.style].length) return;
+  remapScheme(sc, (x) => { x[g] = v; });
+  if (sc.men + sc.women) autoScheme(sc);
   renderCast();
 };
 $("castStyle").onchange = () => {
@@ -673,12 +703,6 @@ $("castStyle").onchange = () => {
   }
   remapScheme(castDraft[castTab], (sc) => { sc.style = $("castStyle").value; });
   renderCast();
-};
-$("castAuto").onclick = () => {
-  const sc = castDraft[castTab];
-  if (!sc.men && !sc.women) return toast("읽는 사람 수를 먼저 골라 주세요");
-  autoScheme(sc);
-  renderCastPrev();
 };
 $("castDel").onclick = () => {
   castDraft.splice(castTab, 1);

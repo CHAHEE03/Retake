@@ -401,22 +401,21 @@
 <div class="modal" id="castDlg" hidden>
   <section class="cast-card">
     <header class="dlg-head"><h2>배역 나누기</h2><button class="ib" id="castClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
-    <label class="opt"><span class="opt-label">대본 제목</span><input id="castTitle" spellcheck="false"></label>
-    <div class="opt"><span class="opt-label">읽는 인원 구성 · 여러 개 만들면 대본에 기호가 "ㄱa)" 처럼 같이 붙어요</span>
-      <div class="cast-tabs" id="castTabs"></div></div>
+    <div class="cast-tabs" id="castTabs"></div>
     <div class="cast-body" id="castBody">
-      <div class="cast-row">
-        <label class="opt"><span class="opt-label">남</span><select id="castMen"></select></label>
-        <label class="opt"><span class="opt-label">여</span><select id="castWomen"></select></label>
-        <label class="opt"><span class="opt-label">기호</span><select id="castStyle"></select></label>
-      </div>
-      <ul class="cast-prev" id="castPrev"></ul>
-      <details class="cast-each"><summary>배역마다 직접 정하기</summary><ul class="cast-pick" id="castPick"></ul></details>
-      <p class="hint">자동 배정은 성별을 맞추고, 바로 주고받는 배역은 다른 사람에게, 대사 양은 비슷하게 나눠요.</p>
-      <div class="cast-btns"><button class="btn ghost danger" id="castDel">이 구성 빼기</button><span class="grow"></span><button class="btn" id="castAuto">자동 배정</button></div>
+      <div class="cast-q" id="castQ"><b>몇 명이서 읽나요?</b>
+        <span class="cast-st" data-g="men">남 <button class="ib" data-d="-1" aria-label="남 줄이기">−</button><b id="castMenN"></b><button class="ib" data-d="1" aria-label="남 늘리기">+</button></span>
+        <span class="cast-st" data-g="women">여 <button class="ib" data-d="-1" aria-label="여 줄이기">−</button><b id="castWomenN"></b><button class="ib" data-d="1" aria-label="여 늘리기">+</button></span>
+        <span class="cast-hint">바꾸면 바로 다시 나눠요 · 카드를 끌어 다른 사람에게</span></div>
+      <div class="cast-cols" id="castCols"></div>
     </div>
-    <div class="cast-btns"><span class="grow"></span><button class="btn primary" id="castOk">적용</button></div>
-  </section>
+    <div class="cast-foot">
+      <label>대본 제목 <input id="castTitle" spellcheck="false"></label>
+      <label id="castStyleBox">기호 <select id="castStyle"></select></label>
+      <span class="grow"></span>
+      <button class="btn ghost danger" id="castDel">이 구성 빼기</button>
+      <button class="btn primary" id="castOk">적용</button>
+    </div>
 </div>
 
 <!-- 등장인물 사진 -->
