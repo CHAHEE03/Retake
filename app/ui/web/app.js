@@ -429,7 +429,7 @@ function fillBody(body, seg) {
   acts.className = "acts";
   // 대본 보기는 사진 · GIF, 목록 보기는 사진 · GIF · 지우기. 고치기는 글을 두 번 눌러 (장면·효과 줄은 한 번)
   acts.innerHTML = '<button data-act="jpg" title="지금 영상 화면(멈춘 자리)을 이 줄 사진으로">사진</button>'
-    + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
+    + (seg.kind && seg.kind !== "scene" ? "" : `<button data-act="gif" title="${seg.kind ? "이 장면 첫머리(다음 줄까지, 4초까지)를" : "이 대사 구간을"} 움직이는 GIF로">GIF</button>`)
     + '<button data-act="del" class="x" title="이 줄 지우기 (Del)">×</button>';
   body.append(txt);
   if (seg.kind === "music" && seg.bgm) body.append(bgmMeta(seg));
@@ -593,10 +593,10 @@ async function shoot(i, kind, t) {
   }
   t ??= [0.5, 0.2, 0.8, 0.35, 0.65].map((f) => a + (b - a) * f).find(free) ?? (a + b) / 2;  // GIF · 자동 캡처
   const slot = [0, 1, 2].find((k) => !have.some((f) => f.replace(/\.\w+$/, "") === `L${seg.id}${k ? "_" + k : ""}`));
-  const r = await api.capture(S.projectPath, { id: seg.id, start: seg.start, end: seg.end }, kind, t, slot);
+  const r = await api.capture(S.projectPath, { id: seg.id, start: a, end: b }, kind, t, slot);  // 장면 줄은 시점뿐이라 다음 줄까지를 구간으로
   if (r.error) { toast(r.error, true); return false; }
   snap();
-  addShot(seg, r.file, kind === "gif" ? seg.start : +t.toFixed(2));
+  addShot(seg, r.file, kind === "gif" ? a : +t.toFixed(2));
   S.shotVer[seg.id] = Date.now();
   fillBody(rowBody(i), seg);
   setDirty(true);

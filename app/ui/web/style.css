@@ -583,6 +583,7 @@ kbd + kbd { margin-left: 2px; }
 .bulkbar { gap: 2px; padding: 4px 8px 4px 12px; background: rgba(75,139,255,.1); box-shadow: inset 3px 0 var(--accent); }
 .bulkbar b { font-size: 12px; font-weight: 650; color: var(--accent-2); margin-right: 8px; }
 .bulkbar .grow { flex: 1; }
+.bulkbar .vsep { width: 1px; height: 16px; margin: 0 8px; background: var(--line-2); }
 .bulkbar .btn.ghost:not(.danger) { color: var(--text); }
 .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
 .btn.danger { color: #ff8a8a; }
