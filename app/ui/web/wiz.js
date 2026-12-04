@@ -27,10 +27,14 @@ function wizStop() {
 }
 
 // t: 이 줄을 묻는다 (방금 넣은 줄). 없으면 아직 안 답한 첫 줄
-function wizShow(t) {
+// quiet: 대본·타임라인에서 고친 걸 칸에 다시 그리기만 (재생 · 포커스 · 쓰던 이름 그대로)
+function wizShow(t, quiet) {
   const k = t ?? segs().findIndex((s) => !s.kind && !s.ok);
-  if (k < 0) { wizStop(); return toast("모든 줄의 배역을 맞췄어요"); }
+  if (k < 0) { if (!quiet) { wizStop(); toast("모든 줄의 배역을 맞췄어요"); } return; }
+  if (!quiet || segs()[k] !== WZ.seg) WZ.no = false;  // 다른 줄로 넘어가면 "아니요" 상태는 풀린다
   WZ.k = k;
+  WZ.seg = segs()[k];
+  WZ.added = t != null;
   const s = segs()[k], all = segs().filter((x) => !x.kind), sp = S.project.speakers;
   // 바로 앞 대사가 같은 목소리 묶음(vc: 답하기 전 화자)이고 이미 답했으면 그 답을 짐작으로:
   // 기계가 2 2 2 로 붙인 이어진 줄은 첫 줄을 1로 고치면 뒤 줄도 1인 경우가 많다
@@ -54,15 +58,23 @@ function wizShow(t) {
     li.append(c, t);
     ctx.append(li);
   }
-  WZ.ask = t != null || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
+  WZ.ask = t != null || WZ.no || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
   // 질문 문장 대신 짐작한 이름만 크게 (모르면 "새 목소리" / "넣은 대사")
-  $("wizQ").textContent = t != null ? "넣은 대사" : WZ.ask ? "새 목소리" : `${spkName(to)}${castOf(to).gender ? ` · ${castOf(to).gender}` : ""}`;
-  wizRender();
+  $("wizQ").textContent = t != null ? "넣은 대사" : WZ.no ? "누구?" : WZ.ask ? "새 목소리" : `${spkName(to)}${castOf(to).gender ? ` · ${castOf(to).gender}` : ""}`;
+  wizRender(quiet);
+  if (quiet) return;
   playOnce(k);
   document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
-function wizRender() {
+// 대본·타임라인·화자 칸에서 고치면 바로 따라 그린다 (renderLines · startEdit 끝에서 부른다)
+function wizRefresh() {
+  if (!wzOn()) return;
+  const k = segs().indexOf(WZ.seg);  // 줄을 넣고 지우면 번호가 밀리니 줄 자체로 찾는다
+  wizShow(WZ.added && k >= 0 && !segs()[k].ok ? k : undefined, true);
+}
+
+function wizRender(quiet) {
   $("wizYN").hidden = WZ.ask;
   $("wizAsk").hidden = !WZ.ask;
   const box = $("wizPick");
@@ -79,7 +91,7 @@ function wizRender() {
     g.className = "g";
     g.textContent = c.gender || "성별?";
     g.title = "성별 (눌러서 바꾸기)";
-    g.onclick = (e) => { e.stopPropagation(); snap(); c.gender = { 남: "여", 여: "", "": "남" }[c.gender || ""]; setDirty(true); renderSpeakers(); wizRender(); };
+    g.onclick = (e) => { e.stopPropagation(); snap(); c.gender = { 남: "여", 여: "", "": "남" }[c.gender || ""]; setDirty(true); renderSpeakers(); wizRefresh(); };
     b.append(spkName(id), g, n);
     b.onclick = () => wizAnswer(id);
     box.append(b);
@@ -89,6 +101,7 @@ function wizRender() {
   m.textContent = "단역";
   m.onclick = () => wizAnswer("minor");
   box.append(m);
+  if (quiet) return;  // 대본에서 고치는 중이면 포커스를 뺏지 않는다
   $("wizName").value = "";
   if (WZ.ask) $("wizName").focus(); else document.activeElement?.blur();
 }
@@ -122,7 +135,7 @@ function wizAnswer(to) {
 }
 
 function wizNo() {
-  WZ.ask = true;
+  WZ.ask = WZ.no = true;
   $("wizQ").textContent = "누구?";
   wizRender();
 }

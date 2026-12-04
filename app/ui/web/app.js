@@ -379,6 +379,7 @@ function renderLines() {
   markFind();
   renderBulk();
   renderStatus();
+  if (typeof wizRefresh === "function") wizRefresh();  // 배역 맞추기 칸도 같이
 }
 
 // 대사 칸: (지문) 대사 + 캡처
@@ -740,6 +741,7 @@ function startEdit(p, i) {
       if (o && o !== p) fillTxt(o, t);  // 배역 맞추기 칸에서 고치면 대본 줄도
     }
     fillTxt(p, seg.text);
+    if (typeof wizRefresh === "function") wizRefresh();
   };
   const onBlur = () => done(true);
   const onKey = (e) => {
