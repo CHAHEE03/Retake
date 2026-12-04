@@ -363,6 +363,37 @@ function toggleSel(i, range) {
   }
   renderBulk();
 }
+/* ── 다시 인식 고르기: 상단 "다시 인식" → 고른 줄이 있으면 바로, 없으면 고르기 모드 ──
+   대본에서 줄을 누르면 고르기(Shift 범위), 타임라인 빈 곳을 끌면 그 시간에 걸친 줄을 고른다 (timeline.js) */
+const REDO = { on: false };
+function redoStart() {
+  if (!S.project) return;
+  if (S.sel.size) return $("bulkRedo").click();
+  REDO.on = true;
+  $("redoHint").hidden = false;
+  renderBulk();
+}
+function redoEnd() {
+  REDO.on = false;
+  $("redoHint").hidden = true;
+}
+$("btnAsr").onclick = redoStart;
+$("redoCancel").onclick = () => { redoEnd(); clearSel(); };
+$("redoGo").onclick = () => $("bulkRedo").click();
+// 고르기 모드에선 대본 줄을 누르면 재생 대신 고르기
+$("lines").addEventListener("click", (e) => {
+  const row = REDO.on && e.target.closest(".line:not(.draft)");
+  if (!row || segs()[+row.dataset.i]?.kind) return;
+  e.stopPropagation();
+  toggleSel(+row.dataset.i, e.shiftKey);
+}, true);
+// 타임라인에서 끈 구간 [a, b] 에 걸친 대사 줄을 고른다
+function selectTime(a, b) {
+  const [t0, t1] = a < b ? [a, b] : [b, a];
+  S.sel = new Set(segs().map((s, k) => (!s.kind && s.end > t0 && s.start < t1 ? k : -1)).filter((k) => k >= 0));
+  renderBulk();
+}
+
 function clearSel() {
   if (!S.sel.size) return;
   S.sel.clear();
@@ -373,6 +404,8 @@ function renderBulk() {
   for (const k of S.sel) document.querySelector(`.line[data-i="${k}"]`)?.classList.add("sel");
   $("bulkBar").hidden = !S.sel.size || isDocView();  // 대본 보기는 읽고 고치는 곳이라 선택 막대를 안 띄운다
   $("bulkCnt").textContent = `${S.sel.size}줄 선택`;
+  $("redoGo").disabled = !S.sel.size;
+  $("redoGo").textContent = S.sel.size ? `다시 인식 (${S.sel.size}줄)` : "다시 인식";
   const ls = [...S.sel].map((k) => segs()[k]).filter((s) => s && !s.kind);
   const nEd = ls.filter(isEdited).length;
   const allEd = ls.length && nEd === ls.length;
@@ -707,6 +740,7 @@ async function withProgress(title, stage, job) {
 //  - 손으로 맞춘 시간(fix): 그 끝은 그대로. 글을 안 고쳤으면 그 시간 안의 말소리로 글만 새로
 //  - 나머지 줄: 새로 인식한 줄로 바꾼다 (남는 줄이 차지한 말소리는 빼고, 화자는 원래 시간으로 가장 많이 겹친 줄을 따른다)
 $("bulkRedo").onclick = async () => {
+  redoEnd();
   const ks = selList().filter((k) => !segs()[k].kind);
   if (!ks.length) return toast("대사 줄을 골라 주세요");
   const old = ks.map((k) => segs()[k]);

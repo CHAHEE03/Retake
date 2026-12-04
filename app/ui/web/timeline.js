@@ -74,6 +74,10 @@ tlCv.addEventListener("pointerdown", (e) => {
     TL.drag = { pan: true, x0: e.clientX, left0: TL.left, moved: false };
     return;
   }
+  if (REDO.on) {  // 다시 인식 고르기: 클립 위든 빈 곳이든 끌어 구간 고르기
+    TL.drag = { range: true, t0: tlTime(e), moved: false };
+    return selectTime(TL.drag.t0, TL.drag.t0);
+  }
   const edge = tlEdgeAt(e);
   if (!edge && tlOnHead(e)) return tlScrub(e);
   if (edge) {
@@ -110,6 +114,7 @@ tlCv.addEventListener("pointermove", (e) => {
     return;
   }
   if (d.seek) { d.x = e.clientX; d.alt = e.altKey; d.moved = true; return tlSeek(e); }
+  if (d.range) { d.moved = true; d.t1 = tlTime(e); return selectTime(d.t0, d.t1); }
   if (d.pan) {
     const dx = e.clientX - d.x0;
     if (Math.abs(dx) > 3) { d.moved = true; tlCv.style.cursor = "grabbing"; }
@@ -157,6 +162,7 @@ tlCv.addEventListener("pointerup", (e) => {
   TL.drag = null;
   if (!d) return;
   if (d.seek) { if (d.playing) video.play(); return; }
+  if (d.range) return;
   if (d.pan) { tlCv.style.cursor = "grab"; if (!d.moved) tlSeek(e); return; }
   if (d.body && !d.moved) {  // 블록 클릭: 그 줄 선택 + 누른 자리로 재생 위치 (Ctrl·Shift로 더 고를 때는 그대로)
     if (!d.add) { S.sel.clear(); tlSeek(e); }

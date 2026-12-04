@@ -987,6 +987,7 @@ requestAnimationFrame(tick);
 document.addEventListener("keydown", (e) => {
   if (!$("overlay").hidden) return;  // 변환 중에는 뒤 화면을 건드리지 않게
   if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); save(); return; }
+  if (e.key === "Escape" && REDO.on) redoEnd();
   if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeCard(); S.only = null; if (S.selSpk) unpickSpeaker(); }
   if (document.querySelector(".modal:not([hidden])")) return;  // 대화상자가 떠 있으면 뒤 화면 단축키는 쉰다
   const editing = S.project && !$("editor").hidden;
