@@ -535,8 +535,9 @@ function dirPick(i, tools) {
   if (!seg || seg.kind) return;
   closeCard();
   dirSeg = seg;
-  const set = (v) => {
-    snap();
+  const orig = seg.dir;  // 취소(Esc)면 연 때로 되돌린다. 밖을 누르거나 완료면 그대로
+  const set = (v, quiet) => {
+    if (!quiet) snap();
     if (v) seg.dir = v; else delete seg.dir;
     setDirty(true);
     const b = rowBody(segs().indexOf(seg));
@@ -569,14 +570,28 @@ function dirPick(i, tools) {
     inp.spellcheck = false;
     inp.onkeydown = (e) => {
       e.stopPropagation();
-      if (e.key === "Escape") dirClose();
+      if (e.key === "Escape") cancel();
       if (e.key !== "Enter" || e.isComposing) return;
       const v = inp.value.replace(/^\(|\)$/g, "").trim();
+      if (!v) return dirClose();  // 빈 칸에서 Enter = 완료
       if (v && !dirParts(seg.dir).includes(v)) set(toggleDir(seg.dir, v));
       pop.querySelector("input").focus();
     };
     pop.append(inp);
+    const foot = mk("div", "cd-foot", "");
+    const no = mk("button", "", "취소"), ok = mk("button", "ok", "완료 (Enter)");
+    no.type = ok.type = "button";
+    no.title = "연 때로 되돌리기 (Esc)";
+    no.onclick = cancel;
+    ok.onclick = dirClose;
+    foot.append(mk("span", "grow", ""), no, ok);
+    pop.append(foot);
   };
+  const cancel = () => {
+    if ((seg.dir || "") !== (orig || "")) { set(orig); toast("감정을 되돌렸어요"); }
+    dirClose();
+  };
+  DIRPOP.cancel = cancel;
   draw();
   pop.hidden = false;
   if (tools) pop.dataset.tools = 1; else delete pop.dataset.tools;
@@ -585,7 +600,7 @@ function dirPick(i, tools) {
   pop.scrollIntoView({ block: "nearest" });
 }
 addEventListener("pointerdown", (e) => { if (!DIRPOP.hidden && !DIRPOP.contains(e.target)) dirClose(); }, true);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !DIRPOP.hidden) { dirClose(); e.stopPropagation(); } }, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !DIRPOP.hidden) { DIRPOP.cancel?.(); e.stopPropagation(); } }, true);
 
 const MAX_SHOTS = 3;
 // 사진을 찍을 구간: 대사는 그 대사, 장면·효과 줄(길이 0)은 다음 줄이 시작할 때까지

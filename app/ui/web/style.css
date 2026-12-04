@@ -497,6 +497,9 @@ kbd + kbd { margin-left: 2px; }
 .dir-pop button.on:hover { background: #d8b979; }
 .dir-pop .dl { flex-basis: 100%; margin-top: 2px; color: var(--text-2); font-size: 11.5px; }
 .dir-pop .dl:first-child { margin-top: 0; }
+.dir-pop .cd-foot { flex: 1 0 100%; margin-top: 6px; }
+.dir-pop .cd-foot .grow { flex: 1; }
+.dir-pop .cd-foot > button { border-radius: 7px; }
 .dir-pop button.more { border-style: dashed; color: var(--text-2); }
 .line .txt.sound { color: #c9a86a; font-style: italic; }
 .p-script.doc .line .txt.sound { color: #6b6b75; }
@@ -1106,7 +1109,9 @@ kbd + kbd { margin-left: 2px; }
 .tool-add .ds { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 넣기 탭 기본: 설명이 붙은 카드 + 쓰는 칸이 열릴 자리 안내. 쓰는 칸이 열리면 카드는 낮은 알약으로 */
 .tools { gap: 10px; padding: 10px 12px; }
-.tool-items { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }  /* 7개를 한 줄로 꽉 */
+.tool-items { display: flex; flex-wrap: wrap; gap: 6px; }  /* 넓으면 7개 한 줄, 좁으면 두 줄 — 줄마다 좌우 꽉 */
+#tools .tool-add { flex: 1 1 104px; }
+#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add { flex-basis: 88px; }
 .tool-add { grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; padding: 7px 8px 7px 7px; min-width: 0; }
 #tools .tool-add .ic { grid-row: span 2; width: 28px; height: 28px; }
 #tools .tool-add .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
