@@ -749,7 +749,6 @@ function mergeSpeaker(id, to) {
   delete S.project.speakers[id];
   delete S.project.cast?.[id];
   if (S.project.me) S.project.me = S.project.me.filter((x) => x !== id);
-  if (S.focusSpk === id) S.focusSpk = to || null;
   $("spkMenu").hidden = true;
   rerenderAll();
   setDirty(true);
@@ -776,7 +775,6 @@ function speakerMenu(id, anchor) {
     menu.append(h);
   };
   if (n) {
-    item(S.focusSpk === id ? "모아 보기 끄기" : "이 화자 줄만 모아 보기", () => focusSpeaker(id));
     item("▶ 이 화자만 이어 듣기", () => playOnly(id));
   }
   if (n >= 2) {
@@ -819,19 +817,12 @@ function speakerKey(n) {
   if (n > ids.length) return toast(`${n}번 화자가 없어요 · 0 은 새 화자`);
   snap();
   const id = n ? ids[n - 1] : newSpeaker();
+  const wasUnsure = ks.some((k) => segs()[k].unsure);
   for (const k of ks) { segs()[k].speaker = id; delete segs()[k].unsure; }  // 같은 번호를 눌러도 "?" 는 확인한 것으로
   rerenderAll();
   setDirty(true);
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
-}
-
-// 한 화자 줄만 또렷하게 (나머지는 흐리게). 같은 화자를 다시 고르면 끈다
-function focusSpeaker(id) {
-  S.focusSpk = S.focusSpk === id ? null : id;
-  renderSpeakers();
-  renderLines();
-  setActive(S.active);
-  if (S.focusSpk) document.querySelector(".line.fx")?.scrollIntoView({ block: "center" });
+  if (wasUnsure && TK.on) nextUnsure();  // 화자 트랙에서 ? 줄을 처리 중이면 다음 ? 줄로
 }
 
 // 그 화자 줄만 이어서 재생 (tick 이 줄 끝에서 다음 같은 화자 줄로 건너뛴다). 다른 줄을 누르면 풀린다
@@ -840,7 +831,6 @@ function playOnly(id) {
   const ks = segs().map((s, k) => k).filter((k) => !segs()[k].kind && segs()[k].speaker === id);
   if (!ks.length) return;
   const k = ks.find((k) => segs()[k].end > t + 0.05) ?? ks[0];
-  if (S.focusSpk !== id) focusSpeaker(id);
   playLine(k);
   S.only = { id, k };
   toast(`${spkName(id)} 줄만 이어서 들어요 · 멈추려면 Space`);

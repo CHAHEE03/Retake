@@ -85,7 +85,7 @@ tlCv.addEventListener("pointerdown", (e) => {
   const i = tlBlockAt(e);
   if (i >= 0) {
     const s = segs()[i];
-    TL.drag = { body: true, i, s, x0: e.clientX, t0: tlTime(e), s0: s.start, e0: s.end, play0, add: e.ctrlKey || e.shiftKey, moved: false };
+    TL.drag = { body: true, i, s, x0: e.clientX, y0: e.clientY, t0: tlTime(e), s0: s.start, e0: s.end, play0, add: e.ctrlKey || e.shiftKey, moved: false };
     return;
   }
   clearSel();
@@ -135,7 +135,11 @@ tlCv.addEventListener("pointermove", (e) => {
     video.currentTime = t;  // 끄는 자리의 화면을 보면서 맞추게
     return;
   }
-  // 블록 통째로 옮기기
+  // 위아래로 끌면 화자 트랙에 놓기 (tracks.js), 옆으로 끌면 블록 통째로 옮기기
+  if (!d.moved && TK.on && Math.abs(e.clientY - d.y0) > 10 && Math.abs(e.clientY - d.y0) > Math.abs(e.clientX - d.x0) * 1.5) {
+    TL.drag = null;
+    return tkStartDrag(d.i, { clientX: d.x0, clientY: d.y0 });
+  }
   if (!d.moved && Math.abs(e.clientX - d.x0) <= 4) return;
   if (!d.moved) { snap(); d.moved = true; video.pause(); tlCv.style.cursor = "grabbing"; }
   const len = d.e0 - d.s0, raw = d.s0 + tlTime(e) - d.t0;
@@ -334,6 +338,6 @@ function tlDraw() {
 }
 
 (function loop() {
-  if (S.project && !$("editor").hidden) tlDraw();
+  if (S.project && !$("editor").hidden) { tlDraw(); tkDraw(); }
   requestAnimationFrame(loop);
 })();

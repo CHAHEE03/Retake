@@ -301,7 +301,7 @@ function openProject(p, path) {
   S.projectPath = path;
   S.active = -1;
   S.loopIdx = -1;
-  S.focusSpk = S.only = null;
+  S.only = null;
   S.undo = [];
   S.redo = [];
   renderUndo();
@@ -354,7 +354,6 @@ function renderLines() {
       const code = codesOf(seg.speaker);
       chip.dataset.code = code ? code + ")" : "";
       if (isMe(seg.speaker)) row.classList.add("me");
-      if (S.focusSpk === seg.speaker) row.classList.add("fx");
       if (prev === seg.speaker) row.classList.add("cont");
     }
     prev = seg.kind ? null : seg.speaker;
@@ -555,7 +554,7 @@ function renderSpeakers() {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);
     const row = document.createElement("div");
-    row.className = "spk" + (isMe(id) ? " me" : "") + (S.focusSpk === id ? " focus" : "");
+    row.className = "spk" + (isMe(id) ? " me" : "");
     row.style.setProperty("--c", color(id));
     // 번호 = 숫자키. 끌어다 다른 화자 카드에 놓으면 합친다
     const num = document.createElement("span");
@@ -572,8 +571,6 @@ function renderSpeakers() {
       const from = e.dataTransfer.getData("text/spk");
       if (from && from !== id) mergeSpeaker(from, id);
     };
-    // 빈 곳을 누르면 이 화자 줄만 모아 보기
-    row.onclick = (e) => { if (!e.target.closest("input, button")) focusSpeaker(id); };
     const star = document.createElement("button");
     star.className = "star";
     star.title = isMe(id) ? "내 배역 (눌러서 해제)" : "내 배역으로 정하기 — 대본에서 강조돼요";
@@ -622,6 +619,7 @@ function renderSpeakers() {
     box.append(row);
   }
   renderStatus();
+  renderTracks();
 }
 
 function renderScrubSegs() {
@@ -772,7 +770,7 @@ function openSpkMenu(i, anchor) {
 
 document.addEventListener("click", (e) => {
   // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
-  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #btnRediar, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
+  if (!e.target.closest("#spkMenu, #tracks canvas, .line .chip, .acts, .spk .info, .spk .cnt, #btnRediar, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
 });
 
 /* ── 재생 ── */
@@ -985,7 +983,7 @@ document.addEventListener("keydown", (e) => {
   const k = {
     Space: togglePlay, ArrowUp: () => step(-1), ArrowDown: () => step(1), KeyL: toggleLoop, KeyM: toggleMute,
     ArrowLeft: () => nudge(-fine), ArrowRight: () => nudge(fine),
-    KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyR: toggleReturn, KeyV: toggleVoiceOff,
+    KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, Enter: confirmGuess, NumpadEnter: confirmGuess, KeyR: toggleReturn, KeyV: toggleVoiceOff,
   }[e.code];
   if (k && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); }
 });

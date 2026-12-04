@@ -297,12 +297,14 @@
     </div>
   </section>
 
-  <section class="panel p-speakers">
-    <header class="panel-head"><span>배역</span><span class="head-meta">숫자키로 지금 줄 화자 바꾸기 · 카드를 누르면 그 화자 줄만 · 번호를 끌어 합치기</span>
+  <section class="panel p-speakers" id="pSpk">
+    <div class="tk-grip" id="tkGrip" title="끌어서 높이 바꾸기"></div>
+    <header class="panel-head"><span class="spk-tabs" id="spkTabs"><button data-v="cast">배역</button><button data-v="tracks" title="화자마다 한 줄씩 · 조각을 다른 트랙으로 끌어 화자 바꾸기">화자 트랙</button></span><span class="head-meta">숫자키로 고른 줄 화자 바꾸기 · 번호를 끌어 합치기</span>
       <button class="btn ghost sm head-btn" id="btnCast" title="제목, 읽는 사람 수, 배역 자동 배정">배역 나누기</button>
       <button class="btn ghost sm head-btn" id="btnSpkAdd" title="빈 화자를 하나 더 만들어요. 줄의 화자 칸을 눌러 옮길 수 있어요">+ 화자</button>
       <button class="btn ghost sm head-btn" id="btnRediar" title="고친 글은 그대로 두고, 목소리로 화자만 다시 나눠요 (Ctrl+Z로 되돌리기)">화자 다시 나누기</button></header>
     <div class="spk-list" id="spkList"></div>
+    <div class="tracks" id="tracks" hidden><div class="tk-fixed" id="tkFixed"></div><div class="tk-scroll" id="tkScroll"></div></div>
   </section>
 
   <section class="panel p-script">
@@ -431,11 +433,13 @@
 
 <div class="popover" id="spkMenu" hidden></div>
 <div class="toast" id="toast" hidden></div>
+<div class="tk-ghost" id="tkGhost" hidden></div>
 
 <script src="app.js"></script>
 <script src="edit.js"></script>
 <script src="card.js"></script>
 <script src="timeline.js"></script>
+<script src="tracks.js"></script>
 <script src="newdlg.js"></script>
 <script src="settings.js"></script>
 <script src="exportdlg.js"></script>

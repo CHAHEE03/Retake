@@ -1,0 +1,305 @@
+"use strict";
+/* 화자 트랙: 배역 칸의 "화자 트랙" 탭. 화자마다 한 줄씩 대사 조각을 그린다 (ElevenLabs 더빙 스튜디오 방식).
+   - 위 고정: ? (화자가 애매한 줄) / 아래 스크롤: 주연(3줄 이상) · 단역(2줄 이하 묶음, 펼치기) · 새 화자
+   - 가로 시간은 영상 아래 타임라인("전체")과 똑같이 맞춘다 (TL.left, TL.view 공유)
+   - 조각 누르기: 선택 + 화자 목록 / 끌기: 다른 트랙에 놓으면 그 화자로 (고른 줄 전부) / 더블클릭: 재생
+   - 전체 타임라인 블록도 위아래로 끌면 여기 트랙에 놓을 수 있다 (timeline.js 가 tkStartDrag 를 부른다)
+   - 트랙 머리: 번호를 끌어 다른 트랙 머리에 놓으면 합치기, 🔊 가장 긴 줄 듣기, N줄 ▾ 화자 메뉴
+   timeline.js 다음에 불러온다. */
+const TK = { on: false, open: false, drag: null };
+const TK_MINOR = 2;  // 이 줄 수 이하면 단역
+try { TK.on = localStorage.getItem("tkOn") === "1"; } catch {}
+
+const tkLines = (id) => segs().filter((s) => !s.kind && s.speaker === id);
+
+// 트랙 목록: [{key, label, kind, spk, has(seg)}]
+function tkRows() {
+  const cnt = {};
+  for (const s of segs()) if (!s.kind) cnt[s.speaker] = (cnt[s.speaker] || 0) + 1;
+  const ids = spkIds();
+  const minor = ids.filter((id) => cnt[id] && cnt[id] <= TK_MINOR);
+  const rows = ids.filter((id) => !minor.includes(id)).map((id) => ({ key: id, kind: "spk", spk: id, has: (s) => s.speaker === id }));
+  if (minor.length) {
+    rows.push({ key: "minor", kind: "minor", has: (s) => minor.includes(s.speaker), n: minor.length });
+    if (TK.open) for (const id of minor) rows.push({ key: id, kind: "spk", spk: id, sub: true, has: (s) => s.speaker === id });
+  }
+  rows.push({ key: "new", kind: "new", has: () => false });
+  return rows;
+}
+
+function renderTracks() {
+  $("pSpk").classList.toggle("tk", TK.on);
+  $("tl").classList.toggle("tk", TK.on);
+  for (const b of $("spkTabs").children) b.classList.toggle("on", (b.dataset.v === "tracks") === TK.on);
+  $("spkList").hidden = TK.on;
+  $("tracks").hidden = !TK.on;
+  if (!TK.on || !S.project) return;
+  const nq = segs().filter((s) => s.unsure && !s.kind).length;
+  $("tkFixed").replaceChildren(...(nq ? [tkRow({ key: "unsure", kind: "unsure", has: (s) => s.unsure, n: nq })] : []));
+  $("tkScroll").replaceChildren(...tkRows().map(tkRow));
+}
+
+function tkRow(r) {
+  const row = document.createElement("div");
+  row.className = `tk-row ${r.kind}` + (r.sub ? " sub" : "") + (r.spk && isMe(r.spk) ? " me" : "");
+  row.dataset.key = r.key;
+  if (r.spk) row.style.setProperty("--c", color(r.spk));
+  row.tk = r;
+  const head = document.createElement("div");
+  head.className = "tk-head";
+  if (r.kind === "spk") tkSpkHead(head, r.spk, row);
+  else if (r.kind === "unsure") head.innerHTML = `<b class="q">?</b><span class="nm">확인할 줄</span><span class="cnt">${r.n}줄</span>`;
+  else if (r.kind === "minor") {
+    const b = document.createElement("button");
+    b.className = "nm fold";
+    b.textContent = `${TK.open ? "▾" : "▸"} 단역 ${r.n}명`;
+    b.title = `대사 ${TK_MINOR}줄 이하인 화자 묶음 · 눌러서 펼치기`;
+    b.onclick = () => { TK.open = !TK.open; renderTracks(); };
+    head.append(b);
+  } else head.innerHTML = `<span class="nm muted">+ 새 화자</span>`;
+  const cv = document.createElement("canvas");
+  if (r.kind === "new") cv.title = "조각을 여기에 놓으면 새 화자가 돼요";
+  row.append(head, cv);
+  return row;
+}
+
+function tkSpkHead(head, id, row) {
+  const ids = spkIds(), k = ids.indexOf(id), n = tkLines(id).length, c = castOf(id);
+  const num = document.createElement("span");
+  num.className = "num";
+  num.textContent = k < 9 ? k + 1 : "·";
+  num.title = "숫자키로 고른 줄을 이 화자로 · 끌어다 다른 트랙 머리에 놓으면 합치기";
+  num.draggable = true;
+  num.ondragstart = (e) => { e.dataTransfer.setData("text/spk", id); row.classList.add("dragging"); };
+  num.ondragend = () => row.classList.remove("dragging");
+  head.ondragover = (e) => { if (e.dataTransfer.types.includes("text/spk")) { e.preventDefault(); row.classList.add("drop"); } };
+  head.ondragleave = () => row.classList.remove("drop");
+  head.ondrop = (e) => {
+    row.classList.remove("drop");
+    const from = e.dataTransfer.getData("text/spk");
+    if (from && from !== id) mergeSpeaker(from, id);
+  };
+  const name = document.createElement("input");
+  name.className = "nm";
+  name.value = spkName(id);
+  name.spellcheck = false;
+  name.onfocus = () => snap();
+  name.oninput = () => {
+    S.project.speakers[id] = name.value.trim() || id;
+    document.querySelectorAll(`[data-spk="${id}"]`).forEach((el) => (el.textContent = spkName(id)));
+    setDirty(true);
+  };
+  name.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") name.blur(); };
+  name.onchange = () => renderSpeakers();
+  const g = document.createElement("button");
+  g.className = "gender";
+  g.title = "성별 (눌러서 바꾸기)";
+  g.textContent = c.gender || "성별";
+  g.onclick = () => { snap(); c.gender = { 남: "여", 여: "", "": "남" }[c.gender || ""]; setDirty(true); renderSpeakers(); };
+  const say = document.createElement("button");
+  say.className = "say";
+  say.textContent = "🔊";
+  say.title = "이 화자의 가장 긴 줄 듣기";
+  say.disabled = !n;
+  say.onclick = () => {
+    const a = segs();
+    let best = -1;
+    a.forEach((s, j) => { if (!s.kind && s.speaker === id && (best < 0 || s.end - s.start > a[best].end - a[best].start)) best = j; });
+    if (best >= 0) playOnce(best);
+  };
+  const cnt = document.createElement("button");
+  cnt.className = "cnt";
+  cnt.textContent = `${n}줄 ▾`;
+  cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기";
+  cnt.onclick = () => speakerMenu(id, cnt);
+  head.append(num, name, g, say, cnt);
+}
+
+/* ── 그리기 (timeline.js 의 loop 가 매 프레임 부른다) ── */
+function tkDraw() {
+  if (!TK.on) return;
+  const main = tlCv.getBoundingClientRect();
+  if (!main.width) return;
+  const px = tlPx(), now = video.currentTime, dpr = devicePixelRatio;
+  for (const row of document.querySelectorAll("#tracks .tk-row")) {
+    const cv = row.lastChild, w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) continue;
+    const box = cv.getBoundingClientRect();
+    if (box.bottom < 0 || box.top > innerHeight) continue;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext("2d"), off = main.left - box.left, x = (t) => (t - TL.left) * px + off;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const r = row.tk;
+    if (TK.drag?.over === row) { g.fillStyle = "rgba(75,139,255,.18)"; g.fillRect(0, 0, w, h); }
+    g.font = "11px 'Malgun Gothic', sans-serif";
+    g.textBaseline = "middle";
+    segs().forEach((s, i) => {
+      if (s.kind || !r.has(s) || s.end < TL.left || s.start > TL.left + TL.view + 1) return;
+      const X0 = x(s.start), X1 = Math.max(x(s.end), X0 + 3), c = color(s.speaker), sel = S.sel.has(i);
+      const lift = TK.drag?.moved && TK.drag.ks.includes(i);
+      g.globalAlpha = lift ? 0.15 : r.kind === "unsure" ? 0.22 : sel ? 0.6 : i === S.active ? 0.5 : 0.36;
+      g.fillStyle = c;
+      g.fillRect(X0, 3, X1 - X0, h - 6);
+      g.globalAlpha = 1;
+      g.fillRect(X0, 3, 2, h - 6);
+      if (s.unsure && r.kind !== "unsure") { g.strokeStyle = "#f5c542"; g.lineWidth = 1; g.strokeRect(X0 + 0.5, 3.5, X1 - X0 - 1, h - 7); }
+      if (sel || i === S.active) { g.strokeStyle = sel ? "#fff" : c; g.lineWidth = sel ? 1.5 : 1; g.strokeRect(X0 + 0.5, 3.5, X1 - X0 - 1, h - 7); }
+      if (X1 - X0 > 26) {
+        g.save();
+        g.beginPath();
+        g.rect(X0 + 4, 0, X1 - X0 - 8, h);
+        g.clip();
+        let tx = Math.max(X0, 0) + 6;
+        if (r.kind !== "spk") {  // 여러 화자가 섞인 트랙은 이름을 먼저
+          const nm = spkName(s.speaker) + (r.kind === "unsure" ? "?" : "");
+          g.fillStyle = color(s.speaker);
+          g.fillText(nm, tx, h / 2);
+          tx += g.measureText(nm).width + 6;
+        }
+        g.fillStyle = "#ececef";
+        g.fillText(s.text, tx, h / 2);
+        g.restore();
+      }
+    });
+    const P = Math.round(x(now)) + 0.5;
+    g.fillStyle = "#4b8bff";
+    g.fillRect(P - 1, 0, 2, h);
+  }
+  const d = TK.drag;
+  if (d?.moved) {  // 끄는 동안 트랙 위·아래 끝에 가면 스크롤
+    const sc = $("tkScroll").getBoundingClientRect();
+    if (d.y > sc.top - 4 && d.y < sc.top + 18) $("tkScroll").scrollTop -= 6;
+    else if (d.y > sc.bottom - 18 && d.y < sc.bottom + 30) $("tkScroll").scrollTop += 6;
+  }
+}
+
+/* ── 조각 고르기 · 끌기 ── */
+function tkHit(row, e) {
+  const cv = row.lastChild, box = cv.getBoundingClientRect(), main = tlCv.getBoundingClientRect();
+  const t = TL.left + (e.clientX - main.left) / tlPx(), tol = 3 / tlPx();
+  let best = -1;
+  segs().forEach((s, i) => {
+    if (!s.kind && row.tk.has(s) && s.start - tol <= t && t <= s.end + tol &&
+        (best < 0 || s.end - s.start < segs()[best].end - segs()[best].start)) best = i;
+  });
+  return e.clientY >= box.top && e.clientY <= box.bottom ? best : -1;
+}
+
+// 끌기 시작: 고른 줄 중 하나면 고른 줄 전부, 아니면 그 줄만
+function tkStartDrag(i, e) {
+  const ks = S.sel.has(i) ? selList().filter((k) => !segs()[k].kind) : [i];
+  TK.drag = { i, ks, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, over: null };
+}
+
+$("tracks").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target.tagName !== "CANVAS") return;
+  const row = e.target.parentElement, i = tkHit(row, e);
+  if (i < 0) return;
+  e.target.setPointerCapture(e.pointerId);
+  tkStartDrag(i, e);
+  TK.drag.add = e.ctrlKey || e.shiftKey;
+});
+$("tracks").addEventListener("dblclick", (e) => {
+  if (e.target.tagName !== "CANVAS") return;
+  const i = tkHit(e.target.parentElement, e);
+  if (i >= 0) { $("spkMenu").hidden = true; playOnce(i); }
+});
+
+addEventListener("pointermove", (e) => {
+  const d = TK.drag;
+  if (!d) return;
+  d.x = e.clientX; d.y = e.clientY;
+  if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
+  if (!d.moved) {
+    d.moved = true;
+    const gh = $("tkGhost");
+    gh.textContent = d.ks.length > 1 ? `${d.ks.length}줄` : segs()[d.i].text || spkName(segs()[d.i].speaker);
+    gh.hidden = false;
+  }
+  $("tkGhost").style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 10}px)`;
+  const row = document.elementFromPoint(e.clientX, e.clientY)?.closest("#tkScroll .tk-row");
+  d.over = row && row.tk.kind !== "unsure" ? row : null;
+});
+
+addEventListener("pointerup", (e) => {
+  const d = TK.drag;
+  if (!d) return;
+  TK.drag = null;
+  $("tkGhost").hidden = true;
+  if (d.moved) return d.over && tkDrop(d.ks, d.over.tk, e);
+  // 누르기: 그 줄 고르고 재생 위치를 옮긴 뒤 화자 목록 (Ctrl·Shift: 더 고르기만)
+  if (d.add) return toggleSel(d.i);
+  if (!S.sel.has(d.i) || S.sel.size === 1) { S.sel.clear(); toggleSel(d.i); }
+  video.currentTime = segs()[d.i].start;
+  document.querySelector(`.line[data-i="${d.i}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  openSpkMenu(d.i, { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
+});
+
+function tkDrop(ks, r, e) {
+  if (r.kind === "spk") return tkAssign(ks, r.spk);
+  if (r.kind === "new") { snap(); return tkAssign(ks, newSpeaker(), true); }
+  if (r.kind === "minor") {  // 단역 묶음: 누구로 할지 고르기
+    const minor = spkIds().filter((id) => { const n = tkLines(id).length; return n && n <= TK_MINOR; });
+    const at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) };
+    openMenu(at, [
+      { label: "+ 새 단역", fn: () => { snap(); tkAssign(ks, newSpeaker(), true); } },
+      "hr",
+      ...minor.map((id) => ({ label: spkName(id), fn: () => tkAssign(ks, id) })),
+    ]);
+  }
+}
+
+// ks 줄들을 id 화자로 (Ctrl+Z 로 되돌리기). snapped: 이미 snap() 했으면 true
+function tkAssign(ks, id, snapped) {
+  ks = ks.filter((k) => segs()[k] && !segs()[k].kind && (segs()[k].speaker !== id || segs()[k].unsure));
+  if (!ks.length) return;
+  if (!snapped) snap();
+  for (const k of ks) { segs()[k].speaker = id; delete segs()[k].unsure; }
+  rerenderAll();
+  setDirty(true);
+  toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
+}
+
+/* ── ? 줄 처리: Enter 는 짐작이 맞음, 숫자키는 그 화자로. 그다음 ? 줄로 넘어간다 ── */
+function confirmGuess() {
+  const ks = (S.sel.size ? selList() : S.active >= 0 ? [S.active] : []).filter((k) => segs()[k]?.unsure);
+  if (!ks.length) return;
+  snap();
+  for (const k of ks) delete segs()[k].unsure;
+  rerenderAll();
+  setDirty(true);
+  nextUnsure();
+}
+function nextUnsure() {
+  const ks = unsureList();
+  if (!ks.length) return toast("? 줄을 다 확인했어요");
+  const k = ks.find((k) => k > S.active) ?? ks[0];
+  S.sel.clear();
+  toggleSel(k);
+  playOnce(k);
+}
+
+/* ── 탭 · 높이 ── */
+$("spkTabs").onclick = (e) => {
+  const v = e.target.dataset?.v;
+  if (!v) return;
+  TK.on = v === "tracks";
+  try { localStorage.setItem("tkOn", TK.on ? "1" : "0"); } catch {}
+  renderTracks();
+};
+$("tkGrip").addEventListener("pointerdown", (e) => {
+  const p = $("pSpk"), h0 = p.offsetHeight, y0 = e.clientY;
+  $("tkGrip").setPointerCapture(e.pointerId);
+  const move = (ev) => {
+    const max = $("editor").clientHeight - 260;
+    p.style.setProperty("--tk-h", Math.round(Math.min(Math.max(h0 - (ev.clientY - y0), 120), max)) + "px");
+  };
+  const up = () => {
+    $("tkGrip").removeEventListener("pointermove", move);
+    try { localStorage.setItem("tkH", p.style.getPropertyValue("--tk-h")); } catch {}
+  };
+  $("tkGrip").addEventListener("pointermove", move);
+  $("tkGrip").addEventListener("pointerup", up, { once: true });
+});
+try { const h = localStorage.getItem("tkH"); if (h) $("pSpk").style.setProperty("--tk-h", h); } catch {}
