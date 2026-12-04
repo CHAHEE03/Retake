@@ -348,16 +348,16 @@ $("tkGrip").addEventListener("pointerdown", (e) => {
   $("tkGrip").setPointerCapture(e.pointerId);
   const move = (ev) => {
     const max = $("editor").clientHeight - 260;
-    p.style.setProperty("--tk-h", Math.round(Math.min(Math.max(h0 - (ev.clientY - y0), 120), max)) + "px");
+    $("editor").style.setProperty("--tk-h", Math.round(Math.min(Math.max(h0 - (ev.clientY - y0), 120), max)) + "px");
   };
   const up = () => {
     $("tkGrip").removeEventListener("pointermove", move);
-    try { localStorage.setItem("tkH", p.style.getPropertyValue("--tk-h")); } catch {}
+    try { localStorage.setItem("tkH", $("editor").style.getPropertyValue("--tk-h")); } catch {}
   };
   $("tkGrip").addEventListener("pointermove", move);
   $("tkGrip").addEventListener("pointerup", up, { once: true });
 });
-try { const h = localStorage.getItem("tkH"); if (h) $("pSpk").style.setProperty("--tk-h", h); } catch {}
+try { const h = localStorage.getItem("tkH"); if (h) $("editor").style.setProperty("--tk-h", h); } catch {}  // 아래 칸(배역·화자 트랙·넣기·배역 맞추기)이 같은 높이를 쓴다
 
 // 고른 화자는 다른 곳을 누르면 풀린다. 대본(그 화자 줄만 보이는 곳)과 선택 막대는 눌러도 그대로
 document.addEventListener("pointerdown", (e) => { if (S.selSpk && !e.target.closest("[data-pick], #spkMenu, #lines, #bulkBar, #toast")) unpickSpeaker(); });

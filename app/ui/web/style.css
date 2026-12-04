@@ -1050,7 +1050,7 @@ kbd + kbd { margin-left: 2px; }
 /* 왼쪽 아래(배역 칸 자리)에 질문 — 영상 바로 밑이라 보면서 답한다. 오른쪽은 대본 전체 (지금 줄로 따라 내려간다) */
 .editor.wiz-on { grid-template-areas: "player script" "wiz script"; }
 .editor.wiz-on .p-speakers { display: none; }
-.wiz { grid-area: wiz; max-height: 58vh; overflow: auto; }
+.wiz { grid-area: wiz; height: var(--tk-h, 380px); overflow: auto; }  /* 아래 칸과 같은 높이 */
 .wiz-prog { flex: 1; text-align: right; font: 500 12px var(--mono); }
 .wiz-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
 .wiz-ctx { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
