@@ -662,6 +662,8 @@ function renderSpeakers() {
   box.textContent = "";
   const ids = spkIds();
   syncSpkNames(ids);
+  if (S.selSpk && !S.project.speakers[S.selSpk]) S.selSpk = null;  // 고른 화자를 지웠으면 "그 화자 줄만" 도 푼다 (안 풀면 대본이 통째로 빈다)
+  spkOnly();
   // 내 배역만 강조 (더보기 메뉴): 다른 화자 대사를 흐리게 (연습용, 작업 파일에 남지 않는다)
   if (!(S.project.me || []).length) S.meOnly = false;
   $("lines").classList.toggle("me-only", !!S.meOnly);

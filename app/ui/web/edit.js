@@ -925,14 +925,55 @@ function newSpeaker(gender) {
   if (gender) castOf(id).gender = gender;
   return id;
 }
+// 새 화자: 바로 만들지 않고 이름·성별 칸을 띄운다 (넣기 탭이면 넣기 버튼 밑, 아니면 배역 칸 맨 위)
 function spkAdd() {
   if (!S.project) return;
-  snap();
-  const id = newSpeaker();
-  setDirty(true);
-  renderSpeakers();
-  document.querySelector(`#spkList .spk:last-child input`)?.select();
-  toast(`${spkName(id)}를 만들었어요 · 줄의 화자 칸을 눌러 옮겨요`);
+  closeCard();
+  $("spkNew")?.remove();
+  const box = document.createElement("div"), names = new Set(Object.values(S.project.speakers));
+  let k = Object.keys(S.project.speakers).length + 1, gender = "";
+  while (names.has(`화자${k}`)) k++;
+  box.id = "spkNew";
+  box.className = "card";
+  box.innerHTML = `<div class="cd-head"><span class="cd-title">새 화자</span><input class="cd-main" spellcheck="false"><span class="chips cd-gender"></span></div>
+    <div class="cd-foot"><span class="grow"></span><button type="button">취소</button><button type="button" class="ok">만들기</button></div>`;
+  const inp = box.querySelector("input"), gbox = box.querySelector(".cd-gender"), [no, ok] = box.querySelectorAll(".cd-foot button");
+  inp.value = `화자${k}`;
+  inp.placeholder = "이름 · Enter";
+  const drawG = () => {
+    gbox.textContent = "";
+    for (const g of ["남", "여"]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = g;
+      b.className = gender === g ? "on" : "";
+      b.onclick = () => { gender = gender === g ? "" : g; drawG(); inp.focus(); };
+      gbox.append(b);
+    }
+  };
+  drawG();
+  const done = () => {
+    snap();
+    const id = newSpeaker(gender);
+    if (inp.value.trim()) S.project.speakers[id] = inp.value.trim();
+    close();
+    setDirty(true);
+    renderSpeakers();
+    toast(`${spkName(id)}을(를) 만들었어요 · 배역 칸에서 끌어 놓거나 줄의 화자 칸에서 골라요`);
+  };
+  const close = () => { box.remove(); toolsFit(); };
+  no.onclick = close;
+  ok.onclick = done;
+  inp.onkeydown = (e) => {
+    e.stopPropagation();  // 입력 중 단축키가 먹지 않게
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter") done();
+    if (e.key === "Escape") close();
+  };
+  if (TK.view === "tools") $("tools").append(box); else $("spkList").prepend(box);
+  toolsFit();
+  inp.select();
+  box.scrollIntoView({ block: "nearest" });
 }
 
 // 화자 순서 = 번호(숫자키) 순서: 대사 많은 순, 같으면 먼저 생긴 순

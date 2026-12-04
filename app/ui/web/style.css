@@ -1008,7 +1008,7 @@ kbd + kbd { margin-left: 2px; }
 .spk-tabs button.on { color: var(--text); background: var(--raise); }
 .p-speakers { position: relative; }
 /* 배역 · 화자 트랙 탭을 바꿔도 영상 크기가 그대로이게 높이는 하나로 (위 경계를 끌어 바꾼다) */
-.p-speakers { height: var(--tk-h, 250px); }
+.p-speakers { height: var(--tk-h, 280px); }
 /* 파일 이름은 상단 바에도 있어서 미리보기 머리줄은 빼고 영상·트랙에 자리를 준다 */
 .p-player > .panel-head { display: none; }
 .tk-grip { position: absolute; left: 0; right: 0; top: -3px; height: 7px; cursor: ns-resize; z-index: 2; }
@@ -1097,9 +1097,12 @@ kbd + kbd { margin-left: 2px; }
 .tool-add .ic { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); font-weight: 700; font-size: 16px; }
 .tool-add .nm { font-size: 13px; font-weight: 600; }
 .tool-add .ds { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tools { gap: 14px; }
-.tool-items { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
-.tool-add { grid-template-columns: 24px 1fr; grid-template-rows: auto; column-gap: 8px; padding: 6px 10px 6px 7px; }
+.tools { gap: 8px; padding: 8px 10px; }
+.tool-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.tool-add { grid-template-columns: 22px auto; grid-template-rows: auto; column-gap: 6px; padding: 4px 10px 4px 5px; }
+#tools .tool-add .ic { width: 22px; height: 22px; }
+#spkNew { margin: 0; } #spkNew:hover { transform: none; box-shadow: none; }
+#spkList #spkNew { margin: 4px 0 8px; }
 .tool-add .ic { grid-row: auto; width: 24px; height: 24px; font-size: 13px; border-radius: 6px; }
 .tool-add .ds { display: none; }
 #lines.me-only .line:not(.me):not(.active) { opacity: .35; }
@@ -1113,7 +1116,7 @@ kbd + kbd { margin-left: 2px; }
 /* 화자를 골라 그 화자 줄만 보는 중 */
 .only-note { padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--accent-bg); color: var(--text); font-size: 12px; }
 /* 대본 머리: 좁아지면 검색 칸부터 줄어든다 */
-.panel-head > .search { flex: 1 1 240px; max-width: 420px; min-width: 120px; height: 30px; padding: 0 4px 0 10px; margin: 0 auto 0 8px; }  /* 목록·대본 바로 옆, 남는 폭만큼 (버튼들은 오른쪽 끝) */
+.panel-head > .search { flex: 0 1 190px; min-width: 110px; height: 28px; padding: 0 4px 0 10px; margin: 0 auto 0 8px; }  /* 목록·대본 바로 옆, 남는 폭만큼 (버튼들은 오른쪽 끝) */
 .only-note[hidden] { display: none; }
 .panel-head > #lineCount { flex: none; }
 

@@ -358,6 +358,15 @@ $("tkGrip").addEventListener("pointerdown", (e) => {
   $("tkGrip").addEventListener("pointerup", up, { once: true });
 });
 try { const h = localStorage.getItem("tkH"); if (h) $("pSpk").style.setProperty("--tk-h", h); } catch {}
+// 넣기 탭에 쓰는 칸이 열렸는데 안 들어가면 아래 칸을 잠깐 키운다 (닫으면 원래 높이로, 저장은 안 한다)
+function toolsFit() {
+  const p = $("pSpk"), tools = $("tools"), open = !tools.hidden && tools.querySelector(".card");
+  let h = "";
+  try { h = localStorage.getItem("tkH") || ""; } catch {}
+  if (h) p.style.setProperty("--tk-h", h); else p.style.removeProperty("--tk-h");
+  const need = open ? tools.scrollHeight - tools.clientHeight : 0;
+  if (need > 0) p.style.setProperty("--tk-h", Math.round(Math.min(p.offsetHeight + need + 4, $("editor").clientHeight - 260)) + "px");
+}
 
 // 고른 화자는 다른 곳을 누르면 풀린다. 대본(그 화자 줄만 보이는 곳)과 선택 막대는 눌러도 그대로
 document.addEventListener("pointerdown", (e) => { if (S.selSpk && !e.target.closest("[data-pick], #spkMenu, #lines, #bulkBar, #toast")) unpickSpeaker(); });
