@@ -50,7 +50,7 @@ function wizShow(t) {
     ctx.append(li);
   }
   WZ.ask = t != null || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
-  $("wizQ").textContent = t != null ? "넣은 대사예요. 누구인가요?" : WZ.ask ? "처음 듣는 목소리예요. 누구인가요?" : `${spkName(to)}인가요?`;
+  $("wizQ").textContent = t != null ? "넣은 대사예요. 누구인가요?" : WZ.ask ? "처음 듣는 목소리예요. 누구인가요?" : `${spkName(to)}${castOf(to).gender ? `(${castOf(to).gender})` : ""}인가요?`;
   wizRender();
   playOnce(k);
   document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -68,7 +68,13 @@ function wizRender() {
     const n = document.createElement("span");
     n.className = "n";
     n.textContent = segs().filter((x) => x.ok && x.speaker === id).length + "줄";
-    b.append(spkName(id), n);
+    // 성별: 보이고, 눌러서 바꾼다 (남 → 여 → 모름). 답하기로 번지지 않게
+    const c = castOf(id), g = document.createElement("span");
+    g.className = "g";
+    g.textContent = c.gender || "성별?";
+    g.title = "성별 (눌러서 바꾸기)";
+    g.onclick = (e) => { e.stopPropagation(); snap(); c.gender = { 남: "여", 여: "", "": "남" }[c.gender || ""]; setDirty(true); renderSpeakers(); wizRender(); };
+    b.append(spkName(id), g, n);
     b.onclick = () => wizAnswer(id);
     box.append(b);
   });
