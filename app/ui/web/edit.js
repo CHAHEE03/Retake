@@ -78,6 +78,7 @@ function commitLine(s) {
   toggleSel(i);
   setActive(i);
   setDirty(true);
+  if (typeof wizEditing === "function") wizEditing(s);  // 배역 맞추기 중이면 Space 가 이 줄로
 }
 
 // Alt+←→ 시작, Ctrl+←→ 끝을 0.05초씩 (연달아 누른 건 되돌리기 한 번으로)

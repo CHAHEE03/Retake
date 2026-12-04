@@ -32,7 +32,7 @@ function wizShow(t, quiet) {
   const k = t ?? segs().findIndex((s) => !s.kind && !s.ok);
   if (k < 0) { if (!quiet) { wizStop(); toast("모든 줄의 배역을 맞췄어요"); } return; }
   if (!quiet || segs()[k] !== WZ.seg) WZ.no = false;  // 다른 줄로 넘어가면 "아니요" 상태는 풀린다
-  if (!quiet) WZ.edited = false;
+  if (!quiet) WZ.editSeg = null;
   WZ.k = k;
   WZ.seg = segs()[k];
   WZ.added = t != null;
@@ -74,19 +74,26 @@ function wizShow(t, quiet) {
   document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
-// Space: 고치지 않았으면 질문 줄을 듣고 그 줄 끝에서 멈춘다 (줄 밖이면 줄 처음부터). 고친 뒤엔 평소처럼 이어서
+// Space: 질문 줄을 듣고 그 줄 끝에서 멈춘다 (줄 밖이면 줄 처음부터).
+// 다른 줄의 시간을 고치는 중이면 그 줄로. Esc(또는 답하기)로 고치기를 끝내면 다시 질문 줄로
 function wizPlay() {
-  const s = WZ.seg;
-  if (!video.paused || WZ.edited || !s || !segs().includes(s)) return togglePlay();
+  const s = WZ.editSeg && segs().includes(WZ.editSeg) ? WZ.editSeg : WZ.seg;
+  if (!video.paused || !s || !segs().includes(s)) return togglePlay();
   if (video.currentTime < s.start || video.currentTime >= s.end - 0.05) video.currentTime = s.start;
   togglePlay();
   S.stopAt = s.end;
 }
 
+// 타임라인 · I/O · Alt/Ctrl+←→ 로 시간을 고친 줄 (edit.js commitLine 이 부른다)
+function wizEditing(s) {
+  if (!wzOn() || s === WZ.seg) return;
+  if (WZ.editSeg !== s) toast("이 줄을 고치는 중이에요 · Space 는 이 줄만 · 다 고치면 Esc 로 질문 줄로");
+  WZ.editSeg = s;
+}
+
 // 대본·타임라인·화자 칸에서 고치면 바로 따라 그린다 (renderLines · startEdit 끝에서 부른다)
 function wizRefresh() {
   if (!wzOn()) return;
-  WZ.edited = true;  // 대사·시간을 고친 뒤엔 Space 가 그 줄 끝에서 멈추지 않는다 (앞뒤를 이어 들으며 맞추게)
   const k = segs().indexOf(WZ.seg);  // 줄을 넣고 지우면 번호가 밀리니 줄 자체로 찾는다
   wizShow(WZ.added && k >= 0 && !segs()[k].ok ? k : undefined, true);
 }
@@ -192,7 +199,7 @@ addEventListener("keydown", (e) => {
   if (e.target.isContentEditable || (e.target.matches?.("input, textarea, select") && e.target !== $("wizName"))) return;  // 대사 고치는 중
   const inp = e.target === $("wizName"), typed = inp && $("wizName").value.trim();
   let f = null;
-  if (e.key === "Escape") f = wizStop;
+  if (e.key === "Escape") f = WZ.editSeg ? () => { WZ.editSeg = null; clearSel(); toast("질문 줄로 돌아왔어요"); playOnce(WZ.k); } : wizStop;
   else if (e.key === "Enter" && typed) f = () => wizAnswer({ name: typed });
   else if (typed || (e.target.matches?.("input, textarea, [contenteditable]") && !inp)) return;  // 이름 적는 중
   else if (e.key === "Enter" && !WZ.ask) f = $("wizYes").onclick;
