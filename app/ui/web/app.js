@@ -22,7 +22,7 @@ const S = {
   sel: new Set(),      // 선택한 줄 번호 (일괄 수정용)
   undo: [],            // 되돌리기용 이전 상태들
 };
-const KIND_NAMES = { scene: "장면", effect: "효과", music: "음악", memo: "메모" };
+const KIND_NAMES = { scene: "장면", act: "지문", effect: "효과", music: "음악", memo: "메모" };
 const video = $("video");
 
 /* 앱 안 확인 창 (브라우저 confirm·prompt 대신 모양을 맞춘다).

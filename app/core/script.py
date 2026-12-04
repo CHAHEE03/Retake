@@ -1,7 +1,7 @@
-"""대본 구성: 대사 사이에 장면(#)·효과(E.)·음악(▶M.)·메모 줄을 끼운다.
+"""대본 구성: 대사 사이에 장면(#)·지문( )·효과(E.)·음악(▶M.)·메모 줄을 끼운다.
 이런 줄은 segments 안에 kind 가 붙은 길이 0짜리 줄로 둔다 (speaker 없음)."""
 
-KINDS = ("scene", "effect", "music", "memo")
+KINDS = ("scene", "act", "effect", "music", "memo")
 SCENE_GAP = 6.0  # 초. 대사가 이만큼 끊기면 장면이 바뀐 것으로 본다
 
 

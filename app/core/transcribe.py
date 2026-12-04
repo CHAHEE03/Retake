@@ -39,6 +39,52 @@ def split_gaps(seg):
     return [{"start": ws[0][0], "end": ws[-1][1], "text": "".join(w[2] for w in ws).strip(), "words": ws} for ws in out]
 
 
+# 박스 다듬기: whisper 는 줄 첫·끝 단어를 앞뒤 침묵·음악까지 늘려 찍는다
+# (오징어게임3 '정확': 49줄 중 14줄이 0.2~0.6초 일찍 시작, 끝도 0.7초 늦게. 손으로 맞춘 줄을 새로 잘라먹은 곳 0)
+PAD_A, PAD_B, TRIM_MAX = 0.1, 0.15, 2.0  # 목소리 앞·뒤 여유, 한 번에 줄이는 최대(초)
+
+
+def _loud(db, a, b):
+    """[a, b] 에서 소리 크기가 둘레 바닥보다 12dB 넘게 0.05초 이어지는 처음·끝 (db: 10ms 마다)"""
+    i0, i1 = int(a * 100), int(b * 100)
+    seg = db[i0:i1]
+    if len(seg) < 6:
+        return None
+    hot = seg > np.percentile(db[max(0, i0 - 150): i1 + 150], 15) + 12
+    k = np.flatnonzero(np.convolve(hot, np.ones(5), "valid") == 5)
+    return (a + k[0] / 100, a + (k[-1] + 5) / 100) if len(k) else None
+
+
+def _trim(seg, speech, db):
+    """목소리 감지와 소리 크기가 둘 다 '목소리 없음'인 앞뒤만 줄인다. 둘이 다르면 덜 자르는 쪽.
+    늘어난 첫·끝 단어 안에서만 줄여서 단어 하나를 통째로 버리지는 않는다"""
+    a, b, words = seg["start"], seg["end"], seg["words"]
+    parts = [(max(x, a), min(y, b)) for x, y in speech if y > a and x < b]
+    loud = _loud(db, a, b)
+    if not words or not parts or not loud:
+        return seg  # 하나라도 못 찾으면 (가공된 목소리·음악 등) 그대로
+    na = min(max(a, min(parts[0][0], loud[0]) - PAD_A), a + TRIM_MAX, words[0][1] - 0.05)
+    nb = max(min(b, max(parts[-1][1], loud[1]) + PAD_B), b - TRIM_MAX, words[-1][0] + 0.05)
+    na, nb = max(na, a), min(nb, b)
+    if nb - na < 0.3:
+        return seg
+    ws = [list(w) for w in words]
+    ws[0][0] = max(ws[0][0], na)
+    ws[-1][1] = min(ws[-1][1], nb)
+    return {**seg, "start": round(na, 2), "end": round(nb, 2), "words": [tuple(w) for w in ws]}
+
+
+def trim_to_voice(segs, samples):
+    """줄마다 박스를 실제 목소리에 맞춘다. 실버 VAD 는 faster-whisper 에 들어 있다"""
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+    opts = VadOptions(threshold=0.5, min_silence_duration_ms=80, speech_pad_ms=0, min_speech_duration_ms=60)
+    speech = [(v["start"] / SAMPLE_RATE, v["end"] / SAMPLE_RATE) for v in get_speech_timestamps(samples, opts)]
+    hop = SAMPLE_RATE // 100
+    n = len(samples) // hop
+    db = 20 * np.log10(np.sqrt((samples[: n * hop].reshape(n, hop) ** 2).mean(1)) + 1e-6)
+    return [_trim(s, speech, db) for s in segs]
+
+
 def _add_cuda_dlls():
     # pip의 nvidia-cublas/cudnn 휠은 DLL을 site-packages/nvidia/*/bin 에 둔다
     for base in sys.path:
@@ -73,7 +119,7 @@ def transcribe(samples: np.ndarray, quality="보통", language="ko", progress=No
                                    "words": [(w.start, w.end, w.word) for w in (s.words or [])]})
                 if progress:
                     progress(min(s.end / duration, 1.0))
-            return out, info.language
+            return trim_to_voice(out, samples), info.language
         except Exception as e:  # GPU 실패 → CPU로 재시도
             last_error = e
     raise RuntimeError("음성 인식에 실패했어요. 다시 시도해 주세요.") from last_error
@@ -88,4 +134,14 @@ if __name__ == "__main__":
     one = split_gaps({"start": 37.8, "end": 42, "text": "x", "words": [(37.87, 38.35, " 운"), (40.28, 40.42, " 좋게"), (40.42, 41.0, " 제일")]})
     assert len(one) == 1 and (one[0]["start"], one[0]["text"]) == (40.28, "운 좋게 제일"), one
     assert split_gaps({"start": 1, "end": 2, "text": "t", "words": []})[0]["text"] == "t"
+    # 박스 다듬기: 0~1초 조용, 1~2초 목소리, 2~3초 조용. 첫 단어가 0.2초부터, 끝 단어가 2.9초까지 늘어나 있다
+    db = np.full(300, -60.0)
+    db[100:200] = -10
+    w = [(0.2, 1.4, "게임을"), (1.5, 2.9, "죽습니다")]
+    t = _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, [(1.0, 2.0)], db)
+    assert (t["start"], t["end"], t["words"][0][0], t["words"][-1][1]) == (0.9, 2.15, 0.9, 2.15), t
+    assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, [], db)["start"] == 0.2  # 목소리 못 찾으면 그대로
+    loud_early = db.copy()
+    loud_early[40:100] = -10  # 소리 크기는 0.4초부터 크다 (목소리 감지는 1초) → 덜 자르는 쪽 0.3초
+    assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, [(1.0, 2.0)], loud_early)["start"] == 0.3
     print("transcribe ok")

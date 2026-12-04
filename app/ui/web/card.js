@@ -6,13 +6,13 @@ const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 
 // 카드는 늘 대본의 그 줄 바로 아래에 열린다 (타임라인·트랙에서 넣거나 고쳐도). 카드 밖을 누르면: 쓴 게 있으면 넣고(완료), 없으면 닫는다 (넣기로 막 만든 줄은 그대로 둔다)
 addEventListener("pointerdown", (e) => { if (CARD.el && !CARD.el.contains(e.target) && !e.target.closest?.(".popover")) CARD.out?.(); }, true);
 // 음악 끝(■)은 따로 넣지 않는다: 음악을 넣으면 끝도 같이 생기고 타임라인 막대 끝을 끌어 옮긴다 (맨 앞에 ■ 를 쳐서 넣을 수는 있다)
-const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["memo", "메모"]];
-const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
-const CARD_TITLE = { "": "대사", scene: "장면", effect: "효과", music: "음악", stop: "음악 끝", memo: "메모", dir: "감정" };
+const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["act", "( ) 지문"], ["effect", "E. 효과"], ["music", "M. 음악"], ["memo", "메모"]];
+const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", act: "장면 설명이나 행동 (예: 기훈이 천천히 일어난다)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
+const CARD_TITLE = { "": "대사", scene: "장면", act: "지문", effect: "효과", music: "음악", stop: "음악 끝", memo: "메모", dir: "감정" };
 // 종류마다 색 · 표시 글자 · 한 줄 설명 (넣기 탭 카드, 끌 때 표시, 타임라인 막대가 같이 쓴다)
-const KIND_LOOK = { "": ["#4b8bff", "“", "말하는 대사"], scene: ["#e0b341", "#", "장소 · 시간이 바뀌는 곳"], effect: ["#3fbf9b", "E", "효과음 · 상황"],
+const KIND_LOOK = { "": ["#4b8bff", "“", "말하는 대사"], scene: ["#e0b341", "#", "장소 · 시간이 바뀌는 곳"], act: ["#8fa6c8", "¶", "대사 없이 설명 한 줄"], effect: ["#3fbf9b", "E", "효과음 · 상황"],
   music: ["#a78bfa", "♪", "배경 음악 · 끝은 막대를 끌어"], stop: ["#a78bfa", "■", "배경 음악 끝"], memo: ["#ff8a8a", "✎", "나만 보는 메모"],
-  dir: ["#c9a86a", "( )", "대사 위에 놓아 감정·지문"] };
+  dir: ["#c9a86a", "( )", "대사 위에 놓아 감정·말투"] };
 
 // kind: 도구 탭에서 누른 종류 (N 키 등에서 오면 이벤트라 무시하고 대사)
 function addLineHere(kind) {
@@ -29,10 +29,10 @@ function addLineHere(kind) {
   openCard(-1, t, { kind: typeof kind === "string" ? kind : "" });
 }
 /* ── 도구 탭 "넣기": 종류를 타임라인·화자 트랙·대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 ──
-   놓이는 자리 규칙이 같은 것끼리 묶는다: 말하는 줄(그 시간에, 화자 트랙이면 그 화자) · 대사에 붙는 것(장면은 그 대사 위, 감정은 그 대사에) · 그 시간 그대로 */
+   놓이는 자리 규칙이 같은 것끼리 묶는다: 말하는 줄(그 시간에, 화자 트랙이면 그 화자) · 대사에 붙는 것(장면·지문은 그 대사 위, 감정은 그 대사에) · 그 시간 그대로 */
 const TOOL_GROUPS = [
   ["말하는 줄", [["", "놓은 시간에 · 트랙이면 그 화자"], ["new", "새 화자를 만들어 그 대사로"]]],
-  ["대사에 붙는 것", [["scene", "놓은 대사 위에서 시작"], ["dir", "놓은 대사에 감정·지문"]]],
+  ["대사에 붙는 것", [["scene", "놓은 대사 위에서 시작"], ["act", "놓은 대사 위에 설명 한 줄"], ["dir", "놓은 대사에 감정·말투"]]],
   ["그 시간 그대로", [["effect", "효과음·상황"], ["music", "배경 음악 · 끝은 막대를 끌어"], ["memo", "나만 보는 메모"]]],
 ];
 $("toolAdd").append(...TOOL_GROUPS.map(([name, items]) => {
@@ -134,7 +134,7 @@ async function toolInsert(k, t, at, spk) {
   if (!k && spk === "new") spk = newSpeaker();
   const a = segs(), id = Math.max(-1, ...a.map((x) => x.id)) + 1, kind = k === "stop" ? "music" : k;
   at = Math.min(at, a.length);
-  if (k === "scene") {  // 장면은 그 대사 위에서 시작한다: 말하는 중인 대사 한가운데면 그 대사 앞으로 (뒤로 가면 다음 대사에 붙는다)
+  if (k === "scene" || k === "act") {  // 장면·지문은 그 대사 위에서 시작한다: 말하는 중인 대사 한가운데면 그 대사 앞으로 (뒤로 가면 다음 대사에 붙는다)
     const j = a.findIndex((x) => !x.kind && x.start <= t && t < x.end);
     if (j >= 0 && j < at) { at = j; t = a[j].start; }
   }

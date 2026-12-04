@@ -94,6 +94,7 @@ h2 { font-size: 15px; margin: 28px 0 10px; }
 .sd { font-weight: 700; margin: -10px 0 14px; }
 .mood { color: #7a7a85; font-size: .85em; margin: -8px 0 16px; }
 .e { font-weight: 700; margin: 0 0 16px; }
+.act { color: #55555f; font-style: italic; margin: 0 0 16px; }
 .m { color: #3557c5; font-weight: 700; margin: 0 0 16px; }
 .memo { color: #d04a4a; margin: 0 0 8px; }
 .turn { margin: 0 0 16px; break-inside: avoid; }
@@ -283,6 +284,8 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
                     out.append(f"<p class=\"sd\">({html.escape(s['desc'])})</p>")
                 if s.get("mood"):
                     out.append(f"<p class=\"mood\">분위기 · {html.escape(' · '.join(s['mood']))}</p>")
+            elif kind == "act":
+                out.append(f"<p class=\"act\">({t})</p>")
             elif kind == "effect":
                 out.append(f"<p class=\"e\">E. {t}</p>")
             elif kind == "music":
@@ -348,6 +351,8 @@ def to_md(project, opts=None) -> str:
                 out += [f"**({esc(s['desc'])})**", ""]
             if s.get("mood"):
                 out += [f"*분위기 · {esc(' · '.join(s['mood']))}*", ""]
+        elif kind == "act":
+            out += [f"*({text(s.get('text', ''))})*", ""]
         elif kind == "effect":
             out += [f"**E. {text(s.get('text', ''))}**", ""]
         elif kind == "music":
@@ -474,6 +479,8 @@ def to_docx(project, path, shots_dir=None, opts=None):
                     body.append(_para([_run(f"({s['desc']})", True)], after=200))
                 if s.get("mood"):
                     body.append(_para([_run("분위기 · " + " · ".join(s["mood"]), color="7A7A85", size=round(o["size"] * 1.3))], after=200))
+            elif kind == "act":
+                body.append(_para([_run("(", color="55555F"), *_text_runs(t, o, "55555F"), _run(")", color="55555F")], after=200))
             elif kind == "effect":
                 body.append(_para([_run("E. ", True), *_text_runs(t, o, b=True)], after=200))
             elif kind == "music":
