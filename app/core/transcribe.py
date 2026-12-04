@@ -45,15 +45,33 @@ def split_gaps(seg):
 PAD_A, PAD_B, TRIM_MAX = 0.1, 0.15, 2.0  # 목소리 앞·뒤 여유, 한 번에 줄이는 최대(초)
 
 
+RISE, DIP = 3, 6  # 확 커진 곳(바닥 +12dB)에서 바닥 +3dB 넘는 소리를 따라 되짚는다. 0.06초(6칸)까지 끊겨도 이어서
+
+
 def _loud(db, a, b):
-    """[a, b] 에서 소리 크기가 둘레 바닥보다 12dB 넘게 0.05초 이어지는 처음·끝 (db: 10ms 마다)"""
+    """[a, b] 에서 목소리의 처음·끝 (db: 10ms 마다).
+    소리 크기가 둘레 바닥보다 12dB 넘게 0.05초 이어지는 곳을 찾고, 거기서 바닥 +4dB 까지 앞뒤로 되짚는다
+    (확 커진 곳만 쓰면 여린 첫소리(ㅅ·ㅎ·숨)만큼 박스가 늦게 시작했다. 타임라인 파형은 작은 소리도 크게 보여서 그 차이가 보인다)"""
     i0, i1 = int(a * 100), int(b * 100)
     seg = db[i0:i1]
     if len(seg) < 6:
         return None
-    hot = seg > np.percentile(db[max(0, i0 - 150): i1 + 150], 15) + 12
-    k = np.flatnonzero(np.convolve(hot, np.ones(5), "valid") == 5)
-    return (a + k[0] / 100, a + (k[-1] + 5) / 100) if len(k) else None
+    floor = np.percentile(db[max(0, i0 - 150): i1 + 150], 15)
+    k = np.flatnonzero(np.convolve(seg > floor + 12, np.ones(5), "valid") == 5)
+    if not len(k):
+        return None
+    lo, hi = k[0], k[-1] + 5
+    j = lo
+    while j > 0 and lo - j <= DIP:
+        j -= 1
+        if seg[j] > floor + RISE:
+            lo = j
+    j = hi - 1
+    while j < len(seg) - 1 and j - (hi - 1) <= DIP:
+        j += 1
+        if seg[j] > floor + RISE:
+            hi = j + 1
+    return a + lo / 100, a + hi / 100
 
 
 def _trim(seg, db):
@@ -65,13 +83,13 @@ def _trim(seg, db):
         return seg
     na = min(max(a, loud[0] - PAD_A), a + TRIM_MAX, words[0][1] - 0.05)
     nb = max(min(b, loud[1] + PAD_B), b - TRIM_MAX, words[-1][0] + 0.05)
-    na, nb = max(na, a), min(nb, b)
+    na, nb = round(max(na, a), 2), round(min(nb, b), 2)
     if nb - na < 0.3:
         return seg
     ws = [list(w) for w in words]
     ws[0][0] = max(ws[0][0], na)
     ws[-1][1] = min(ws[-1][1], nb)
-    return {**seg, "start": round(na, 2), "end": round(nb, 2), "words": [tuple(w) for w in ws]}
+    return {**seg, "start": na, "end": nb, "words": [tuple(w) for w in ws]}
 
 
 def trim_to_voice(segs, samples):
@@ -134,9 +152,11 @@ if __name__ == "__main__":
     # 박스 다듬기: 0~1초 조용, 1~2초 목소리, 2~3초 조용. 첫 단어가 0.2초부터, 끝 단어가 2.9초까지 늘어나 있다
     db = np.full(300, -60.0)
     db[100:200] = -10
+    db[95:100] = -50  # 확 커지기 전 0.05초 동안 커지기 시작한다
+    db[88:92] = -52  # 그 앞에 0.03초 끊겼다가 여린 첫소리 → 시작은 0.88초 기준
     w = [(0.2, 1.4, "게임을"), (1.5, 2.9, "죽습니다")]
     t = _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, db)
-    assert (t["start"], t["end"], t["words"][0][0], t["words"][-1][1]) == (0.9, 2.15, 0.9, 2.15), t
+    assert (t["start"], t["end"], t["words"][0][0], t["words"][-1][1]) == (0.78, 2.15, 0.78, 2.15), t
     assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, np.full(300, -60.0))["start"] == 0.2  # 소리를 못 찾으면 그대로
     music = db.copy()
     music[0:100] = -10  # 줄 시작부터 음악이 크다 → 앞은 못 줄인다
