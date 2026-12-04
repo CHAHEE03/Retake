@@ -1048,33 +1048,12 @@ function mapClusters(old, labels) {
 }
 
 // 고친 글은 그대로 두고, 목소리로 화자만 다시 나눈다 (Ctrl+Z로 되돌리기)
-function rediarMenu(anchor) {
-  if (!S.project) return;
-  const n = Object.keys(S.project.speakers).length;
-  const menu = $("spkMenu");
-  menu.textContent = "";
-  const h = document.createElement("div");
-  h.className = "menu-note";
-  h.textContent = "몇 명으로 다시 나눌까요? (고친 글은 그대로)";
-  menu.append(h);
-  for (const k of [0, 2, 3, 4, 5, 6, 7, 8, 10, 12]) {
-    const b = document.createElement("button");
-    b.textContent = k ? `${k}명` + (k === n ? " (지금)" : "") : "자동";
-    b.onclick = () => { menu.hidden = true; rediarize(k); };
-    menu.append(b);
-  }
-  const grid = document.createElement("div");
-  grid.className = "menu-grid";
-  grid.append(...[...menu.querySelectorAll("button")]);
-  menu.append(grid);
-  placeMenu(menu, anchor);
-}
 // 배역 칸 머리의 "더 보기 ▾": 자주 안 쓰는 화자 일
 $("btnSpkMore").onclick = (e) => {
   if (!S.project) return;
   const menu = $("spkMenu"), at = e.currentTarget;
   menu.textContent = "";
-  for (const [label, fn] of [["+ 화자 추가", spkAdd], ["화자 다시 나누기…", () => rediarMenu(at)], ["비슷한 목소리 찾기…", () => findMajors(at)]]) {
+  for (const [label, fn] of [["+ 화자 추가", spkAdd], ["비슷한 목소리 찾기…", () => findMajors(at)]]) {
     const b = document.createElement("button");
     b.textContent = label;
     b.onclick = (ev) => { ev.stopPropagation(); menu.hidden = true; fn(); };
@@ -1083,10 +1062,11 @@ $("btnSpkMore").onclick = (e) => {
   placeMenu(menu, at);
 };
 
-// only: 그 화자의 줄만 다시 나눈다 (가장 큰 묶음이 그 화자로 남고 나머지는 새 화자)
+// 그 화자의 줄만 다시 나눈다 (가장 큰 묶음이 그 화자로 남고 나머지는 새 화자).
+// 배역 맞추기로 확인한 줄(✓)은 사람이 답한 것이라 건드리지 않는다. (전체 다시 나누기는 그 답을 덮어써서 뺐다)
 async function rediarize(count, only) {
-  const ds = segs().filter((s) => !s.kind && (!only || s.speaker === only));
-  if (!ds.length) return toast("대사 줄이 없어요");
+  const ds = segs().filter((s) => !s.kind && s.speaker === only && !s.ok);
+  if (ds.length < count) return toast(`확인 안 한 줄이 ${ds.length}줄뿐이라 나눌 수 없어요 (✓ 줄은 그대로 둬요)`);
   const r = await withProgress(baseName(S.project.media_path), "화자 구분 중",
     () => api.rediarize(S.project.media_path, ds.map((s) => [s.start, s.end]), count));
   if (r.error) return toast(r.error, true);
@@ -1102,9 +1082,7 @@ async function rediarize(count, only) {
   });
   rerenderAll();
   setDirty(true);
-  if (only) return toast(`${spkName(only)}을(를) ${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄이 새 화자로 · Ctrl+Z로 되돌리기`);
-  const empty = Object.keys(S.project.speakers).filter((id) => !ds.some((s) => s.speaker === id)).length;
-  toast(`${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄의 화자가 바뀜` + (empty ? ` · 줄 없는 화자 ${empty}명은 "N줄 ▾"에서 지울 수 있어요` : "") + " · Ctrl+Z로 되돌리기");
+  toast(`${spkName(only)}을(를) ${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄이 새 화자로` + (segs().some((s) => s.ok && s.speaker === only) ? " · ✓ 줄은 그대로" : "") + " · Ctrl+Z로 되돌리기");
 }
 
 /* ── "?" 애매한 줄: 개수 표시, 누르면 다음 "?" 줄로 가서 한 번 들려준다 ── */
