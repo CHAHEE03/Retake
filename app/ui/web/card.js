@@ -50,6 +50,15 @@ $("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
   b.innerHTML = `<span class="ic">+</span><span class="nm">새 화자</span><span class="ds">이름·성별 정해 만들기</span>`;
   return b;
 })());
+// 넣기 탭 빈 곳 오른쪽: 각 버튼 간단 설명 (버튼과 같은 색 이름 + 설명)
+$("toolKinds").append(...[...CARD_KINDS, ["dir"], ["new"]].flatMap(([k]) => {
+  const nm = document.createElement("kbd"), ds = document.createElement("i");
+  if (k === "new") { nm.textContent = "새 화자"; ds.textContent = "이름·성별 정해 만들기 · 끌어 놓으면 새 화자 대사"; return [nm, ds]; }
+  nm.textContent = CARD_TITLE[k];
+  nm.style.color = KIND_LOOK[k][0];
+  ds.textContent = KIND_LOOK[k][2];
+  return [nm, ds];
+}));
 let toolDrag = null;
 // spk: 그 화자의 대사로 ("new" 면 새 화자) · tap: 끌지 않고 눌렀을 때 (없으면 재생 위치에 넣기, null 이면 아무것도)
 function toolGrab(e, k, spk, tap) {

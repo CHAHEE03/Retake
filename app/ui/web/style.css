@@ -1117,11 +1117,13 @@ kbd + kbd { margin-left: 2px; }
 #tools .tool-add .ic { grid-row: auto; width: 22px; height: 22px; }
 #tools .tool-add .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 아무것도 안 쓸 때 오른쪽 아래 빈 곳에 넣는 법 */
-.tool-idle { margin-top: auto; align-self: flex-end; max-width: 100%; min-height: 0; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, auto); gap: 4px 8px; align-items: center; padding: 8px 12px; border-radius: 8px; background: var(--panel-2); color: var(--muted); font-size: 12px; line-height: 1.4; text-align: left; }
-.tool-idle b { grid-column: 1 / -1; color: var(--text-2); font-size: 12.5px; }
-.tool-idle kbd { justify-self: end; padding: 1px 7px; border-radius: 5px; background: var(--raise, #2a2a30); color: var(--text-2); font: 600 11px inherit; font-family: inherit; }
-.tool-idle i { font-style: normal; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-idle { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }  /* 왼쪽 넣는 법 · 오른쪽 버튼 설명 */
+.tool-how { min-width: 0; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: min-content; gap: 4px 8px; align-items: center; padding: 8px 12px; border-radius: 8px; background: var(--panel-2); color: var(--muted); font-size: 12px; line-height: 1.4; }
+.tool-how b { grid-column: 1 / -1; color: var(--text-2); font-size: 12.5px; }
+.tool-how kbd { justify-self: end; padding: 1px 7px; border-radius: 5px; background: var(--raise, #2a2a30); color: var(--text-2); font: 600 11px inherit; font-family: inherit; }
+.tool-how i { font-style: normal; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tools { overflow-x: hidden; }
+#toolKinds { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }  /* 7개라 두 쌍씩 */
 #tools:has(> .card, > .dir-pop:not([hidden])) .tool-idle { display: none; }
 #spkNew { margin: 0; } #spkNew:hover { transform: none; box-shadow: none; }
 #spkList #spkNew { margin: 4px 0 8px; }
