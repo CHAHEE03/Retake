@@ -47,7 +47,7 @@ $("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
   b.dataset.spk = "new";
   b.style.setProperty("--c", "#9aa0aa");
   b.title = "새 화자 · 누르면 화자만 만들고, 끌어 놓으면 그 자리에 새 화자 대사로";
-  b.innerHTML = `<span class="ic">+</span><span class="nm">새 화자</span>`;
+  b.innerHTML = `<span class="ic">+</span><span class="nm">새 화자</span><span class="ds">이름·성별 정해 만들기</span>`;
   return b;
 })());
 let toolDrag = null;
