@@ -28,28 +28,36 @@ function addLineHere(kind) {
   }
   openCard(-1, t, { kind: typeof kind === "string" ? kind : "" });
 }
-/* ── 도구 탭 "넣기": 종류를 타임라인·화자 트랙·대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 ── */
-$("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
-  const b = document.createElement("button"), [c, ic, ds] = KIND_LOOK[k];
-  b.className = "tool-add";
-  b.dataset.k = k;
-  b.style.setProperty("--c", c);
-  b.title = `${CARD_TITLE[k]}: ${ds} · 끌어 놓으면 그 자리에, 누르면 재생 위치에`;
-  b.innerHTML = `<span class="ic"></span><span class="nm"></span><span class="ds"></span>`;
-  b.querySelector(".ic").textContent = ic;
-  b.querySelector(".nm").textContent = CARD_TITLE[k];
-  b.querySelector(".ds").textContent = ds;
-  return b;
-}), (() => {  // + 새 화자: 누르면 화자만 만들고, 끌어 놓으면 새 화자의 대사로
-  const b = document.createElement("button");
-  b.className = "tool-add";
-  b.dataset.k = "";
-  b.dataset.spk = "new";
-  b.style.setProperty("--c", "#9aa0aa");
-  b.title = "새 화자 · 누르면 화자만 만들고, 끌어 놓으면 그 자리에 새 화자 대사로";
-  b.innerHTML = `<span class="ic">+</span><span class="nm">새 화자</span><span class="ds">이름·성별 정해 만들기</span>`;
-  return b;
-})());
+/* ── 도구 탭 "넣기": 종류를 타임라인·화자 트랙·대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 ──
+   놓이는 자리 규칙이 같은 것끼리 묶는다: 말하는 줄(그 시간에, 화자 트랙이면 그 화자) · 대사에 붙는 것(장면은 그 대사 위, 감정은 그 대사에) · 그 시간 그대로 */
+const TOOL_GROUPS = [
+  ["말하는 줄", [["", "놓은 시간에 · 트랙이면 그 화자"], ["new", "새 화자를 만들어 그 대사로"]]],
+  ["대사에 붙는 것", [["scene", "놓은 대사 위에서 시작"], ["dir", "놓은 대사에 감정·지문"]]],
+  ["그 시간 그대로", [["effect", "효과음·상황"], ["music", "배경 음악 · 끝은 막대를 끌어"], ["memo", "나만 보는 메모"]]],
+];
+$("toolAdd").append(...TOOL_GROUPS.map(([name, items]) => {
+  const g = document.createElement("div"), row = document.createElement("div"), lb = document.createElement("span");
+  g.className = "tool-grp";
+  g.style.flex = `${items.length} 1 ${items.length * 96}px`;
+  lb.className = "tool-glbl";
+  lb.textContent = name;
+  row.className = "tool-row";
+  row.append(...items.map(([k, ds]) => {
+    const b = document.createElement("button"), isNew = k === "new", [c, ic] = isNew ? ["#9aa0aa", "+"] : KIND_LOOK[k], nm = isNew ? "새 화자" : CARD_TITLE[k];
+    b.className = "tool-add";
+    b.dataset.k = isNew ? "" : k;
+    if (isNew) b.dataset.spk = "new";  // 누르면 화자만 만들고, 끌어 놓으면 새 화자의 대사로
+    b.style.setProperty("--c", c);
+    b.title = `${nm}: ${ds} · ${isNew ? "누르면 화자만 만들고, 끌어 놓으면 그 자리에 새 화자 대사로" : "끌어 놓으면 그 자리에, 누르면 재생 위치에"}`;
+    b.innerHTML = `<span class="ic"></span><span class="nm"></span><span class="ds"></span>`;
+    b.querySelector(".ic").textContent = ic;
+    b.querySelector(".nm").textContent = nm;
+    b.querySelector(".ds").textContent = ds;
+    return b;
+  }));
+  g.append(lb, row);
+  return g;
+}));
 let toolDrag = null;
 // spk: 그 화자의 대사로 ("new" 면 새 화자) · tap: 끌지 않고 눌렀을 때 (없으면 재생 위치에 넣기, null 이면 아무것도)
 function toolGrab(e, k, spk, tap) {
