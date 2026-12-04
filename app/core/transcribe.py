@@ -40,7 +40,8 @@ def split_gaps(seg):
 
 
 # 박스 다듬기: whisper 는 줄 첫·끝 단어를 앞뒤 침묵·음악까지 늘려 찍는다
-# (오징어게임3 '정확': 49줄 중 14줄이 0.2~0.6초 일찍 시작, 끝도 0.7초 늦게. 손으로 맞춘 줄을 새로 잘라먹은 곳 0)
+# → 파형(소리 크기)이 둘레 바닥보다 확 커지는 곳을 목소리 시작·끝으로 본다.
+# 목소리 감지(VAD)는 숨소리·잡음도 목소리로 봐서 뺐다. 목소리만 분리한 파형과 거의 같았다 (오징어게임3: 차이 0.02초 안팎)
 PAD_A, PAD_B, TRIM_MAX = 0.1, 0.15, 2.0  # 목소리 앞·뒤 여유, 한 번에 줄이는 최대(초)
 
 
@@ -55,16 +56,15 @@ def _loud(db, a, b):
     return (a + k[0] / 100, a + (k[-1] + 5) / 100) if len(k) else None
 
 
-def _trim(seg, speech, db):
-    """목소리 감지와 소리 크기가 둘 다 '목소리 없음'인 앞뒤만 줄인다. 둘이 다르면 덜 자르는 쪽.
-    늘어난 첫·끝 단어 안에서만 줄여서 단어 하나를 통째로 버리지는 않는다"""
+def _trim(seg, db):
+    """파형이 조용한 앞뒤만 줄인다. 늘어난 첫·끝 단어 안에서만 줄여서 단어 하나를 통째로 버리지는 않는다.
+    줄 시작부터 음악·소음이 크면 못 줄인다 (목소리를 잘라먹는 쪽보다 낫다)"""
     a, b, words = seg["start"], seg["end"], seg["words"]
-    parts = [(max(x, a), min(y, b)) for x, y in speech if y > a and x < b]
     loud = _loud(db, a, b)
-    if not words or not parts or not loud:
-        return seg  # 하나라도 못 찾으면 (가공된 목소리·음악 등) 그대로
-    na = min(max(a, min(parts[0][0], loud[0]) - PAD_A), a + TRIM_MAX, words[0][1] - 0.05)
-    nb = max(min(b, max(parts[-1][1], loud[1]) + PAD_B), b - TRIM_MAX, words[-1][0] + 0.05)
+    if not words or not loud:
+        return seg
+    na = min(max(a, loud[0] - PAD_A), a + TRIM_MAX, words[0][1] - 0.05)
+    nb = max(min(b, loud[1] + PAD_B), b - TRIM_MAX, words[-1][0] + 0.05)
     na, nb = max(na, a), min(nb, b)
     if nb - na < 0.3:
         return seg
@@ -75,14 +75,11 @@ def _trim(seg, speech, db):
 
 
 def trim_to_voice(segs, samples):
-    """줄마다 박스를 실제 목소리에 맞춘다. 실버 VAD 는 faster-whisper 에 들어 있다"""
-    from faster_whisper.vad import VadOptions, get_speech_timestamps
-    opts = VadOptions(threshold=0.5, min_silence_duration_ms=80, speech_pad_ms=0, min_speech_duration_ms=60)
-    speech = [(v["start"] / SAMPLE_RATE, v["end"] / SAMPLE_RATE) for v in get_speech_timestamps(samples, opts)]
+    """줄마다 박스를 실제 목소리(파형)에 맞춘다"""
     hop = SAMPLE_RATE // 100
     n = len(samples) // hop
     db = 20 * np.log10(np.sqrt((samples[: n * hop].reshape(n, hop) ** 2).mean(1)) + 1e-6)
-    return [_trim(s, speech, db) for s in segs]
+    return [_trim(s, db) for s in segs]
 
 
 def _add_cuda_dlls():
@@ -138,10 +135,10 @@ if __name__ == "__main__":
     db = np.full(300, -60.0)
     db[100:200] = -10
     w = [(0.2, 1.4, "게임을"), (1.5, 2.9, "죽습니다")]
-    t = _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, [(1.0, 2.0)], db)
+    t = _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, db)
     assert (t["start"], t["end"], t["words"][0][0], t["words"][-1][1]) == (0.9, 2.15, 0.9, 2.15), t
-    assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, [], db)["start"] == 0.2  # 목소리 못 찾으면 그대로
-    loud_early = db.copy()
-    loud_early[40:100] = -10  # 소리 크기는 0.4초부터 크다 (목소리 감지는 1초) → 덜 자르는 쪽 0.3초
-    assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, [(1.0, 2.0)], loud_early)["start"] == 0.3
+    assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, np.full(300, -60.0))["start"] == 0.2  # 소리를 못 찾으면 그대로
+    music = db.copy()
+    music[0:100] = -10  # 줄 시작부터 음악이 크다 → 앞은 못 줄인다
+    assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, music)["start"] == 0.2
     print("transcribe ok")
