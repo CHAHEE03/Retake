@@ -765,8 +765,6 @@ kbd + kbd { margin-left: 2px; }
 .ab-text { margin-top: 10px; }
 .ab-text-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
 .ab-text pre { margin: 0; max-height: 300px; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font: 11.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; }
-.exp-tips { width: calc(100% - 14px); margin: 2px 0 6px 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; resize: vertical; outline: none; }
-.exp-tips:focus { border-color: var(--accent); }
 
 /* ── 작업 관리 ── */
 .projs { width: min(900px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); }
@@ -822,8 +820,6 @@ kbd + kbd { margin-left: 2px; }
 .eb-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
 .eb-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eb-f { max-width: 40%; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#setTips { width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; resize: vertical; outline: none; }
-#setTips:focus { border-color: var(--accent); }
 .prefs-page .row.top { align-items: flex-start; }
 .prefs-page .row .grow { flex: 1; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 

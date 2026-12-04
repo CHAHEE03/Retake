@@ -78,7 +78,7 @@ def to_txt(project, fmt="name", footer=False) -> str:
 
 
 # 내보내기 창에서 바꿀 수 있는 문서 옵션 (export.js 기본값과 같게)
-DOC_OPTS = {"cast": True, "tips": True, "dir": True, "shots": True, "times": False, "highlight": True,
+DOC_OPTS = {"cast": True, "dir": True, "shots": True, "times": False, "highlight": True,
             "breath": True, "credit": True, "size": 15, "spacing": 1.75, "paper": "A4", "margin": 16}
 
 DOC_CSS = """
@@ -88,7 +88,6 @@ h1 { font-size: 24px; margin: 0 0 24px; letter-spacing: -.02em; }
 h2 { font-size: 15px; margin: 28px 0 10px; }
 .cast p { margin: 2px 0; }
 .cast .grp { margin-top: 14px; }
-.tip { margin: 0 0 14px; color: #3b3b44; }
 .who { margin: 14px 0 28px; padding-bottom: 20px; border-bottom: 1px solid #e4e4e8; }
 .who p { margin: 0 0 8px; }
 .scene { font-weight: 700; margin: 34px 0 14px; }
@@ -146,7 +145,6 @@ def _spk_order(project):
 
 
 CODE_SETS = {"ㄱ": "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌ", "a": "abcdefghijkl", "1": "123456789"}  # edit.js 와 같게
-DEFAULT_TIPS = ""  # 사용자가 쓴 Tip만 넣는다
 
 
 def _schemes(project):
@@ -169,13 +167,6 @@ def _readers(sc):
 
 def _code_label(sc, code):
     return code if sc["style"] == "ㄱ" else code + ")"
-
-
-def _tips_html(project):
-    if project.get("tipsOn") is False:
-        return ""
-    tips = [t.strip() for t in (project.get("tips", DEFAULT_TIPS) or "").splitlines() if t.strip()]
-    return "".join(f"<p class=\"tip\"><b>- Tip {n}</b><br>{html.escape(t)}</p>" for n, t in enumerate(tips, 1))
 
 
 def _cast_html(project):
@@ -268,7 +259,7 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
             f"body {{ font-size: {float(o['size']):g}px; line-height: {float(o['spacing']):g}; }}")
     out = [f"<!doctype html><html lang=\"ko\"><meta charset=\"utf-8\"><title>{html.escape(title)}</title>",
            f"<style>{DOC_CSS}\n{page}</style><body><h1>{html.escape(title)}</h1>",
-           _tips_html(project) if o["tips"] else "", _cast_html(project) if o["cast"] else ""]
+           _cast_html(project) if o["cast"] else ""]
     turn = None  # 지금 쓰는 사람
     ol = _ol_ids(project)
 
@@ -333,11 +324,6 @@ def to_md(project, opts=None) -> str:
     esc = lambda t: re.sub(r"([\\`*_\[\]#<>|])", r"\\\1", t)  # 마크다운 기호가 글자로 보이게
     out = [f"# {esc(title)}", ""]
     ol = _ol_ids(project)
-    if o["tips"] and project.get("tipsOn") is not False:
-        for n, t in enumerate([t.strip() for t in (project.get("tips") or "").splitlines() if t.strip()], 1):
-            out += [f"> **Tip {n}** {esc(t)}", ">"]
-        if out[-1] == ">":
-            out[-1] = ""
     if o["cast"]:
         order = _spk_order(project)
         rows = []
@@ -451,19 +437,16 @@ if __name__ == "__main__":
     assert "<p class=\"scene\"># 집 안</p>" in h and "<p class=\"turn me\"><b>ㄱ) 지수 :</b> 왔어" in h, h
     assert "남 - ㄱ 지수" in h and "<b>ㄱ) 지수 (남)</b><p>주인공</p>" in h, h
     assert to_txt(p).count("\n") == 4
-    assert "Tip" not in h, h  # 기본 Tip 없음
-    p["tips"] = "기호로 찾기\n쉼 표시는 /"
-    h = to_html(p)
-    assert "- Tip 1</b><br>기호로 찾기" in h and "- Tip 2" in h, h
+    p["tips"] = "예전 파일의 Tip"  # Tip 기능은 뺐다: 예전 작업 파일에 남아 있어도 안 나온다
+    assert "Tip" not in to_html(p) and "Tip" not in to_md(p)
     # 새 형식: 구성 둘 → 등장인물에 둘 다, 대사 앞 기호는 이어 붙인다
     del p["readers"]
     p["schemes"] = [{"style": "ㄱ", "men": 1, "women": 1, "assign": {"SPEAKER_0": "ㄱ", "SPEAKER_1": "ㄴ"}},
                     {"style": "a", "men": 2, "women": 0, "assign": {"SPEAKER_0": "a", "SPEAKER_1": "b"}}]
-    p["tipsOn"] = False
     p["speakers"]["SPEAKER_1"] = "민지"
     h = to_html(p)
     assert "[ 1남 1녀 ]" in h and "[ 2남 0녀 ]" in h and "남 - a) 지수" in h and "여 - ㄴ 민지" in h, h
-    assert "<b>ㄱa) 지수 :</b>" in h and "<b>ㄴb) 민지 :</b>" in h and "Tip" not in h, h
+    assert "<b>ㄱa) 지수 :</b>" in h and "<b>ㄴb) 민지 :</b>" in h, h
     # 옵션: 끄면 빠지고, 모양 값은 CSS로
     h = to_html(p, opts={"cast": False, "dir": False, "breath": False, "times": True, "size": 18, "paper": "B5"})
     assert "등장인물" not in h and "(웃으며)" not in h and "응 그래" in h and "class=\"br\"" not in h, h

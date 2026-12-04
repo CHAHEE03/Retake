@@ -1,12 +1,6 @@
 /* ── 설정 (Ctrl+,): app_dir/settings.json. 바꾸면 바로 저장 ──
    startup: home|last · recover: on|off · exportKind: pdf|html|video|srt|txt · exportDir: media|docs|last */
-// 기본 Tip: Tip을 아직 안 적은 작업의 대본 맨 앞에 들어간다 (설정 → 내보내기에서 고친다)
-const TIPS_DEFAULT = [
-  "먼저 영상을 끝까지 보고 인물의 상황과 감정을 파악한 뒤 연기해 보세요.",
-  "( ) 안의 지문은 감정과 행동, / 는 끊어 읽는 곳이에요.",
-  "내 배역 기호를 찾아 대사에 표시해 두면 따라가기 편해요.",
-].join("\n");
-const SET_DEFAULT = { startup: "home", exportKind: "pdf", exportDir: "media", tips: TIPS_DEFAULT, recover: "on" };
+const SET_DEFAULT = { startup: "home", exportKind: "pdf", exportDir: "media", recover: "on" };
 let SET = { ...SET_DEFAULT };
 
 async function loadSettings() {
@@ -95,4 +89,3 @@ async function renderAbout() {
   };
   $("abBack").onclick = () => { $("abText").hidden = true; };
 }
-$("setTipsReset").onclick = () => { $("setTips").value = TIPS_DEFAULT; saveSetting("tips", TIPS_DEFAULT); };

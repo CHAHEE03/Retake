@@ -2,7 +2,7 @@
    옵션은 형식 묶음(doc=pdf·html, video, srt, txt)마다 settings.json 의 exportOpts 에 남는다.
    newdlg.js(scrubby, esc), edit.js(withProgress), settings.js(SET) 다음에 불러온다. */
 const EXP_DEFAULT = {
-  doc: { cast: true, tips: true, dir: true, shots: true, times: false, highlight: true, breath: true, credit: true,
+  doc: { cast: true, dir: true, shots: true, times: false, highlight: true, breath: true, credit: true,
          size: 15, spacing: 1.75, paper: "A4", margin: 16, range: "all" },
   video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all", audio: "orig" },
   srt: { names: true, dirs: false },
@@ -16,7 +16,7 @@ const EXP_NAME = { pdf: "인쇄용", html: "웹페이지 대본", md: "마크다
 const EXP_UI = {
   doc: [
     ["sec", "내용"],
-    ["chk", "cast", "등장인물 · 배역표"], ["castbox"], ["chk", "tips", "맨 앞에 Tip"], ["tips"], ["chk", "dir", "지문 (괄호)"],
+    ["chk", "cast", "등장인물 · 배역표"], ["castbox"], ["chk", "dir", "지문 (괄호)"],
     ["chk", "shots", "장면 사진", null, "pdf html"], ["chk", "highlight", "내 대사 강조", null, "pdf html"], ["chk", "breath", "호흡 표시 ( / )"],
     ["chk", "times", "대사 앞에 시간"], ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
@@ -118,7 +118,6 @@ function renderExpOpts() {
     }
     if (type === "bgmbox") { sec.append(expBgmBox()); continue; }
     if (type === "castbox") { if (o.cast) sec.append(expCastBox()); continue; }
-    if (type === "tips") { if (o.tips) sec.append(expTipsBox()); continue; }
     const row = document.createElement("div");
     row.className = "row";
     if (type === "chk") {
@@ -153,18 +152,6 @@ function renderExpOpts() {
     }
     sec.append(row);
   }
-}
-// Tip 글: 작업 파일에 남는다. 한 줄이 Tip 하나
-function expTipsBox() {
-  const t = document.createElement("textarea");
-  t.className = "exp-tips";
-  t.rows = 3;
-  t.spellcheck = false;
-  t.placeholder = "한 줄에 Tip 하나 (예: 내 기호를 Ctrl+F로 찾으면 내 대사만 따라가요)";
-  t.value = S.project.tips || "";
-  t.oninput = () => { S.project.tips = t.value; S.project.tipsOn = true; setDirty(true); expPreview(); };
-  t.onkeydown = (e) => e.stopPropagation();
-  return t;
 }
 // 범위 아래 한 줄: 지금 고른 줄 수 / 내 배역 수
 function expRangeNote(range) {
