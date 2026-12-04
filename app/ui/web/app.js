@@ -629,7 +629,7 @@ $("btnAutoShot").onclick = async () => {
 };
 
 // 이름을 안 바꾼 "화자N" 은 번호(대사 많은 순)와 맞춘다: 2번 옆에 "화자3" 이 오면 헷갈린다
-function renumberSpeakers(ids) {
+function syncSpkNames(ids) {  // (속 번호를 다시 매기는 renumberSpeakers 는 edit.js)
   const sp = S.project.speakers;
   ids.forEach((id, k) => {
     if (!/^화자\d+$/.test(sp[id] || "") || sp[id] === `화자${k + 1}`) return;
@@ -642,7 +642,7 @@ function renderSpeakers() {
   const box = $("spkList");
   box.textContent = "";
   const ids = spkIds();
-  renumberSpeakers(ids);
+  syncSpkNames(ids);
   for (const id of ids) {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);

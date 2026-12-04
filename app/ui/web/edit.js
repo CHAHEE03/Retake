@@ -891,9 +891,7 @@ function spkAdd() {
 function spkIds() {
   const n = {};
   for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
-  // 배역 맞추기 중에는 정한 인물을 정한 순서대로 앞에 (답하는 동안 숫자키가 안 바뀌게), 그 밖엔 늘 대사 많은 순
-  const o = typeof wzOn === "function" && wzOn() ? (S.project.order || []).filter((id) => id in S.project.speakers) : [];
-  return [...o, ...Object.keys(S.project.speakers).filter((id) => !o.includes(id)).sort((a, b) => (n[b] || 0) - (n[a] || 0) || spkNum(a) - spkNum(b))];
+  return Object.keys(S.project.speakers).sort((a, b) => (n[b] || 0) - (n[a] || 0) || spkNum(a) - spkNum(b));  // 언제나 (배역 맞추기 중에도)
 }
 
 // 속 번호(SPEAKER_n)를 대사 많은 순으로 0, 1, 2… 다시 매긴다. 색 · 내보내기 배역 순서가 이 번호를 따른다.

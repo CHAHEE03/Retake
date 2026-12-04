@@ -131,7 +131,7 @@ function wizRender(quiet) {
   $("wizAsk").hidden = !WZ.ask;
   const box = $("wizPick");
   box.textContent = "";
-  (S.project.order || []).filter((id) => id in S.project.speakers).forEach((id, i) => {
+  spkIds().filter((id) => (S.project.order || []).includes(id)).forEach((id) => {  // 정한 인물을 번호(대사 많은) 순으로
     const b = document.createElement("button");
     b.className = "btn sm";
     b.style.setProperty("--c", color(id));
