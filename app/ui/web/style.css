@@ -1054,7 +1054,7 @@ kbd + kbd { margin-left: 2px; }
 .wiz-ctx li .chip { opacity: .7; }
 .wiz-ctx li.cur { padding: 10px 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text); font-size: 17px; font-weight: 560; }
 .wiz-ctx li.cur .chip { display: none; }
-.wiz-q { margin: 0; font-size: 26px; }
+.wiz-q { margin: 0; font-size: 19px; }
 .wiz-yn { display: flex; gap: 8px; }
 .wiz-yn .btn { flex: 1; height: 44px; font-size: 15px; }
 .wiz input { width: 100%; height: 40px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; outline: none; box-sizing: border-box; }
@@ -1075,4 +1075,3 @@ kbd + kbd { margin-left: 2px; }
 .wiz-pick .g { margin-left: 6px; padding: 0 5px; border-radius: 4px; color: var(--muted); font-size: 11px; }
 .wiz-pick .g:hover { color: var(--text); background: var(--raise); }
 .wiz-keys { color: var(--muted); font-size: 12px; align-self: center; }
-.wiz-sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }

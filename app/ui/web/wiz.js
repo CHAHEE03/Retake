@@ -32,6 +32,7 @@ function wizShow(t, quiet) {
   const k = t ?? segs().findIndex((s) => !s.kind && !s.ok);
   if (k < 0) { if (!quiet) { wizStop(); toast("모든 줄의 배역을 맞췄어요"); } return; }
   if (!quiet || segs()[k] !== WZ.seg) WZ.no = false;  // 다른 줄로 넘어가면 "아니요" 상태는 풀린다
+  if (!quiet) WZ.edited = false;
   WZ.k = k;
   WZ.seg = segs()[k];
   WZ.added = t != null;
@@ -59,21 +60,27 @@ function wizShow(t, quiet) {
     ctx.append(li);
   }
   WZ.ask = t != null || WZ.no || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
-  // 질문 문장 대신 짐작한 이름만 크게 (모르면 "새 목소리" / "넣은 대사")
-  $("wizQ").textContent = t != null ? "넣은 대사" : WZ.no ? "누구?" : WZ.ask ? "새 목소리" : `${spkName(to)}${castOf(to).gender ? ` · ${castOf(to).gender}` : ""}`;
-  $("wizSub").textContent = t != null ? "방금 넣은 대사예요. 누가 말했는지 고르거나 새 이름을 적으세요"
-    : WZ.no ? "맞는 사람을 고르거나, 처음 나온 사람이면 이름을 적으세요"
-    : WZ.ask ? "아직 이름을 안 정한 목소리예요. 누군지 이름을 적거나, 이미 정한 사람이면 아래에서 고르세요"
-    : "이 사람 같아요. 맞으면 Enter, 아니면 N";
+  $("wizQ").textContent = t != null ? "넣은 대사예요. 누구인가요?" : WZ.no ? "그럼 누구인가요?" : WZ.ask ? "처음 듣는 목소리예요. 누구인가요?"
+    : `${spkName(to)}${castOf(to).gender ? `(${castOf(to).gender})` : ""}인가요?`;
   wizRender(quiet);
   if (quiet) return;
   playOnce(k);
   document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
+// Space: 고치지 않았으면 질문 줄을 듣고 그 줄 끝에서 멈춘다 (줄 밖이면 줄 처음부터). 고친 뒤엔 평소처럼 이어서
+function wizPlay() {
+  const s = WZ.seg;
+  if (!video.paused || WZ.edited || !s || !segs().includes(s)) return togglePlay();
+  if (video.currentTime < s.start || video.currentTime >= s.end - 0.05) video.currentTime = s.start;
+  togglePlay();
+  S.stopAt = s.end;
+}
+
 // 대본·타임라인·화자 칸에서 고치면 바로 따라 그린다 (renderLines · startEdit 끝에서 부른다)
 function wizRefresh() {
   if (!wzOn()) return;
+  WZ.edited = true;  // 대사·시간을 고친 뒤엔 Space 가 그 줄 끝에서 멈추지 않는다 (앞뒤를 이어 들으며 맞추게)
   const k = segs().indexOf(WZ.seg);  // 줄을 넣고 지우면 번호가 밀리니 줄 자체로 찾는다
   wizShow(WZ.added && k >= 0 && !segs()[k].ok ? k : undefined, true);
 }
@@ -140,8 +147,7 @@ function wizAnswer(to) {
 
 function wizNo() {
   WZ.ask = WZ.no = true;
-  $("wizQ").textContent = "누구?";
-  $("wizSub").textContent = "맞는 사람을 고르거나, 처음 나온 사람이면 이름을 적으세요";
+  $("wizQ").textContent = "그럼 누구인가요?";
   wizRender();
 }
 
@@ -186,7 +192,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "Enter" && !WZ.ask) f = $("wizYes").onclick;
   else if (e.code === "KeyN" && !WZ.ask) f = wizNo;
   else if (/^(Digit|Numpad)[0-9]$/.test(e.code) && !inp) f = () => {};  // 숫자로는 고르지 않는다 (뒤 화면 숫자키 = 화자 바꾸기로도 안 새게)
-  else if (e.code === "Space") f = togglePlay;  // 재생/멈춤은 평소처럼 (지금 위치부터 이어서)
+  else if (e.code === "Space") f = wizPlay;
   else if (e.code === "KeyR" && !inp) f = $("wizAgain").onclick;  // 이름 칸에선 R 자리가 한글 ㄱ 이라 안 가로챈다
   else if (e.key === "Backspace") f = wizBack;  // ←→ 는 평소처럼 0.1초 옮기기
   if (!f) return;
