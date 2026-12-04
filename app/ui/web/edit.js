@@ -456,6 +456,7 @@ $("bulkMerge").onclick = () => {
     first.text = `${first.text} ${a[k].text}`.trim();
     if (a[k].end >= first.end) { first.end = a[k].end; first.fix = { ...first.fix, end: a[k].fix?.end }; }
   }
+  if (ks.some((k) => !a[k].ok)) delete first.ok;  // 배역 맞추기: 안 답한 줄이 섞이면 합친 줄도 다시 묻는다
   const drop = new Set(ks.slice(1));
   S.project.segments = a.filter((_, k) => !drop.has(k));
   rerenderAll();
