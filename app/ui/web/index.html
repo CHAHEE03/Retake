@@ -327,11 +327,12 @@
     <div class="only-note" id="onlyNote" hidden></div>
     <div class="bulkbar" id="bulkBar" hidden>
       <b id="bulkCnt"></b>
-      <button class="btn sm" id="bulkSpk">화자 바꾸기</button>
-      <button class="btn sm" id="bulkMerge" title="같은 화자 줄을 한 줄로">한 줄로 합치기</button>
-      <button class="btn sm" id="bulkRedo" title="고른 구간만 더 정확한 모델로 다시 인식해요">다시 인식</button>
-      <button class="btn sm danger" id="bulkDel">지우기</button>
-      <button class="btn ghost sm" id="bulkClear">선택 해제</button>
+      <button class="btn ghost sm" id="bulkSpk">화자 바꾸기</button>
+      <button class="btn ghost sm" id="bulkMerge" title="같은 화자 줄을 한 줄로">한 줄로 합치기</button>
+      <button class="btn sm" id="bulkRedo" hidden></button><!-- 도구 메뉴·위 '다시 인식'이 누른다 -->
+      <span class="grow"></span>
+      <button class="btn ghost sm danger" id="bulkDel" title="고른 줄 지우기 (Delete)">지우기</button>
+      <button class="ib xs" id="bulkClear" title="선택 해제 (Esc)"><svg><use href="#i-x"/></svg></button>
     </div>
     <div class="cols"><span>#</span><span>시간</span><span>화자</span><span>대사<em>클릭 재생 · 더블클릭 수정 · 대사에 / 를 넣으면 호흡 표시</em></span></div>
     <div class="lines" id="lines"></div>

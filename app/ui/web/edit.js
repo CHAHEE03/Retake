@@ -420,7 +420,7 @@ function clearSel() {
 function renderBulk() {
   document.querySelectorAll(".line.sel").forEach((r) => r.classList.remove("sel"));
   for (const k of S.sel) document.querySelector(`.line[data-i="${k}"]`)?.classList.add("sel");
-  $("bulkBar").hidden = !S.sel.size || isDocView();  // 대본 보기는 읽고 고치는 곳이라 선택 막대를 안 띄운다
+  $("bulkBar").hidden = !S.sel.size;
   $("bulkCnt").textContent = `${S.sel.size}줄 선택`;
   const span = redoSpan();
   $("redoGo").disabled = !S.sel.size && !span;
