@@ -5,6 +5,8 @@
 const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 줄이면 -1)
 // 카드는 늘 대본의 그 줄 바로 아래에 열린다 (타임라인·트랙에서 넣거나 고쳐도). 카드 밖을 누르면: 쓴 게 있으면 넣고(완료), 없으면 닫는다
 addEventListener("pointerdown", (e) => { if (CARD.el && !CARD.el.contains(e.target) && !e.target.closest?.(".popover")) CARD.out?.(); }, true);
+// 넣기로 막 만든 줄을 비워 둔 채 재생하면(Space 등) 그 줄은 없던 일로
+video.addEventListener("play", () => { if (CARD.fresh && !CARD.fresh.text.trim() && !CARD.el?.querySelector(".cd-main")?.value.trim()) closeCard(); });
 // 음악 끝(■)은 따로 넣지 않는다: 음악을 넣으면 끝도 같이 생기고 타임라인 막대 끝을 끌어 옮긴다 (맨 앞에 ■ 를 쳐서 넣을 수는 있다)
 const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["memo", "메모"]];
 const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
