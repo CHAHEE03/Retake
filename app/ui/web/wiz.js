@@ -81,7 +81,9 @@ function wizShow(t, quiet, re) {
 // 다 맞춘 뒤: 닫지 않고 이 상태가 기본. 대본에서 화자를 눌러 다시 맞추기 · 넣은 줄 묻기 · 처음부터는 그대로 된다
 function wizDone(quiet) {
   const n = segs().filter((x) => !x.kind).length;
-  if (!quiet && WZ.k >= 0 && !WZ.re) toast("모든 줄의 배역을 맞췄어요");
+  // 다 맞추면 화자 번호를 대사 많은 순으로 다시 매긴다 (1번 = 주인공). 다시 맞추기로 분량이 바뀌어도 따라간다
+  const re = renumberSpeakers();
+  if (!quiet && WZ.k >= 0 && !WZ.re) toast("모든 줄의 배역을 맞췄어요" + (re ? " · 화자 번호를 대사 많은 순으로 다시 매겼어요" : ""));
   Object.assign(WZ, { k: -1, seg: null, ask: false, no: false, re: false, added: false, editSeg: null });
   $("wizProg").textContent = `${n} / ${n} ✓`;
   $("wizCtx").textContent = "";

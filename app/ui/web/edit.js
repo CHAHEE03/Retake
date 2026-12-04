@@ -888,9 +888,36 @@ function spkAdd() {
 function spkIds() {
   const n = {};
   for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
-  // 배역 맞추기로 정한 인물은 정한 순서대로 앞에 (숫자키가 안 바뀌게), 나머지는 대사 많은 순
-  const o = (S.project.order || []).filter((id) => id in S.project.speakers);
+  // 배역 맞추기 중에는 정한 인물을 정한 순서대로 앞에 (답하는 동안 숫자키가 안 바뀌게), 그 밖엔 늘 대사 많은 순
+  const o = typeof wzOn === "function" && wzOn() ? (S.project.order || []).filter((id) => id in S.project.speakers) : [];
   return [...o, ...Object.keys(S.project.speakers).filter((id) => !o.includes(id)).sort((a, b) => (n[b] || 0) - (n[a] || 0) || spkNum(a) - spkNum(b))];
+}
+
+// 속 번호(SPEAKER_n)를 대사 많은 순으로 0, 1, 2… 다시 매긴다. 색 · 내보내기 배역 순서가 이 번호를 따른다.
+// 이름이 "화자N" 그대로면 새 번호로. 바뀐 게 있으면 true
+function renumberSpeakers() {
+  const p = S.project, ids = Object.keys(p.speakers);
+  const n = {};
+  for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
+  ids.sort((a, b) => (n[b] || 0) - (n[a] || 0) || spkNum(a) - spkNum(b));
+  const to = Object.fromEntries(ids.map((id, k) => [id, `SPEAKER_${k}`]));
+  if (ids.every((id) => to[id] === id)) return false;
+  snap();
+  const m = (id) => to[id] ?? id, keys = (o) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [m(k), v]));
+  for (const s of segs()) if (s.speaker != null) s.speaker = m(s.speaker);
+  p.speakers = Object.fromEntries(ids.map((id, k) => [to[id], /^화자\d+$/.test(p.speakers[id] || "") ? `화자${k + 1}` : p.speakers[id]]));
+  if (p.cast) p.cast = keys(p.cast);
+  if (p.me) p.me = p.me.map(m);
+  if (p.order) p.order = p.order.map(m);
+  // 배역 맞추기 묶음 → 인물: 없어진 묶음은 새 번호와 겹칠 수 있어 뺀다
+  if (p.wiz) p.wiz = Object.fromEntries(Object.entries(p.wiz).filter(([k]) => k in to).map(([k, v]) => [m(k), m(v)]));
+  for (const sc of p.schemes || []) if (sc.assign) sc.assign = keys(sc.assign);
+  S.selSpk = S.selSpk && m(S.selSpk);
+  S.only = null;
+  setDirty(true);
+  rerenderAll();
+  spkOnly();
+  return true;
 }
 
 // id 화자를 to 에게 합친다 (줄을 넘기고 id 는 지운다). to 가 없으면 줄 없는 화자 지우기

@@ -829,8 +829,10 @@ kbd + kbd { margin-left: 2px; }
 .si-add { margin-top: 6px; }
 
 /* 대본 보기: 인쇄용 대본과 같은 모양 (밝은 종이) */
-.seg.mini { display: inline-grid; grid-template-columns: 1fr 1fr; margin-left: 6px; }
-.seg.mini button { height: 24px; padding: 0 10px; font-size: 12px; }
+/* 머리줄 안 작은 전환: 테두리·그림자 없이 머리줄 높이에 맞춰 (튀어나와 보이지 않게) */
+.seg.mini { display: inline-grid; grid-template-columns: 1fr 1fr; height: 24px; padding: 2px; margin-left: 6px; border: 0; align-self: center; }
+.seg.mini button { height: 20px; padding: 0 10px; font-size: 12px; }
+.seg.mini button.on { box-shadow: none; }
 .p-script.doc .cols { display: none; }
 .p-script.doc .lines { background: #f7f6f2; color: #1b1b1f; padding: 28px 0 40vh; }
 .p-script.doc .line { display: block; max-width: 760px; margin: 0 auto; padding: 8px 36px 8px 34px; border-left: 3px solid transparent; border-top: 0; font-size: 15px; line-height: 1.75; }
