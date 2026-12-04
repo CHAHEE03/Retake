@@ -325,8 +325,24 @@ function openProject(p, path) {
   loadPeaks(p.media_path);
 }
 
+// OL(겹침): 바로 앞 대사(다른 화자)가 끝나기 전에 시작하는 대사. 저장하지 않고 시간으로 매번 센다 (core/export.py _ol_ids 와 같게)
+const OL_GAP = 0.15;
+function olIds() {
+  const out = new Set();
+  let prev = null;
+  for (const s of segs()) {
+    if (s.kind) continue;
+    if (prev && s.speaker !== prev.speaker && s.start < prev.end - OL_GAP) out.add(s);
+    prev = s;
+  }
+  return out;
+}
+console.assert((() => { const sv = S.project; S.project = { segments: [{ start: 0, end: 2, speaker: "A" }, { start: 1.5, end: 3, speaker: "B" }, { start: 2.9, end: 4, speaker: "A" }, { start: 3.5, end: 5, speaker: "A" }] };
+  const r = [...olIds()].map((s) => s.start).join(); S.project = sv; return r === "1.5"; })(), "olIds");
+
 function renderLines() {
   const box = $("lines");
+  S.ol = olIds();
   box.textContent = "";
   const frag = document.createDocumentFragment();
   S.sel.clear();
@@ -342,6 +358,12 @@ function renderLines() {
     const time = document.createElement("span");
     time.className = "time";
     time.textContent = seg.kind ? "" : fmt(seg.start);
+    if (!seg.kind) {  // 대사 길이: 입 맞추기 연습할 때 얼마나 빨리 읽을지
+      const d = document.createElement("span");
+      d.className = "dur";
+      d.textContent = `${(seg.end - seg.start).toFixed(1)}초`;
+      time.append(d);
+    }
     let chip;
     if (seg.kind) {
       chip = document.createElement("span");
@@ -385,6 +407,13 @@ function renderLines() {
 // 대사 칸: (지문) 대사 + 캡처
 function fillBody(body, seg) {
   body.textContent = "";
+  if (S.ol?.has(seg)) {
+    const o = document.createElement("span");
+    o.className = "ol";
+    o.textContent = "OL";
+    o.title = "앞 사람 대사가 끝나기 전에 들어가요 (시간이 겹쳐서 자동으로 붙어요)";
+    body.append(o);
+  }
   if (seg.dir) body.append(dirEl(seg));
   const txt = document.createElement("p");
   txt.className = "txt";

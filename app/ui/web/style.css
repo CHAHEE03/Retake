@@ -357,6 +357,11 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; position
 .line.active .idx, .line.active .time { color: var(--accent-2); }
 .line .idx { color: #5f5f68; font: 500 11.5px/22px var(--mono); }
 .line .time { color: var(--text-2); font: 500 12px/22px var(--mono); }
+.line .time .dur { display: block; margin-top: -4px; color: var(--text-3, #6b6b75); font-size: 10.5px; line-height: 14px; }
+.line .ol { flex: none; align-self: flex-start; margin: 3px 6px 0 0; padding: 0 5px; border-radius: 4px; background: rgba(255,138,76,.16);
+  color: #ff9d5c; font: 700 11px/16px var(--mono); cursor: help; }
+.p-script.doc .line .ol { margin: 0 4px 0 0; background: none; padding: 0; color: #6b6b75; font: inherit; }
+.p-script.doc .line .ol::before { content: "("; } .p-script.doc .line .ol::after { content: ")"; }
 .line .chip { cursor: pointer; border: 0; justify-self: start; }
 .line .chip:hover { background: color-mix(in srgb, var(--c) 26%, transparent); }
 .line .txt { margin: 0; font-size: 14px; line-height: 22px; color: var(--text); word-break: keep-all; overflow-wrap: anywhere; border-radius: 4px; }

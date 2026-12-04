@@ -25,6 +25,25 @@ def _lines(project):
     return [s for s in project["segments"] if not s.get("kind")]
 
 
+OL_GAP = 0.15  # 이만큼 넘게 앞 대사 끝보다 먼저 시작하면 겹침 (ui/web/app.js olIds 와 같게)
+
+
+def _ol_ids(project):
+    """앞 대사(다른 화자)가 끝나기 전에 시작하는 대사들의 id: 대본에 OL(겹침)로 적는다"""
+    out, prev = set(), None
+    for s in _lines(project):
+        if prev and s["speaker"] != prev["speaker"] and s["start"] < prev["end"] - OL_GAP:
+            out.add(s["id"])
+        prev = s
+    return out
+
+
+def _dir_text(seg, ol):
+    """(지문) 안에 들어갈 글: 겹치면 맨 앞에 OL (직접 OL 을 적었으면 한 번만)"""
+    parts = [x.strip() for x in (seg.get("dir") or "").split(",") if x.strip()]
+    return ", ".join((["OL"] if seg.get("id") in ol and "OL" not in parts else []) + parts)
+
+
 def _plain(text):
     """호흡 표시 / 를 뺀 글"""
     return " ".join(text.replace("/", " ").split())
@@ -109,8 +128,8 @@ def _esc_text(text, breath=True):
     return "<span class=\"br\">/</span>".join(html.escape(x.strip()) for x in text.split("/"))
 
 
-def _line_html(seg, o=DOC_OPTS):
-    d = (seg.get("dir") or "").strip() if o["dir"] else ""
+def _line_html(seg, o=DOC_OPTS, ol=()):
+    d = _dir_text(seg, ol) if o["dir"] else ""
     return (f"<span class=\"dir\">({html.escape(d)})</span> " if d else "") + _esc_text(seg["text"], o["breath"])
 
 
@@ -245,6 +264,7 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
            f"<style>{DOC_CSS}\n{page}</style><body><h1>{html.escape(title)}</h1>",
            _tips_html(project) if o["tips"] else "", _cast_html(project) if o["cast"] else ""]
     turn = None  # 지금 쓰는 사람
+    ol = _ol_ids(project)
 
     def close():
         nonlocal turn
@@ -282,13 +302,13 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
             continue
         stamp = f"<span class=\"t\">{int(s['start']) // 60:02}:{int(s['start']) % 60:02}</span>" if o["times"] else ""
         if s["speaker"] == turn:
-            out.append("<br>" + stamp + _line_html(s, o))
+            out.append("<br>" + stamp + _line_html(s, o, ol))
         else:
             close()
             code = _codes(project, s["speaker"])
             label = (f"{html.escape(code)} " if code else "") + html.escape(_name(project, s))
             cls = "turn me" if s["speaker"] in me else "turn"
-            out.append(f"<p class=\"{cls}\">{stamp}<b>{label} :</b> {_line_html(s, o)}")
+            out.append(f"<p class=\"{cls}\">{stamp}<b>{label} :</b> {_line_html(s, o, ol)}")
             turn = s["speaker"]
     close()
     out.append("<p class=\"end\">- 수고하셨습니다 -</p>")
@@ -306,6 +326,7 @@ def to_md(project, opts=None) -> str:
     title = project.get("title") or Path(project.get("media_path", "대본")).stem
     esc = lambda t: re.sub(r"([\\`*_\[\]#<>|])", r"\\\1", t)  # 마크다운 기호가 글자로 보이게
     out = [f"# {esc(title)}", ""]
+    ol = _ol_ids(project)
     if o["tips"] and project.get("tipsOn") is not False:
         for n, t in enumerate([t.strip() for t in (project.get("tips") or "").splitlines() if t.strip()], 1):
             out += [f"> **Tip {n}** {esc(t)}", ">"]
@@ -343,7 +364,7 @@ def to_md(project, opts=None) -> str:
             out += [f"*(\\* {text(s.get('text', ''))})*", ""]
         else:
             code = _codes(project, s["speaker"])
-            d = (s.get("dir") or "").strip() if o["dir"] else ""
+            d = _dir_text(s, ol) if o["dir"] else ""
             stamp = f"`{int(s['start']) // 60:02}:{int(s['start']) % 60:02}` " if o["times"] else ""
             out += [f"{stamp}**{esc((code + ' ' if code else '') + _name(project, s))} :** "
                     + (f"*({esc(d)})* " if d else "") + text(s["text"]), ""]
@@ -443,6 +464,15 @@ if __name__ == "__main__":
     assert "<span class=\"t\">00:03</span>" in h and "font-size: 18px" in h and "size: B5" in h, h
     assert to_srt(p, names=False, burn=True, dirs=True, shift=1).split("\n\n")[2].endswith("(웃으며) 응 그래"), to_srt(p, False, True, True, 1)
     assert "00:00:01,000 --> 00:00:02,000" in to_srt(p, shift=1)
+    # OL: 다른 화자 대사가 끝나기 전에 시작하면 (OL), 직접 적은 OL 은 한 번만
+    q = {"speakers": {}, "segments": [{"id": 0, "start": 0, "end": 2, "speaker": "A", "text": "가"},
+                                      {"id": 1, "start": 1.5, "end": 3, "speaker": "B", "text": "나", "dir": "OL, 웃으며"},
+                                      {"id": 2, "start": 2.9, "end": 4, "speaker": "A", "text": "다"},
+                                      {"id": 3, "start": 3.5, "end": 5, "speaker": "A", "text": "라"}]}
+    assert _ol_ids(q) == {1}, _ol_ids(q)
+    h = to_html(q)
+    assert "(OL, 웃으며)</span> 나" in h and "(OL)" not in h, h
+    assert "*(OL, 웃으며)* 나" in to_md(q), to_md(q)
     assert to_txt(p, "time").startswith("[61:01] 지수: 안녕") and to_txt(p, "text").startswith("안녕\n")
     assert "class=\"credit\">Retake" in to_html(p) and "credit\">" not in to_html(p, opts={"credit": False}), "credit"
     assert to_txt(p, footer=True).rstrip().endswith("개인 연습용으로 만든 대본이에요.") and "Retake" not in to_txt(p)
