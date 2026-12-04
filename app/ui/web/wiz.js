@@ -61,6 +61,10 @@ function wizShow(t, quiet) {
   WZ.ask = t != null || WZ.no || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
   // 질문 문장 대신 짐작한 이름만 크게 (모르면 "새 목소리" / "넣은 대사")
   $("wizQ").textContent = t != null ? "넣은 대사" : WZ.no ? "누구?" : WZ.ask ? "새 목소리" : `${spkName(to)}${castOf(to).gender ? ` · ${castOf(to).gender}` : ""}`;
+  $("wizSub").textContent = t != null ? "방금 넣은 대사예요. 누가 말했는지 고르거나 새 이름을 적으세요"
+    : WZ.no ? "맞는 사람을 고르거나, 처음 나온 사람이면 이름을 적으세요"
+    : WZ.ask ? "아직 이름을 안 정한 목소리예요. 누군지 이름을 적거나, 이미 정한 사람이면 아래에서 고르세요"
+    : "이 사람 같아요. 맞으면 Enter, 아니면 N";
   wizRender(quiet);
   if (quiet) return;
   playOnce(k);
@@ -137,6 +141,7 @@ function wizAnswer(to) {
 function wizNo() {
   WZ.ask = WZ.no = true;
   $("wizQ").textContent = "누구?";
+  $("wizSub").textContent = "맞는 사람을 고르거나, 처음 나온 사람이면 이름을 적으세요";
   wizRender();
 }
 
