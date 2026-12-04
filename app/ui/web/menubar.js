@@ -1,4 +1,4 @@
-/* ── 위쪽 메뉴 막대 (Adobe식): 파일 · 편집 · 재생 · 도구 · 도움말. 모든 기능을 단축키와 함께 여기서 찾는다 ──
+/* ── 위쪽 메뉴 막대 (Adobe식): 파일 · 편집 · 재생 · 도움말. 모든 기능을 단축키와 함께 여기서 찾는다 ──
    메뉴가 하나 열려 있으면 다른 이름 위로 마우스만 옮겨도 그 메뉴로 바뀐다. 다른 스크립트 다음에 불러온다. */
 const MB = { open: null };
 const noProj = () => !S.project || $("editor").hidden;
@@ -43,11 +43,8 @@ function menuItems(name) {
     { label: "대사 추가", key: "N", fn: addLineHere, disabled: np },
     { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start"), disabled: np },
     { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end"), disabled: np },
-  ];
-  if (name === "tool") return [
-    // 고른 줄이 있으면 바로, 없으면 고르기 모드 (대본에서 줄 누르기 · 왼쪽 타임라인/트랙에서 끌기)
+    "hr",
     { label: S.sel.size ? `다시 인식 (고른 ${S.sel.size}줄)` : "다시 인식…", fn: redoStart, disabled: np },
-    { label: "배역 맞추기", fn: wizStart, disabled: np },
     { label: "배역 나누기…", fn: openCast, disabled: np },
     { label: "장면 자동 캡처", fn: () => $("btnAutoShot").click(), disabled: np },
   ];

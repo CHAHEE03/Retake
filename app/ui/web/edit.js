@@ -377,8 +377,7 @@ function redoEnd() {
   $("redoHint").hidden = true;
 }
 $("redoCancel").onclick = () => { redoEnd(); clearSel(); };
-$("toolRedo").onclick = redoStart;
-$("toolShot").onclick = () => $("btnAutoShot").click();
+$("btnAsr").onclick = redoStart;
 $("redoGo").onclick = () => $("bulkRedo").click();
 // 고르기 모드에선 대본 줄을 누르면 재생 대신 고르기
 $("lines").addEventListener("click", (e) => {
