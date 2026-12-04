@@ -394,7 +394,6 @@ function fillBody(body, seg) {
   acts.className = "acts";
   // 대본 보기는 "고치기" 하나 (사진 · GIF · 지우기는 카드 안), 목록 보기는 사진 · GIF · 지우기
   acts.innerHTML = '<button data-act="edit" title="이 줄 고치기 (대사 · 감정 · 장면 정보 · 음악 · 사진)">고치기</button>'
-    + (seg.kind ? "" : '<button data-act="dir" title="감정·지문 붙이기">감정</button>')
     + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
@@ -680,7 +679,6 @@ $("lines").addEventListener("click", (e) => {
   if (act) {
     if (act.dataset.act === "del") return deleteRows([i]);
     if (act.dataset.act === "edit") return segs()[i].kind ? editLine(i) : startEdit(rowBody(i).querySelector(".txt"), i);  // 대사는 줄 안에서 바로
-    if (act.dataset.act === "dir") { const r = act.getBoundingClientRect(); return dirPick(i, r.left, r.bottom + 4); }
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
     return;
