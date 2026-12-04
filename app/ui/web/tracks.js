@@ -71,7 +71,7 @@ function tkSpkHead(head, id, row) {
   name.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") name.blur(); };
   // 한 번 누르면 화자 고르기, 두 번 누르면 이름 고치기
   name.readOnly = true;
-  name.title = "두 번 눌러 이름 고치기";
+  name.title = "두 번 눌러 이름 바꾸기";
   name.onmousedown = (e) => { if (name.readOnly) e.preventDefault(); };
   name.ondblclick = () => { name.readOnly = false; name.focus(); name.select(); };
   name.onblur = () => { name.readOnly = true; };

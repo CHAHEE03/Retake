@@ -57,7 +57,7 @@ function wizShow(t, quiet, re) {
     const t = document.createElement("span");
     t.className = "txt";
     t.textContent = x.text;
-    t.title = "눌러서 대사 고치기 (Enter 끝, Esc 취소)";
+    t.title = "눌러서 대사 쓰기 (Enter 끝, Esc 취소)";
     t.onclick = () => startEdit(t, j);
     li.append(c, t);
     ctx.append(li);

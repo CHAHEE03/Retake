@@ -1,5 +1,5 @@
 /* ── 줄 카드: 줄 하나를 넣고 고치는 곳. 새 줄이든 있는 줄이든 같은 모양 ──
-   상단 "+ 대사"(목록) / "+ 추가"(대본) · N → 재생 위치에 새 줄 카드. 대본 보기에서 줄의 "고치기" → 그 줄 카드.
+   상단 "+ 대사"(목록) / "+ 추가"(대본) · N → 재생 위치에 새 줄 카드. 장면·효과 등 줄을 누르면 그 줄 카드.
    목록 보기는 대사만 빠르게 (화자 + 대사 한 줄). 카드는 한 번에 한 장, 완료(Enter)를 눌러야 줄에 들어간다.
    edit.js(draftAt · draftKind · guessEnd), scenes.js 의 것(SCENE_* · DIR_PRESET · stopBgm · isDocView)은 함수 안에서만 쓴다 (edit.js 다음에 불러온다) */
 const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 줄이면 -1)
@@ -126,7 +126,7 @@ async function toolInsert(k, t, at, spk) {
   setDirty(true);
   const i = segs().indexOf(s);
   if (kind) holdKind(i);  // 넣은 줄이 지금 줄이 되게 (Delete 가 옆 대사를 지우지 않게)
-  if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${CARD_TITLE[k]}을(를) 넣었어요 · 눌러서 고치기 · Ctrl+Z 되돌리기`); }
+  if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${CARD_TITLE[k]}을(를) 넣었어요 · Ctrl+Z 되돌리기`); }
   if (!kind) setActive(i);
   document.querySelector(`.line[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
   openCard(i);  // 대사든 장면이든 대본의 그 줄 아래 카드에 쓴다 (대사는 화자도 거기서)
@@ -234,7 +234,7 @@ function openCard(i, t = 0, o = {}) {
       const tabs = mk("span", "chips cd-kinds");
       for (const [k, label] of CARD_KINDS) tabs.append(chip(label, v.kind === k, () => { v.kind = k; }));
       head.append(tabs);
-    } else if (doc) head.append(mk("span", "cd-title", CARD_TITLE[v.kind] + " 고치기"));
+    } else if (doc) head.append(mk("span", "cd-title", CARD_TITLE[v.kind]));
     if (!doc && !v.kind) head.append(speakerSel());
     else if (!doc) head.append(mk("span", "cd-title", CARD_TITLE[v.kind]));
     if (!doc) head.append(mainInput());
