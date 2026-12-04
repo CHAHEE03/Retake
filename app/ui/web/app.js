@@ -662,19 +662,12 @@ function renderSpeakers() {
   box.textContent = "";
   const ids = spkIds();
   syncSpkNames(ids);
-  // 내 배역만 강조: 다른 화자 대사를 흐리게 (연습용, 작업 파일에 남지 않는다)
+  // 내 배역만 강조 (머리 버튼): 다른 화자 대사를 흐리게 (연습용, 작업 파일에 남지 않는다)
   const hasMe = (S.project.me || []).length > 0;
   if (!hasMe) S.meOnly = false;
   $("lines").classList.toggle("me-only", !!S.meOnly);
-  const mo = document.createElement("label");
-  mo.className = "me-only-row" + (hasMe ? "" : " off");
-  mo.title = hasMe ? "내 배역 대사만 또렷하게, 나머지는 흐리게" : "화자 앞 ☆ 을 눌러 내 배역부터 정해요";
-  mo.innerHTML = `<input type="checkbox"> <span>★ 내 배역만 강조</span>`;
-  const cb = mo.querySelector("input");
-  cb.checked = !!S.meOnly;
-  cb.disabled = !hasMe;
-  cb.onchange = () => { S.meOnly = cb.checked; $("lines").classList.toggle("me-only", S.meOnly); };
-  box.append(mo);
+  $("btnMeOnly").classList.toggle("on", !!S.meOnly);
+  $("btnMeOnly").disabled = !hasMe;
   for (const id of ids) {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);
@@ -684,7 +677,7 @@ function renderSpeakers() {
     // 번호 = 숫자키
     const num = document.createElement("span");
     num.className = "num";
-    num.textContent = ids.indexOf(id) < 9 ? ids.indexOf(id) + 1 : "·";
+    num.textContent = ids.indexOf(id) + 1;
     num.title = "숫자키로 지금 줄을 이 화자로";
     const star = document.createElement("button");
     star.className = "star";
@@ -739,8 +732,8 @@ function renderSpeakers() {
   }
   renderStatus();
   renderTracks();
-  renderToolSpk();
 }
+$("btnMeOnly").onclick = () => { S.meOnly = !S.meOnly; renderSpeakers(); };
 
 function renderScrubSegs() {
   const box = $("scrubSegs");

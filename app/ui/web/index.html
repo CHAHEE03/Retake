@@ -300,12 +300,10 @@
     <header class="panel-head"><span class="spk-tabs" id="spkTabs"><button data-v="cast" title="숫자키로 고른 줄 화자 바꾸기 · 화자를 누르면 그 화자 줄만 (↑↓) · Del: 화자 지우기">배역</button><button data-v="tracks" title="화자마다 한 줄씩 · 조각을 다른 트랙으로 끌어 화자 바꾸기">화자 트랙</button><button data-v="tools" title="대사·장면·효과·음악·메모를 끌어 타임라인이나 대본에 넣기">넣기</button></span>
       <button class="btn ghost sm head-btn" id="btnWiz" title="대사 순서대로 들으며 &quot;누구인가요?&quot;에 답해 배역을 맞춰요 · 멈췄다 이어서 할 수 있어요">배역 맞추기</button>
       <button class="btn ghost sm head-btn" id="btnCast" title="제목, 읽는 사람 수, 배역 자동 배정">배역 나누기</button>
-</header>
+      <button class="btn ghost sm head-btn" id="btnMeOnly" title="내 배역 대사만 또렷하게, 나머지는 흐리게 · 화자 앞 ☆ 로 내 배역부터 정해요">★ 내 배역만</button></header>
     <div class="spk-list" id="spkList"></div>
     <div class="tools" id="tools" hidden>
-      <div class="tool-sec"><span class="tool-lbl">끌어 놓으면 그 자리에 · 누르면 재생 위치에 (N) · 빈 곳을 오른쪽 클릭해도 넣을 수 있어요</span><div class="tool-items" id="toolAdd"></div></div>
-      <div class="tool-sec"><span class="tool-lbl">누가 말하나요 · 그 화자의 대사로 넣어요</span><div class="tool-chips" id="toolSpk"></div></div>
-      <div class="tool-sec"><span class="tool-lbl">자주 넣는 것 <span class="quick-tabs" id="quickTabs"><button data-q="sound">소리</button><button data-q="effect">효과</button><button data-q="dir">감정</button></span></span><div class="tool-chips" id="toolQuick"></div></div>
+      <div class="tool-sec"><span class="tool-lbl">끌어 놓으면 그 자리에 · 누르면 재생 위치에 (N) · 빈 곳을 오른쪽 클릭해도 넣을 수 있어요 · 배역 칸의 화자를 끌어 놓으면 그 화자 대사</span><div class="tool-items" id="toolAdd"></div></div>
     </div>
     <div class="tracks" id="tracks" hidden><div class="tk-fixed" id="tkFixed"></div><div class="tk-scroll" id="tkScroll"></div></div>
   </section>

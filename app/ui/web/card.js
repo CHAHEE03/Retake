@@ -42,78 +42,31 @@ $("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
   b.querySelector(".nm").textContent = CARD_TITLE[k];
   b.querySelector(".ds").textContent = ds;
   return b;
-}));
-// 누가 말하나요: 화자 칩 (누르면 재생 위치에 그 화자 대사, 끌면 그 자리에) · 새 화자 · 줄 없는 화자 지우기
-let toolSpkMore = false;
-function renderToolSpk() {
-  const box = $("toolSpk");
-  if (!box || !S.project) return;
-  box.textContent = "";
-  const ids = spkIds(), n = {};
-  for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
-  const chip = (cls, text, title) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "tool-chip " + cls;
-    b.textContent = text;
-    b.title = title;
-    box.append(b);
-    return b;
-  };
-  ids.forEach((id, k) => {
-    if (!toolSpkMore && k >= 9) return;
-    const b = chip("spk" + (isMe(id) ? " me" : ""), "", `${spkName(id)}의 대사 · 누르면 재생 위치에, 끌어 놓으면 그 자리에`);
-    b.dataset.k = "";
-    b.dataset.spk = id;
-    b.style.setProperty("--c", color(id));
-    b.innerHTML = `<i></i><b></b><span></span><em></em>`;
-    b.querySelector("b").textContent = k < 9 ? k + 1 : "·";
-    b.querySelector("span").textContent = spkName(id);
-    b.querySelector("em").textContent = n[id] || 0;
-  });
-  if (ids.length > 9) chip("more", toolSpkMore ? "접기" : `+ ${ids.length - 9}명 더`, "").onclick = () => { toolSpkMore = !toolSpkMore; renderToolSpk(); };
-  chip("add", "+ 새 화자", "새 화자 하나 더 만들기 · 이 칩을 끌어 대사에 쓰면 돼요").onclick = spkAdd;
-  const empty = ids.filter((id) => !n[id]);
-  if (empty.length) chip("add", `줄 없는 화자 지우기 (${empty.length})`, empty.map(spkName).join(", ")).onclick = () => {
-    snap();
-    for (const id of empty) { delete S.project.speakers[id]; delete S.project.cast?.[id]; }
-    if (S.project.me) S.project.me = S.project.me.filter((x) => !empty.includes(x));
-    setDirty(true);
-    rerenderAll();
-    toast(`${empty.length}명 지웠어요 · Ctrl+Z로 되돌리기`);
-  };
-}
-// 자주 넣는 것: 소리(그 화자 대사 "(기침)") · 효과(그 글의 효과 줄) · 감정(대사에 붙인다)
-let quickTab = "sound";
-function renderQuick() {
-  const box = $("toolQuick");
-  box.textContent = "";
-  $("quickTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.q === quickTab));
-  const add = (k, label, data, title) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "tool-chip q";
-    b.style.setProperty("--c", KIND_LOOK[k][0]);
-    b.dataset.k = k;
-    Object.assign(b.dataset, data);
-    b.textContent = label;
-    b.title = title;
-    box.append(b);
-  };
-  if (quickTab === "sound") for (const x of SOUND_LINES) add("", `(${x})`, { text: `(${x})` }, "사람 소리 대사 · 끌어 놓은 화자 트랙이나 앞 대사의 화자로");
-  if (quickTab === "effect") for (const [, list] of EFFECT_GROUPS) for (const x of list) add("effect", x, { text: x }, "효과 줄 · 누르면 재생 위치에, 끌어 놓으면 그 자리에");
-  if (quickTab === "dir") for (const [, list] of DIR_GROUPS) for (const x of list.slice(0, DIR_SHOW)) add("dir", `(${x})`, { dir: x }, (DIR_TIP[x] ? DIR_TIP[x] + " · " : "") + "대사에 놓으면 붙어요 · 누르면 지금 대사에");
-}
-$("quickTabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { quickTab = b.dataset.q; renderQuick(); } };
-addEventListener("DOMContentLoaded", renderQuick);  // 목록(scenes.js)이 뒤에 읽힌다
+}), (() => {  // + 새 화자: 누르면 화자만 만들고, 끌어 놓으면 새 화자의 대사로
+  const b = document.createElement("button");
+  b.className = "tool-add";
+  b.dataset.k = "";
+  b.dataset.spk = "new";
+  b.style.setProperty("--c", "#9aa0aa");
+  b.title = "새 화자 · 누르면 화자만 만들고, 끌어 놓으면 그 자리에 새 화자 대사로";
+  b.innerHTML = `<span class="ic">+</span><span class="nm">새 화자</span>`;
+  return b;
+})());
 let toolDrag = null;
-// 칩은 값을 싣는다: data-spk (그 화자 대사) · data-text (그 글로 바로) · data-dir (그 감정을 붙인다)
-$("tools").addEventListener("pointerdown", (e) => {
-  const b = e.button === 0 && e.target.closest(".tool-add, .tool-chip[data-k]");
+// spk: 그 화자의 대사로 ("new" 면 새 화자) · tap: 끌지 않고 눌렀을 때 (없으면 재생 위치에 넣기, null 이면 아무것도)
+function toolGrab(e, k, spk, tap) {
+  toolDrag = { k, spk, tap, label: spk && spk !== "new" ? `“ ${spkName(spk)}` : spk ? "“ 새 화자" : `${KIND_LOOK[k][1]} ${CARD_TITLE[k]}`, x0: e.clientX, y0: e.clientY, moved: false, drop: null };
+}
+$("toolAdd").addEventListener("pointerdown", (e) => {
+  const b = e.button === 0 && e.target.closest(".tool-add");
   if (!b || !S.project) return;
   e.preventDefault();
-  const { k, spk, text, dir } = b.dataset;
-  toolDrag = { k, spk, text, dir, label: spk ? `“ ${spkName(spk)}` : text || (dir ? `(${dir})` : `${KIND_LOOK[k][1]} ${CARD_TITLE[k]}`), x0: e.clientX, y0: e.clientY, moved: false, drop: null };
+  toolGrab(e, b.dataset.k, b.dataset.spk, b.dataset.spk === "new" ? spkAdd : undefined);
+});
+// 배역 칸의 화자를 끌어 타임라인·트랙·대본에 놓으면 그 화자 대사 (누르기는 원래대로 고르기)
+$("spkList").addEventListener("pointerdown", (e) => {
+  const row = e.button === 0 && !e.target.closest("input, button") && e.target.closest(".spk[data-pick]");
+  if (row && S.project) toolGrab(e, "", row.dataset.pick, null);
 });
 addEventListener("pointermove", (e) => {
   const d = toolDrag;
@@ -121,7 +74,7 @@ addEventListener("pointermove", (e) => {
   d.moved = true;
   d.drop = d.k === "dir" ? dirTarget(e) : toolDropAt(e, d.k);
   if (!d.k) $("tracks").classList.add("dragging");  // 대사는 "새 화자로" 줄에도 놓을 수 있다
-  const gh = $("tkGhost"), who = d.drop?.spk ? ` · ${d.drop.spk === "new" ? "새 화자" : spkName(d.drop.spk)}` : "";
+  const gh = $("tkGhost"), who = d.drop?.spk && !d.spk ? ` · ${d.drop.spk === "new" ? "새 화자" : spkName(d.drop.spk)}` : "";
   gh.textContent = d.drop ? `${d.label}${who} · ${fmt(d.drop.t)}` : d.label;
   gh.hidden = false;
   gh.style.setProperty("--c", KIND_LOOK[d.k][0]);
@@ -148,29 +101,23 @@ addEventListener("pointerup", (e) => {
   $("tkGhost").hidden = true;
   $("tkGhost").classList.remove("kind");
   document.body.style.cursor = "";
+  if (!d.moved && d.tap !== undefined) return d.tap?.();  // 누르기만: 배역 칸은 고르기, 새 화자는 만들기 (재생은 그대로)
   video.pause();
   if (d.k === "dir") {  // 감정은 줄을 만들지 않고 그 대사에 붙인다: 놓은 대사 (누르기만 했으면 지금 대사)
     const a = segs(), t = video.currentTime;
     const i = d.moved ? p?.i ?? -1 : a[S.active] && !a[S.active].kind ? S.active : a.findIndex((s) => !s.kind && s.end >= t);
     if (i < 0) return toast("대사 위에 놓아 주세요");
     setActive(i);
-    if (!d.dir) return dirPick(i);
-    const seg = a[i], v = toggleDir(seg.dir, d.dir);
-    snap();
-    if (v) seg.dir = v; else delete seg.dir;
-    setDirty(true);
-    rerenderAll();
-    if (typeof wizRefresh === "function") wizRefresh();
-    return toast(dirParts(v).includes(d.dir) ? `(${d.dir}) 붙였어요 · 다시 놓으면 빠져요` : `(${d.dir}) 뺐어요`);
+    return dirPick(i);
   }
-  if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t), d.spk, d.text); }
+  if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t)); }
   if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
-  toolInsert(d.k, p.t, p.at, d.spk || p.spk, d.text);
+  toolInsert(d.k, p.t, p.at, d.spk || p.spk);
 });
 // 놓자마자 그 자리에 줄을 만든다 (타임라인·트랙에 바로 보인다). 글은 이어서 열리는 칸에 쓰고, 안 쓰고 닫으면 지운다.
 // 음악은 먼저 파일을 고르게 하고, 고르면 파일 이름이 제목이 된다
-// spk: 대사의 화자 (화자 칩이나 화자 트랙. "new" 면 새 화자) · text: 이 글로 바로 넣는다 (자주 넣는 것)
-async function toolInsert(k, t, at, spk, text) {
+// spk: 대사의 화자 (배역 칸에서 끈 화자나 놓은 화자 트랙. "new" 면 새 화자)
+async function toolInsert(k, t, at, spk) {
   closeCard();
   let bgm = "";
   if (k === "music") {
@@ -189,7 +136,6 @@ async function toolInsert(k, t, at, spk, text) {
     s = { id, start: t, end: +guessEnd(t, limit).toFixed(2), speaker: spk || prev?.speaker || nx?.speaker || spkIds()[0] || "SPEAKER_0", text: "", asr: "", fix: { start: true } };
     S.project.speakers[s.speaker] ??= "화자1";
   }
-  if (text) s.text = text;
   a.splice(at, 0, s);
   if (k === "music") {  // 음악 구간: 끝(■)도 같이. 다음 장면·음악 앞, 없으면 맨 끝
     const j = a.findIndex((x, n) => n > at && (x.kind === "scene" || x.kind === "music"));
@@ -201,7 +147,7 @@ async function toolInsert(k, t, at, spk, text) {
   setDirty(true);
   const i = segs().indexOf(s);
   if (kind) holdKind(i);  // 넣은 줄이 지금 줄이 되게 (Delete 가 옆 대사를 지우지 않게)
-  if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${text ? text + " " : CARD_TITLE[k] + "을(를) "}넣었어요 · Ctrl+Z 되돌리기`); }
+  if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${CARD_TITLE[k]}을(를) 넣었어요 · Ctrl+Z 되돌리기`); }
   if (!kind) setActive(i);
   document.querySelector(`.line[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
   openCard(i);  // 대사든 장면이든 대본의 그 줄 아래 카드에 쓴다 (대사는 화자도 거기서)
@@ -259,7 +205,7 @@ function closeCard() {
   // 넣기로 막 만든 줄을 글 없이 닫으면 없던 일로 (만들 때 남긴 되돌리기도 뺀다)
   const f = CARD.fresh;
   CARD.fresh = null;
-  if (f && !f.text.trim() && segs().includes(f)) {
+  if (f && segs().includes(f)) {  // 완료 없이 닫으면 (Esc · 취소) 넣기 전으로
     S.project = JSON.parse(S.undo.pop());  // 넣기 전으로 (같이 만든 음악 끝 ■ · 새 화자도 없어진다)
     renderUndo();
     rerenderAll();
@@ -372,11 +318,23 @@ function openCard(i, t = 0, o = {}) {
     const box = mk("span", "chips cd-spks");
     box.title = "화자 (Alt+1~9)";
     (ids.length ? ids : ["SPEAKER_0"]).forEach((id, n) => {
-      const b = btn(`${n < 9 ? n + 1 + " " : ""}${spkName(id)}`, () => { v.speaker = id; draw(); focusMain(); }, id === v.speaker ? "on" : "");
+      const b = btn(`${n + 1} ${spkName(id)}`, () => { v.speaker = id; live(); draw(); focusMain(); }, id === v.speaker ? "on" : "");
       b.style.setProperty("--c", color(id));
       box.append(b);
     });
     return box;
+  }
+  // 넣기로 막 만든 줄: 쓰는 글 · 고른 화자를 바로 대본 줄과 타임라인에 (닫으면 closeCard 가 되돌린다)
+  function live() {
+    if (!seg || CARD.fresh !== seg) return;
+    seg.text = v.text;
+    if (!seg.kind) seg.speaker = v.speaker;
+    const row = document.querySelector(`#lines .line[data-i="${i}"]`), body = rowBody(i);
+    if (body) fillBody(body, seg);
+    const ch = row?.querySelector(".chip");
+    if (ch && !seg.kind) setChip(ch, seg.speaker);
+    tlDraw();
+    if (TK.view === "tracks") tkDraw();
   }
   function mainInput() {
     const inp = mk("input", "cd-main");
@@ -385,6 +343,7 @@ function openCard(i, t = 0, o = {}) {
     inp.value = v.text;
     inp.oninput = (e) => {
       v.text = inp.value;
+      live();
       if (!doc || !isNew || e.isComposing) return;
       const { kind, text } = draftKind(inp.value);  // 맨 앞에 # · E. · M. · ■ · // 를 쳐도 종류가 바뀐다
       if (!kind) return;
@@ -466,6 +425,7 @@ function openCard(i, t = 0, o = {}) {
     if (kind === "music" && !stop) put("bgm", v.bgm);
     if (!kind) S.project.speakers[v.speaker] ??= "화자1";
     const added = isNew || CARD.fresh === s;  // 넣기로 끌어다 놓아 먼저 생긴 줄도 새 줄 (배역 맞추기가 누구인지 묻게)
+    CARD.fresh = null;
     closeCard();
     if (S.undo.at(-1) === JSON.stringify(S.project)) { S.undo.pop(); renderUndo(); return; }  // 바뀐 게 없으면 되돌리기에 안 남긴다
     renderSpeakers();

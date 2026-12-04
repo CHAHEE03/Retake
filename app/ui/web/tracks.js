@@ -55,7 +55,7 @@ function tkSpkHead(head, id, row) {
   const ids = spkIds(), k = ids.indexOf(id), n = tkLines(id).length;
   const num = document.createElement("span");
   num.className = "num";
-  num.textContent = k < 9 ? k + 1 : "·";
+  num.textContent = k + 1;
   num.title = "숫자키로 고른 줄을 이 화자로";
   const name = document.createElement("span");  // 이름은 배역 칸에서만 바꾼다
   name.className = "nm";
