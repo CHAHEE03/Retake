@@ -36,7 +36,7 @@ function renderTracks() {
 
 function tkRow(r) {
   const row = document.createElement("div");
-  row.className = `tk-row ${r.kind}` + (r.spk && isMe(r.spk) ? " me" : "");
+  row.className = `tk-row ${r.kind}` + (r.spk && isMe(r.spk) ? " me" : "") + (r.spk && tkSilent(r.spk) ? " silent" : "");
   row.dataset.key = r.key;
   if (r.spk) row.style.setProperty("--c", color(r.spk));
   row.tk = r;
@@ -71,12 +71,36 @@ function tkSpkHead(head, id, row) {
   cnt.className = "cnt";
   cnt.textContent = `${n}줄`;
   head.oncontextmenu = (e) => { e.preventDefault(); speakerMenu(id, cnt); };
-  head.append(num, name, say, cnt);  // 성별은 배역 칸에서만
+  const ms = (k, label, title) => {
+    const b = document.createElement("button");
+    b.className = `ms ${k}` + (TK[k].has(id) ? " on" : "");
+    b.textContent = label;
+    b.title = title;
+    b.onclick = () => { TK[k].has(id) ? TK[k].delete(id) : TK[k].add(id); renderTracks(); };
+    return b;
+  };
+  head.append(num, name, say, cnt, ms("mute", "M", "이 화자 소리 끄기 · 내 배역을 끄고 상대 대사만 들으며 연습"), ms("solo", "S", "이 화자만 듣기 (여러 명 켤 수 있어요)"));  // 성별은 배역 칸에서만
   head.dataset.pick = id;
   if (S.selSpk === id) head.classList.add("picked");
   head.title = "눌러서 고르기 · 오른쪽 클릭: 이 화자만 듣기 · 나누기 · 합치기 · 지우기 · Delete: 화자 지우기";
-  head.onclick = (e) => { if (!e.target.closest(".say")) pickSpeaker(id); };  // 🔊 말고는 어디를 눌러도 고르기
+  head.onclick = (e) => { if (!e.target.closest(".say, .ms")) pickSpeaker(id); };  // 🔊 말고는 어디를 눌러도 고르기
 }
+
+/* ── 트랙 소리 끄기(M) · 이 트랙만 듣기(S): 재생 중 그 화자의 대사 시간에 소리를 끈다 (연습용, 작업 파일에 남지 않는다)
+   소리는 한 덩어리라 화자별로 뺄 수 없다 → 끈 화자의 대사 시간에는 그 사이 겹친 소리도 같이 꺼진다. S가 하나라도 켜지면 그 화자 대사 말고는 다 끈다 */
+TK.mute = new Set();
+TK.solo = new Set();
+const tkSilent = (id) => TK.mute.has(id) || (TK.solo.size > 0 && !TK.solo.has(id));
+function tkGate() {
+  let off = false;
+  if (TK.mute.size || TK.solo.size) {
+    const t = video.currentTime, now = segs().filter((s) => !s.kind && s.start <= t && t < s.end);
+    off = TK.solo.size ? !now.some((s) => TK.solo.has(s.speaker) && !TK.mute.has(s.speaker)) : now.some((s) => TK.mute.has(s.speaker));
+  }
+  const el = S.voiceOff ? mr : video, v = off ? 0 : 1;  // 볼륨 조절은 따로 없다 (MR 은 영상 볼륨 0 을 쓰고 mr 이 소리를 낸다)
+  if (el.volume !== v) el.volume = v;
+}
+video.addEventListener("emptied", () => { TK.mute.clear(); TK.solo.clear(); });  // 다른 영상을 열면 푼다
 
 function playLongest(id) {
   const a = segs();

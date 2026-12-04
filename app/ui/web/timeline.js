@@ -442,6 +442,6 @@ function tlDraw() {
 }
 
 (function loop() {
-  if (S.project && !$("editor").hidden) { tlDraw(); tkDraw(); }
+  if (S.project && !$("editor").hidden) { tlDraw(); tkDraw(); tkGate(); }
   requestAnimationFrame(loop);
 })();

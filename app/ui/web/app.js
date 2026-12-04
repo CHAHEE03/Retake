@@ -662,12 +662,9 @@ function renderSpeakers() {
   box.textContent = "";
   const ids = spkIds();
   syncSpkNames(ids);
-  // 내 배역만 강조 (머리 버튼): 다른 화자 대사를 흐리게 (연습용, 작업 파일에 남지 않는다)
-  const hasMe = (S.project.me || []).length > 0;
-  if (!hasMe) S.meOnly = false;
+  // 내 배역만 강조 (더보기 메뉴): 다른 화자 대사를 흐리게 (연습용, 작업 파일에 남지 않는다)
+  if (!(S.project.me || []).length) S.meOnly = false;
   $("lines").classList.toggle("me-only", !!S.meOnly);
-  $("btnMeOnly").classList.toggle("on", !!S.meOnly);
-  $("btnMeOnly").disabled = !hasMe;
   for (const id of ids) {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);
@@ -733,7 +730,34 @@ function renderSpeakers() {
   renderStatus();
   renderTracks();
 }
-$("btnMeOnly").onclick = () => { S.meOnly = !S.meOnly; renderSpeakers(); };
+// 배역 칸 "⋯ 더보기": 연습·정리 기능
+$("btnSpkMenu").onclick = () => {
+  if (!S.project) return;
+  const me = S.project.me || [], n = {};
+  for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
+  const empty = spkIds().filter((id) => !n[id]), meMuted = me.length > 0 && me.every((id) => TK.mute.has(id));
+  const why = me.length ? "" : " (☆ 로 내 배역부터)";
+  openMenu($("btnSpkMenu"), [
+    { label: "+ 새 화자", fn: spkAdd },
+    "hr",
+    { label: (S.meOnly ? "✓ " : "") + "내 배역만 강조 · 나머지 대사 흐리게" + why, disabled: !me.length, fn: () => { S.meOnly = !S.meOnly; renderSpeakers(); } },
+    { label: (meMuted ? "✓ " : "") + "내 배역 소리 끄기 · 상대 대사만 들으며 연습" + why, disabled: !me.length, fn: () => {
+      for (const id of me) meMuted ? TK.mute.delete(id) : TK.mute.add(id);
+      renderTracks();
+      toast(meMuted ? "내 배역 소리를 다시 켰어요" : "재생하면 내 배역 대사 시간엔 소리가 꺼져요 · 화자 트랙의 M 과 같아요");
+    } },
+    { label: "트랙 소리 끄기·이 트랙만 듣기 모두 풀기", disabled: !TK.mute.size && !TK.solo.size, fn: () => { TK.mute.clear(); TK.solo.clear(); renderTracks(); } },
+    "hr",
+    { label: `줄 없는 화자 지우기 (${empty.length})`, disabled: !empty.length, fn: () => {
+      snap();
+      for (const id of empty) { delete S.project.speakers[id]; delete S.project.cast?.[id]; }
+      S.project.me = me.filter((x) => !empty.includes(x));
+      setDirty(true);
+      rerenderAll();
+      toast(`${empty.length}명 지웠어요 · Ctrl+Z로 되돌리기`);
+    } },
+  ]);
+};
 
 function renderScrubSegs() {
   const box = $("scrubSegs");
@@ -887,7 +911,7 @@ function openSpkMenu(i, anchor) {
 
 document.addEventListener("click", (e) => {
   // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
-  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
+  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #bulkSpk, #btnSpkMenu, #mbar")) $("spkMenu").hidden = true;
 });
 
 /* ── 재생 ── */
