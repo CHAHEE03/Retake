@@ -230,6 +230,14 @@ function tkDraw() {
         g.restore();
       }
     });
+    if (REDO.range) {  // 다시 인식할 구간 (끈 그대로)
+      const [a, b] = REDO.range.map((t) => Math.round(x(t)));
+      g.fillStyle = "rgba(75,139,255,.22)";
+      g.fillRect(a, 0, b - a, h);
+      g.fillStyle = "#4b8bff";
+      g.fillRect(a, 0, 1, h);
+      g.fillRect(b, 0, 1, h);
+    }
     const P = Math.round(x(now)) + 0.5;
     g.fillStyle = "#4b8bff";
     g.fillRect(P - 1, 0, 2, h);

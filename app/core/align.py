@@ -64,7 +64,7 @@ def redo(asr_segs, lines, lo, hi):
         times[i] = final(ln, inside[0][0], inside[-1][1]) if inside else (ln["start"], ln["end"])
         texts[i] = "".join(w[2] for w in inside).strip() or None
     fresh = []
-    if None in times:
+    if None in times or not lines:  # 줄 없이 구간만 끌었으면 그 구간의 말소리가 모두 새 줄
         for s in asr_segs:
             keep = [w for w in s["words"]
                     if lo - 0.15 <= mid(w) <= hi + 0.15 and not taken(w)]  # 앞뒤 여유로 들어온 옆 대사도 뺀다
@@ -95,4 +95,6 @@ if __name__ == "__main__":
     t, x, f = redo(segs, [L("엉뚱", False, 1.9, 2.5, start=True, end=True), L("뒤", False, 2.5, 4)], 0, 4)
     assert t == [(1.9, 2.5), None] and x == ["좋네요", None], (t, x)
     assert [g["text"] for g in f] == ["안녕하세요. 오늘 날씨가", "산책 갈까요?"], f
+    t, x, f = redo(segs, [], 2.9, 4.1)  # 줄 없이 구간만: 그 안의 말소리만 새 줄
+    assert t == [] and [g["text"] for g in f] == ["산책 갈까요?"], f
     print("align ok")

@@ -374,24 +374,27 @@ function redoStart() {
 }
 function redoEnd() {
   REDO.on = false;
+  REDO.range = null;
   $("redoHint").hidden = true;
 }
 $("redoCancel").onclick = () => { redoEnd(); clearSel(); };
 $("btnAsr").onclick = redoStart;
-$("redoGo").onclick = () => $("bulkRedo").click();
+$("redoGo").onclick = () => (redoSpan() ? redoRange(redoSpan()) : $("bulkRedo").click());
 // 고르기 모드에선 대본 줄을 누르면 재생 대신 고르기
 $("lines").addEventListener("click", (e) => {
   const row = REDO.on && e.target.closest(".line:not(.draft)");
   if (!row || segs()[+row.dataset.i]?.kind) return;
   e.stopPropagation();
+  REDO.range = null;  // 줄을 누르면 줄 고르기로
   toggleSel(+row.dataset.i, e.shiftKey);
 }, true);
-// 타임라인에서 끈 구간 [a, b] 에 걸친 대사 줄을 고른다
+// 타임라인·화자 트랙에서 끈 구간 = 마우스가 실제로 지나간 시간 그대로 (줄 고르기는 푼다)
 function selectTime(a, b) {
-  const [t0, t1] = a < b ? [a, b] : [b, a];
-  S.sel = new Set(segs().map((s, k) => (!s.kind && s.end > t0 && s.start < t1 ? k : -1)).filter((k) => k >= 0));
+  REDO.range = (a < b ? [a, b] : [b, a]).map((t) => +Math.max(t, 0).toFixed(2));
+  S.sel.clear();
   renderBulk();
 }
+const redoSpan = () => (REDO.range && REDO.range[1] - REDO.range[0] >= 0.2 ? REDO.range : null);
 
 function clearSel() {
   if (!S.sel.size) return;
@@ -403,8 +406,9 @@ function renderBulk() {
   for (const k of S.sel) document.querySelector(`.line[data-i="${k}"]`)?.classList.add("sel");
   $("bulkBar").hidden = !S.sel.size || isDocView();  // 대본 보기는 읽고 고치는 곳이라 선택 막대를 안 띄운다
   $("bulkCnt").textContent = `${S.sel.size}줄 선택`;
-  $("redoGo").disabled = !S.sel.size;
-  $("redoGo").textContent = S.sel.size ? `다시 인식 (${S.sel.size}줄)` : "다시 인식";
+  const span = redoSpan();
+  $("redoGo").disabled = !S.sel.size && !span;
+  $("redoGo").textContent = span ? `다시 인식 (${fmt(span[0])} ~ ${fmt(span[1])})` : S.sel.size ? `다시 인식 (${S.sel.size}줄)` : "다시 인식";
   const ls = [...S.sel].map((k) => segs()[k]).filter((s) => s && !s.kind);
   const nEd = ls.filter(isEdited).length;
   const allEd = ls.length && nEd === ls.length;
@@ -738,28 +742,45 @@ async function withProgress(title, stage, job) {
 //  - 고친 글: 글은 그대로, 소리에서 그 글이 나오는 곳을 찾아 시간만 맞춘다
 //  - 손으로 맞춘 시간(fix): 그 끝은 그대로. 글을 안 고쳤으면 그 시간 안의 말소리로 글만 새로
 //  - 나머지 줄: 새로 인식한 줄로 바꾼다 (남는 줄이 차지한 말소리는 빼고, 화자는 원래 시간으로 가장 많이 겹친 줄을 따른다)
-$("bulkRedo").onclick = async () => {
+$("bulkRedo").onclick = () => {
   redoEnd();
   const ks = selList().filter((k) => !segs()[k].kind);
   if (!ks.length) return toast("대사 줄을 골라 주세요");
   const old = ks.map((k) => segs()[k]);
+  redoRun(old, Math.min(...old.map((s) => s.start)), Math.max(...old.map((s) => s.end)));
+};
+// 끈 구간 그대로 다시 인식 (줄 단위로 넓히지 않는다): 구간에 절반 넘게 든 줄은 위와 같이 다시 인식,
+// 조금만 걸친 줄은 구간 밖으로 잘라 내고 남는 게 0.2초도 안 되면 지운다
+function redoRange([t0, t1]) {
+  redoEnd();
+  const hit = segs().filter((s) => !s.kind && s.end > t0 && s.start < t1);
+  const inside = hit.filter((s) => Math.min(s.end, t1) - Math.max(s.start, t0) >= (s.end - s.start) / 2);
+  redoRun(inside, t0, t1, hit.filter((s) => !inside.includes(s)));
+}
+async function redoRun(old, start, end, edge = []) {
   const lines = old.map((s) => ({ text: s.text, edited: isEdited(s), start: s.start, end: s.end, fix: s.fix || {} }));
   const nEd = lines.filter((l) => l.edited).length;
-  const start = Math.min(...old.map((s) => s.start)), end = Math.max(...old.map((s) => s.end));
-  const r = await withProgress(`${fmt(start)} ~ ${fmt(end)}`, nEd === old.length ? "고친 대사에 맞춰 시간 맞추는 중" : "다시 인식 중",
+  const r = await withProgress(`${fmt(start)} ~ ${fmt(end)}`, old.length && nEd === old.length ? "고친 대사에 맞춰 시간 맞추는 중" : "다시 인식 중",
     () => api.redo(S.project.media_path, start, end, lines, S.project.language || "ko"));
   if (r.error) return toast(r.error, true);
   const plain = old.filter((_, k) => !r.times[k]);
-  if (plain.length === old.length && !r.fresh.length) return toast("이 구간에서 대사를 찾지 못했어요");
+  if (plain.length === old.length && !r.fresh.length && !edge.length) return toast("이 구간에서 대사를 찾지 못했어요");
   snap();
-  const orig = old.map((s) => ({ start: s.start, end: s.end, speaker: s.speaker, dir: s.dir }));  // 화자 고르기는 원래 시간으로
+  // 화자 고르기는 원래 시간으로 (걸친 줄도 후보). 아무 줄도 없던 곳이면 바로 앞 대사의 화자
+  const orig = [...old, ...edge].map((s) => ({ start: s.start, end: s.end, speaker: s.speaker, dir: s.dir }));
+  if (!orig.length) orig.push({ start, end, speaker: segs().findLast((s) => !s.kind && s.start < start)?.speaker ?? spkIds()[0] });
   let retext = 0;
   old.forEach((s, k) => {
     if (r.times[k]) [s.start, s.end] = r.times[k];
     if (r.texts[k] != null) { s.text = r.texts[k]; delete s.asr; retext++; }
   });
+  const drop = new Set(plain);
+  for (const s of edge) {  // shortcut: 구간을 통째로 품은 줄은 앞쪽만 남긴다. 많으면 둘로 나누기로
+    if (s.start < start) s.end = start; else s.start = end;
+    if (s.end - s.start < 0.2) drop.add(s);
+  }
   let fresh = [];
-  if (plain.length) {
+  if (r.fresh.length) {
     const overlap = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
     const gap = (a, b) => Math.abs((a.start + a.end) / 2 - (b.start + b.end) / 2);
     let id = Math.max(-1, ...segs().map((s) => s.id)) + 1;
@@ -767,18 +788,23 @@ $("bulkRedo").onclick = async () => {
       const best = orig.reduce((m, o) => (overlap(n, o) > overlap(n, m) || (!overlap(n, m) && gap(n, o) < gap(n, m)) ? o : m), orig[0]);
       return { id: id++, start: n.start, end: n.end, speaker: best.speaker, text: n.text, ...(best.dir ? { dir: best.dir } : {}) };
     });
-    const drop = new Set(plain), a = segs(), at = a.indexOf(plain[0]);
-    S.project.segments = [...a.slice(0, at).filter((s) => !drop.has(s)), ...fresh, ...a.slice(at).filter((s) => !drop.has(s))];
+    const a = segs();
+    let at = plain.length ? a.indexOf(plain[0]) : a.findIndex((s) => !s.kind && s.start >= start);
+    if (at < 0) at = a.length;
+    else if (!plain.length) while (a[at - 1]?.kind) at--;  // 다음 대사 앞의 장면·효과 줄보다 앞에
+    S.project.segments = [...a.slice(0, at), ...fresh, ...a.slice(at)];
   }
+  S.project.segments = segs().filter((s) => !drop.has(s));
   sortSegs();
   rerenderAll();
   setDirty(true);
   const msg = [];
-  if (plain.length) msg.push(`${plain.length}줄을 다시 인식해서 ${fresh.length}줄로`);
+  if (plain.length || fresh.length) msg.push(`${plain.length}줄을 다시 인식해서 ${fresh.length}줄로`);
+  if (edge.length) msg.push(`걸친 ${edge.length}줄은 구간 밖으로 잘라 냄`);
   if (nEd) msg.push(`고친 ${nEd}줄은 글 그대로`);
   if (old.some((s) => s.fix?.start || s.fix?.end)) msg.push(`손으로 맞춘 시간은 그대로${retext ? ` (${retext}줄은 글만 새로)` : ""}`);
   toast(msg.join(" · ") + " · Ctrl+Z로 되돌리기");
-};
+}
 
 // 자체 점검: 시작을 앞으로 옮긴 줄이 앞줄 앞으로 가고, 장면 줄은 따라간다
 (() => {

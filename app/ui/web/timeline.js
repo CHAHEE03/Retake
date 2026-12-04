@@ -334,6 +334,14 @@ function tlDraw() {
     g.fillText(label, lx, h - 12);
   }
 
+  if (REDO.range) {  // 다시 인식할 구간 (끈 그대로)
+    const [a, b] = REDO.range.map((t) => Math.round(x(t)));
+    g.fillStyle = "rgba(75,139,255,.22)";
+    g.fillRect(a, TL_RULER, b - a, h - TL_RULER);
+    g.fillStyle = "#4b8bff";
+    g.fillRect(a, TL_RULER, 1, h - TL_RULER);
+    g.fillRect(b, TL_RULER, 1, h - TL_RULER);
+  }
   // 재생 위치: 눈금 줄에 잡을 수 있는 머리 (잡을 때·올렸을 때 밝게)
   const P = Math.round(x(now)) + 0.5, hot = TL.hoverHead || d?.seek;
   g.fillStyle = hot ? "#8fb6ff" : "#4b8bff";
