@@ -503,13 +503,14 @@ kbd + kbd { margin-left: 2px; }
 .line .shot .x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0;
   background: rgba(0,0,0,.65); color: #fff; cursor: pointer; opacity: 0; transition: opacity .1s; font-size: 13px; line-height: 22px; }
 .line .shot:hover .x { opacity: 1; }
-.line .acts { position: absolute; top: 6px; right: 10px; display: flex; gap: 4px; opacity: 0; transition: opacity .1s; }
-.line:hover .acts, .line.active .acts { opacity: 1; }
+/* 줄 버튼: 올렸을 때만 글 위에 떠서 (자리를 비워 두면 좁은 칸에서 글이 세로로 찌그러진다) */
+.line .acts { position: absolute; top: 4px; right: 8px; display: flex; gap: 4px; padding: 2px; border-radius: 8px; background: var(--panel);
+  box-shadow: -10px 0 10px var(--panel); opacity: 0; pointer-events: none; transition: opacity .1s; }
+.line:hover .acts { opacity: 1; pointer-events: auto; }
 .line .acts button { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise);
   color: var(--text-2); font: 550 11.5px inherit; font-family: inherit; cursor: pointer; }
 .line .acts button:hover { color: var(--text); border-color: #55555c; }
 .line .acts button:disabled { opacity: .5; cursor: default; }
-.line:hover .body, .line.active .body { padding-right: 150px; }
 .head-btn + .head-btn { margin-left: 4px; }
 .spk { grid-auto-flow: column; grid-auto-columns: auto; }
 .spk { cursor: pointer; }
@@ -568,7 +569,6 @@ kbd + kbd { margin-left: 2px; }
   border: solid #fff; border-width: 0 2px 2px 0; transform: translate(-50%, -62%) rotate(45deg); }
 ::highlight(find) { background-color: rgba(245,197,66,.42); color: #fff; }
 .line.hit-now { outline: 1px solid #f5c542; outline-offset: -1px; }
-.line:hover .body, .line.active .body { padding-right: 190px; }
 
 /* 찾아 바꾸기 · 일괄 수정 막대 */
 .findbar, .bulkbar { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--panel-2); flex: none; }
@@ -934,7 +934,7 @@ kbd + kbd { margin-left: 2px; }
 /* 펼치기 버튼(감정·지문 · 장면 정보 · 음악 파일)은 대본 보기에서만 */
 .p-script.doc .line .acts [data-act="del"] { display: none; }
 /* 대본 보기: 사진 · GIF 는 늘 보이고, 고치기는 마우스를 댄 줄에서 맨 뒤에 */
-.p-script.doc .line .acts { opacity: 1; }
+.p-script.doc .line .acts { opacity: 1; pointer-events: auto; padding: 0; background: none; box-shadow: none; }
 .p-script:not(.doc) .scn-meta.empty { display: none; }
 
 /* ── 줄 카드 ── */
@@ -962,7 +962,12 @@ kbd + kbd { margin-left: 2px; }
 .cd-foot > button:disabled { opacity: .5; }
 .card .cd-x { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font-size: 17px; cursor: pointer; }
 .card .cd-x:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
-.card.compact { margin: 4px 10px; padding: 6px 8px; }
+/* 고치기 카드: 감정 창처럼 누른 자리 옆에 뜬다 (대본·타임라인·트랙 어디서든 같은 모양) */
+.card.pop { position: fixed; z-index: 40; width: min(480px, calc(100vw - 16px)); margin: 0; background: #242428; border-color: var(--line-2);
+  box-shadow: 0 12px 32px rgba(0,0,0,.5); overflow: visible; transition: none; }
+.card.pop:hover { transform: none; border-color: var(--line-2); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.cd-row > button.x { padding: 0 8px; font-size: 15px; }
+.line .acts button.x { padding: 0 7px; font-size: 15px; line-height: 1; }
 /* 대본 보기: 종이 위 카드 */
 .p-script.doc .card { max-width: 760px; margin: 8px auto; background: #fff; border-color: #b9c9ff; color: #1b1b1f; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
 .p-script.doc .card input { background: #fff; color: #1b1b1f; border-color: #d4d4da; }
@@ -1057,7 +1062,6 @@ kbd + kbd { margin-left: 2px; }
 .wiz-ctx .txt:hover { background: rgba(255,255,255,.04); }
 .wiz-ctx .txt[contenteditable="true"] { background: rgba(0,0,0,.3); box-shadow: 0 0 0 1px var(--accent); }
 /* 배역 맞추기 중 대본: 시간 · 화자 · 대사와 "+ 대사"만. 확인한 줄은 ✓, 아직인 줄은 화자를 흐리게 */
-.editor.wiz-on .line .body { padding-right: 0; }  /* 줄 버튼(.acts)을 숨기니 그 자리도 비우지 않는다 */
 .editor.wiz-on .p-script :is(#viewSeg, #btnUnsure, .search, #btnAsr, #btnAutoShot, .bulkbar, .cols, .acts, .shots, .line[class*=" k-"]) { display: none !important; }
 .editor.wiz-on .line:not(.ok) .chip { opacity: .45; }
 .editor.wiz-on .line.ok .chip::after { content: "✓"; margin-left: 2px; font-size: 11px; }

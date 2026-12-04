@@ -429,7 +429,7 @@ function fillBody(body, seg) {
   // 대본 보기는 사진 · GIF, 목록 보기는 사진 · GIF · 지우기. 고치기는 글을 두 번 눌러 (장면·효과 줄은 한 번)
   acts.innerHTML = '<button data-act="jpg" title="지금 영상 화면(멈춘 자리)을 이 줄 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
-    + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
+    + '<button data-act="del" class="x" title="이 줄 지우기 (Del)">×</button>';
   body.append(txt);
   if (seg.kind === "music" && seg.bgm) body.append(bgmMeta(seg));
   body.append(acts);
@@ -758,7 +758,6 @@ $("lines").addEventListener("wheel", () => (S.userScrollAt = Date.now()), { pass
 
 function startEdit(p, i) {
   if (p.isContentEditable) return;
-  const fresh = S.freshSeg === segs()[i];
   p.textContent = segs()[i].text;
   p.contentEditable = "true";
   p.focus();
@@ -773,13 +772,6 @@ function startEdit(p, i) {
     p.contentEditable = "false";
     const seg = segs()[i];
     const t = p.textContent.replace(/\s+/g, " ").trim();
-    if (seg === S.freshSeg) S.freshSeg = null;
-    if (fresh && !seg.text && (!t || !keep)) {  // 넣기로 막 만든 대사를 안 쓰고 끝내면 없던 일로 (만들 때 남긴 되돌리기도 뺀다)
-      S.project = JSON.parse(S.undo.pop());  // 넣기 전으로 (같이 만든 새 화자도 없어진다)
-      renderUndo();
-      rerenderAll();
-      return;
-    }
     if (keep && t && t !== seg.text) {
       snap();
       if (seg.asr === undefined && !seg.kind) seg.asr = seg.text;  // 처음 인식된 글을 남겨 둔다 (다시 인식 때 구분)
