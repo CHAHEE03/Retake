@@ -497,13 +497,13 @@ kbd + kbd { margin-left: 2px; }
 .dir-pop button.on:hover { background: #d8b979; }
 .dir-pop .dl { flex-basis: 100%; margin-top: 2px; color: var(--text-2); font-size: 11.5px; }
 .dir-pop .dl:first-child { margin-top: 0; }
-.dir-pop .cd-foot { flex: 1 0 100%; margin-top: 6px; }
+.dir-pop .cd-foot { order: -1; flex: 0 0 auto; margin: 0 0 6px 6px; }  /* 직접 쓰기 · 취소 · 완료를 맨 위에 (스크롤 없이 보이게) */
 .dir-pop .cd-foot .grow { flex: 1; }
 .dir-pop .cd-foot > button { border-radius: 7px; }
 .dir-pop button.more { border-style: dashed; color: var(--text-2); }
 .line .txt.sound { color: #c9a86a; font-style: italic; }
 .p-script.doc .line .txt.sound { color: #6b6b75; }
-.dir-pop input { flex: 1 0 100%; height: 26px; margin-top: 4px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); }
+.dir-pop input { order: -2; flex: 1 1 200px; height: 26px; margin: 0 0 6px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); }
 .line.drop-on { box-shadow: inset 0 0 0 2px var(--dc); }
 .line .br { color: #ff7a7a; font-weight: 700; margin: 0 3px; }
 .line .shots { flex-basis: 100%; display: flex; gap: 6px; margin-top: 8px; }
@@ -972,7 +972,10 @@ kbd + kbd { margin-left: 2px; }
 .cd-foot > button:disabled { opacity: .5; }
 /* 고치기 카드 · 감정 칸: 늘 대본의 그 줄 바로 아래 (타임라인·트랙에서 해도 대본에서 연다) */
 #lines .card, #tools .card { overflow: visible; transition: none; }
-#tools .card { margin: 0; }
+#tools .card { margin: 0; grid-template-columns: minmax(0, 1fr) auto; }
+#tools .card > * { grid-column: 1 / -1; }
+#tools .card > .cd-head { grid-column: 1; grid-row: 1; }
+#tools .card > .cd-foot { grid-column: 2; grid-row: 1; }  /* 넣기 탭: 취소·완료는 제목 줄 오른쪽 (스크롤 없이 보이게) */
 #tools .card:hover { transform: none; box-shadow: none; }
 /* 넣기 탭에서 쓰는 중인 줄: 고른 줄(active)과 다르게 점선 테두리 + "작성 중" 표시 */
 #lines .line.writing { position: relative; outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 14%, transparent); animation: writing 1.4s ease-in-out infinite; }
