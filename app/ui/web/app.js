@@ -423,7 +423,7 @@ function fillBody(body, seg) {
   acts.className = "acts";
   // 대본 보기는 "고치기" 하나 (사진 · GIF · 지우기는 카드 안), 목록 보기는 사진 · GIF · 지우기
   acts.innerHTML = '<button data-act="edit" title="이 줄 고치기 (대사 · 감정 · 장면 정보 · 음악 · 사진)">고치기</button>'
-    + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
+    + '<button data-act="jpg" title="지금 영상 화면(멈춘 자리)을 이 줄 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
   body.append(txt);
@@ -557,14 +557,18 @@ function addShot(seg, file, t) {
   addShot(old, "y", 1);
   console.assert(old.shots.join() === "x,y" && !old.shotT, "addShot old");
 }
-// 사진 한 장 더 (한 줄에 3장까지). t 를 안 주면: 재생 위치가 그 구간 안이고 이미 찍은 자리가 아니면 거기,
-// 아니면 구간의 가운데 → 앞쪽 → 뒤쪽 중 안 찍은 자리 (같은 그림이 되지 않게). 놓이는 건 시간 순서
+// 사진 한 장 더 (한 줄에 3장까지). 사진 버튼은 지금 영상 위치(멈춘 자리) 그대로.
+// GIF 는 그 줄 구간, 자동 캡처는 t 를 준다. 놓이는 건 시간 순서
 async function shoot(i, kind, t) {
   const seg = segs()[i], have = seg.shots || [];
   if (have.length >= MAX_SHOTS) { toast("한 줄에 사진은 3장까지예요. 하나를 빼고 넣어 주세요", true); return false; }
   const [a, b] = shotSpan(i), now = video.currentTime;
   const used = seg.shotT || [], free = (x) => used.every((u) => Math.abs(u - x) > 0.3);
-  t ??= now >= a && now <= b && free(now) ? now : [0.5, 0.2, 0.8, 0.35, 0.65].map((f) => a + (b - a) * f).find(free) ?? (a + b) / 2;
+  if (t == null && kind === "jpg") {  // 사진 버튼: 늘 지금 영상 위치 (그 줄 구간 밖이어도 보이는 화면 그대로)
+    if (!free(now)) { toast("이 자리 사진은 이미 있어요. 영상을 조금 옮겨서 찍어 주세요"); return false; }
+    t = now;
+  }
+  t ??= [0.5, 0.2, 0.8, 0.35, 0.65].map((f) => a + (b - a) * f).find(free) ?? (a + b) / 2;  // GIF · 자동 캡처
   const slot = [0, 1, 2].find((k) => !have.some((f) => f.replace(/\.\w+$/, "") === `L${seg.id}${k ? "_" + k : ""}`));
   const r = await api.capture(S.projectPath, { id: seg.id, start: seg.start, end: seg.end }, kind, t, slot);
   if (r.error) { toast(r.error, true); return false; }
