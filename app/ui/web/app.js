@@ -577,21 +577,11 @@ function renderSpeakers() {
     const row = document.createElement("div");
     row.className = "spk" + (isMe(id) ? " me" : "");
     row.style.setProperty("--c", color(id));
-    // 번호 = 숫자키. 끌어다 다른 화자 카드에 놓으면 합친다
+    // 번호 = 숫자키
     const num = document.createElement("span");
     num.className = "num";
     num.textContent = ids.indexOf(id) < 9 ? ids.indexOf(id) + 1 : "·";
-    num.title = "숫자키로 지금 줄을 이 화자로 · 끌어다 다른 화자에 놓으면 합치기";
-    num.draggable = true;
-    num.ondragstart = (e) => { e.dataTransfer.setData("text/spk", id); e.dataTransfer.setDragImage(row, 20, 20); row.classList.add("dragging"); };
-    num.ondragend = () => row.classList.remove("dragging");
-    row.ondragover = (e) => { if (e.dataTransfer.types.includes("text/spk")) { e.preventDefault(); row.classList.add("drop"); } };
-    row.ondragleave = () => row.classList.remove("drop");
-    row.ondrop = (e) => {
-      row.classList.remove("drop");
-      const from = e.dataTransfer.getData("text/spk");
-      if (from && from !== id) mergeSpeaker(from, id);
-    };
+    num.title = "숫자키로 지금 줄을 이 화자로";
     const star = document.createElement("button");
     star.className = "star";
     star.title = isMe(id) ? "내 배역 (눌러서 해제)" : "내 배역으로 정하기 — 대본에서 강조돼요";
@@ -1006,7 +996,7 @@ document.addEventListener("keydown", (e) => {
   if (dig && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); return speakerKey(+dig[2]); }
   if (e.code === "Delete") {  // 고른 화자, 아니면 고른 줄들, 없으면 지금 줄 (Ctrl+Z로 되돌림)
     e.preventDefault();
-    if (S.selSpk) return deleteSpeaker(S.selSpk);
+    if (S.selSpk && !S.sel.size) return deleteSpeaker(S.selSpk);
     return deleteRows(S.sel.size ? selList() : S.active >= 0 ? [S.active] : []);
   }
   const fine = e.shiftKey ? 1 : 0.1;  // ←→ 0.1초, Shift+←→ 1초

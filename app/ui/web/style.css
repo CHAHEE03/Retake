@@ -503,8 +503,6 @@ kbd + kbd { margin-left: 2px; }
   color: var(--text); font: 600 11px var(--mono); cursor: grab; }
 .spk .cnt { height: 24px; padding: 0 6px; }
 .spk .cnt:hover { color: var(--text); background: var(--raise); }
-.spk.drop { border-color: var(--accent); background: var(--accent-bg); }
-.spk.dragging { opacity: .5; }
 .head-btn { margin-left: auto; height: 26px; padding: 0 10px; font-size: 12px; }
 .menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .menu-list { min-width: 280px; }
@@ -1024,8 +1022,6 @@ kbd + kbd { margin-left: 2px; }
 .tk-row.sub .tk-head { padding-left: 16px; }
 .tk-row.me .tk-head { background: rgba(245,197,66,.08); }
 .tk-row.new canvas { background: repeating-linear-gradient(90deg, #16161a 0 12px, #1a1a1f 12px 24px); }
-.tk-row.drop .tk-head { background: var(--accent-bg); }
-.tk-row.dragging { opacity: .5; }
 .tk-ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; max-width: 260px; padding: 4px 8px; border-radius: 6px; background: var(--raise); border: 1px solid var(--line-2); color: var(--text); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root { --tk-head: 190px; }
 .tl.tk { position: relative; padding-left: var(--tk-head); background: var(--panel-2); }
@@ -1090,3 +1086,7 @@ kbd + kbd { margin-left: 2px; }
 .tool-lbl { color: var(--muted); font-size: 12px; }
 .tool-items { display: flex; flex-wrap: wrap; gap: 6px; }
 .tool-add { cursor: grab; user-select: none; touch-action: none; }
+
+/* 화자를 골라 그 화자 줄만 보는 중 */
+.only-note { padding: 2px 8px; border-radius: 10px; background: var(--raise); color: var(--text); font-size: 12px; white-space: nowrap; }
+.only-note[hidden] { display: none; }

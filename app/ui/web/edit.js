@@ -318,16 +318,25 @@ function deleteRows(idx) {
 
 /* ── 여러 줄 선택 → 일괄 수정 ── */
 let selAnchor = -1;
-// 화자 고르기: 트랙 머리나 배역 카드를 누르면 고르고 Delete 로 지운다. 줄을 고르면 풀린다
+// 화자 고르기: 트랙 머리나 배역 카드를 누르면 고르고, 대본엔 그 화자 줄만 (↑↓ 로 하나씩). 줄을 안 고른 채 Delete 면 화자 지우기
 function pickSpeaker(id) {
   S.selSpk = S.selSpk === id ? null : id;
   clearSel();
   document.querySelectorAll(".picked").forEach((el) => el.classList.remove("picked"));
   if (S.selSpk) document.querySelectorAll(`[data-pick="${id}"]`).forEach((el) => el.classList.add("picked"));
+  spkOnly();
 }
 function unpickSpeaker() {
   S.selSpk = null;
   document.querySelectorAll(".picked").forEach((el) => el.classList.remove("picked"));
+  spkOnly();
+}
+// 고른 화자 줄만 대본에 보인다 (줄 화자 칩의 data-spk 로 거른다)
+function spkOnly() {
+  const id = S.selSpk;
+  $("spkOnlyCss").textContent = id ? `#lines .line:not(:has(.chip[data-spk="${CSS.escape(id)}"])) { display: none; }` : "";
+  $("onlyNote").hidden = !id;
+  if (id) $("onlyNote").textContent = `${spkName(id)} 줄만 (${segs().filter((s) => !s.kind && s.speaker === id).length}) · ↑↓ 하나씩 · Esc 전체`;
 }
 // 화자를 지운다. 대사가 있으면 그 대사도 같이 지운다 (확인 후, Ctrl+Z 로 되돌리기)
 function deleteSpeaker(id) {
@@ -352,7 +361,6 @@ function deleteSpeaker(id) {
 }
 
 function toggleSel(i, range) {
-  unpickSpeaker();
   if (range && selAnchor >= 0) {
     const [a, b] = [Math.min(selAnchor, i), Math.max(selAnchor, i)];
     for (let k = a; k <= b; k++) S.sel.add(k);
@@ -910,7 +918,7 @@ function speakerMenu(id, anchor) {
   const others = spkIds().filter((x) => x !== id);
   if (n && others.length) {
     menu.append(document.createElement("hr"));
-    note("다른 화자에 합치기 (번호를 끌어다 놓아도 돼요)");
+    note("다른 화자에 합치기");
     for (const o of others) {
       const b = document.createElement("button");
       const chip = document.createElement("span");

@@ -4,7 +4,7 @@
    - 가로 시간은 영상 아래 타임라인("전체")과 똑같이 맞춘다 (TL.left, TL.view 공유)
    - 조각 누르기: 선택 + 화자 목록 / 끌기: 다른 트랙에 놓으면 그 화자로 (고른 줄 전부) / 더블클릭: 재생
    - 전체 타임라인 블록도 위아래로 끌면 여기 트랙에 놓을 수 있다 (timeline.js 가 tkStartDrag 를 부른다)
-   - 트랙 머리: 번호를 끌어 다른 트랙 머리에 놓으면 합치기, 🔊 가장 긴 줄 듣기, N줄 ▾ 화자 메뉴
+   - 트랙 머리: 눌러 그 화자 줄만 보기(↑↓), 🔊 가장 긴 줄 듣기, N줄 ▾ 화자 메뉴
    timeline.js 다음에 불러온다. */
 const TK = { on: false, open: false, drag: null };
 // 단역: 대사가 가장 많은 화자의 30% 이하 (적어도 2줄 이하는 단역). diarize.suggest 와 같은 기준
@@ -77,17 +77,7 @@ function tkSpkHead(head, id, row) {
   const num = document.createElement("span");
   num.className = "num";
   num.textContent = k < 9 ? k + 1 : "·";
-  num.title = "숫자키로 고른 줄을 이 화자로 · 끌어다 다른 트랙 머리에 놓으면 합치기";
-  num.draggable = true;
-  num.ondragstart = (e) => { e.dataTransfer.setData("text/spk", id); row.classList.add("dragging"); };
-  num.ondragend = () => row.classList.remove("dragging");
-  head.ondragover = (e) => { if (e.dataTransfer.types.includes("text/spk")) { e.preventDefault(); row.classList.add("drop"); } };
-  head.ondragleave = () => row.classList.remove("drop");
-  head.ondrop = (e) => {
-    row.classList.remove("drop");
-    const from = e.dataTransfer.getData("text/spk");
-    if (from && from !== id) mergeSpeaker(from, id);
-  };
+  num.title = "숫자키로 고른 줄을 이 화자로";
   const name = document.createElement("input");
   name.className = "nm";
   name.value = spkName(id);
@@ -418,8 +408,8 @@ $("tkGrip").addEventListener("pointerdown", (e) => {
 });
 try { const h = localStorage.getItem("tkH"); if (h) $("pSpk").style.setProperty("--tk-h", h); } catch {}
 
-// 고른 화자는 다른 곳을 누르면 풀린다 (그 뒤 Delete 가 줄 지우기로 돌아가게)
-document.addEventListener("pointerdown", (e) => { if (S.selSpk && !e.target.closest("[data-pick], #spkMenu")) unpickSpeaker(); });
+// 고른 화자는 다른 곳을 누르면 풀린다. 대본(그 화자 줄만 보이는 곳)과 선택 막대는 눌러도 그대로
+document.addEventListener("pointerdown", (e) => { if (S.selSpk && !e.target.closest("[data-pick], #spkMenu, #lines, #bulkBar, #toast")) unpickSpeaker(); });
 
 // 화자를 고른 상태에서 ↑↓: 그 화자 줄만 하나씩 들려준다. 숫자키로 옮기거나 Enter(맞음)면 다음 줄로
 function spkStep(d) {

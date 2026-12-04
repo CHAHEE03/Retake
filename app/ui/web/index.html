@@ -299,7 +299,7 @@
 
   <section class="panel p-speakers" id="pSpk">
     <div class="tk-grip" id="tkGrip" title="끌어서 높이 바꾸기"></div>
-    <header class="panel-head"><span class="spk-tabs" id="spkTabs"><button data-v="cast">배역</button><button data-v="tracks" title="화자마다 한 줄씩 · 조각을 다른 트랙으로 끌어 화자 바꾸기">화자 트랙</button><button data-v="tools" title="대사·장면·효과·음악·메모를 끌어 타임라인이나 대본에 넣기">넣기</button></span><span class="head-meta">숫자키로 고른 줄 화자 바꾸기 · 번호를 끌어 합치기 · 화자를 눌러 고르고 Del: 지우기</span>
+    <header class="panel-head"><span class="spk-tabs" id="spkTabs"><button data-v="cast">배역</button><button data-v="tracks" title="화자마다 한 줄씩 · 조각을 다른 트랙으로 끌어 화자 바꾸기">화자 트랙</button><button data-v="tools" title="대사·장면·효과·음악·메모를 끌어 타임라인이나 대본에 넣기">넣기</button></span><span class="head-meta">숫자키로 고른 줄 화자 바꾸기 · 화자를 누르면 그 화자 줄만 (↑↓) · Del: 화자 지우기</span>
       <button class="btn ghost sm head-btn" id="btnWiz" title="대사 순서대로 들으며 &quot;누구인가요?&quot;에 답해 배역을 맞춰요 · 멈췄다 이어서 할 수 있어요">배역 맞추기</button>
       <button class="btn ghost sm head-btn" id="btnCast" title="제목, 읽는 사람 수, 배역 자동 배정">배역 나누기</button>
       <button class="btn ghost sm head-btn" id="btnSpkAdd" title="빈 화자를 하나 더 만들어요. 줄의 화자 칸을 눌러 옮길 수 있어요">+ 화자</button>
@@ -312,7 +312,7 @@
   </section>
 
   <section class="panel p-script">
-    <header class="panel-head"><span>대본</span><span class="head-meta" id="lineCount"></span>
+    <header class="panel-head"><span>대본</span><span class="head-meta" id="lineCount"></span><span class="only-note" id="onlyNote" hidden></span><style id="spkOnlyCss"></style>
       <div class="seg mini" id="viewSeg" title="목록: 시간·화자 칸으로 / 대본: 인쇄용과 같은 모양으로 보면서 고치기">
         <button data-v="list">목록</button><button data-v="doc">대본</button></div>
       <button class="btn ghost sm" id="btnUnsure" hidden title="화자가 애매한 줄로 가서 들려줘요. 맞으면 그 화자 번호를, 틀리면 맞는 번호를 누르세요">?</button>
