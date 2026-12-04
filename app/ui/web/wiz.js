@@ -161,8 +161,9 @@ addEventListener("keydown", (e) => {
   else if (e.key === "Enter" && !WZ.ask) f = $("wizYes").onclick;
   else if (e.code === "KeyN" && !WZ.ask) f = wizNo;
   else if (/^(Digit|Numpad)[0-9]$/.test(e.code) && !inp) f = () => {};  // 숫자로는 고르지 않는다 (뒤 화면 숫자키 = 화자 바꾸기로도 안 새게)
-  else if (e.code === "Space") f = $("wizAgain").onclick;
-  else if (e.key === "ArrowLeft" || (e.key === "Backspace" && inp)) f = wizBack;
+  else if (e.code === "Space") f = togglePlay;  // 재생/멈춤은 평소처럼 (지금 위치부터 이어서)
+  else if (e.code === "KeyR" && !inp) f = $("wizAgain").onclick;  // 이름 칸에선 R 자리가 한글 ㄱ 이라 안 가로챈다
+  else if (e.key === "Backspace") f = wizBack;  // ←→ 는 평소처럼 0.1초 옮기기
   if (!f) return;
   e.preventDefault();
   e.stopPropagation();
