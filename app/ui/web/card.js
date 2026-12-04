@@ -106,7 +106,7 @@ addEventListener("pointerup", (e) => {
     const i = d.moved ? p?.i ?? -1 : a[S.active] && !a[S.active].kind ? S.active : a.findIndex((s) => !s.kind && s.end >= t);
     if (i < 0) return toast("대사 위에 놓아 주세요");
     setActive(i);
-    return dirPick(i);
+    return dirPick(i, true);
   }
   if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t)); }
   if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
@@ -200,12 +200,10 @@ function editLine(i) {
 }
 function closeCard() {
   stopBgm();
-  const inTools = CARD.el?.parentNode === $("tools");
   document.querySelectorAll(".line.writing").forEach((r) => r.classList.remove("writing"));
   CARD.el?.remove();
   CARD.el = null;
   CARD.i = -1;
-  if (inTools) toolsFit();
   // 넣기로 막 만든 줄을 글 없이 닫으면 없던 일로 (만들 때 남긴 되돌리기도 뺀다)
   const f = CARD.fresh;
   CARD.fresh = null;
@@ -227,7 +225,7 @@ function placeCard() {
     box.querySelectorAll(".line.writing").forEach((r) => r.classList.remove("writing"));
     box.querySelector(`.line[data-i="${CARD.i}"]`)?.classList.add("writing");
     $("spkNew")?.remove();
-    if (CARD.el.parentNode !== $("tools")) { $("tools").append(CARD.el); toolsFit(); }
+    if (CARD.el.parentNode !== $("tools")) $("tools").append(CARD.el);
     return;
   }
   if (CARD.i < 0) return box.insertBefore(CARD.el, box.querySelector(`.line[data-i="${Math.min(CARD.at, segs().length)}"]`));

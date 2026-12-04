@@ -27,6 +27,7 @@ function renderTracks() {
   $("spkList").hidden = TK.view !== "cast";
   $("tools").hidden = TK.view !== "tools";
   $("pSpk").classList.toggle("tools-on", TK.view === "tools");
+  toolsFit();
   $("tracks").hidden = !TK.on;
   if (!TK.on || !S.project) return;
   const nq = segs().filter((s) => s.unsure && !s.kind).length;
@@ -358,14 +359,16 @@ $("tkGrip").addEventListener("pointerdown", (e) => {
   $("tkGrip").addEventListener("pointerup", up, { once: true });
 });
 try { const h = localStorage.getItem("tkH"); if (h) $("pSpk").style.setProperty("--tk-h", h); } catch {}
-// 넣기 탭에 쓰는 칸이 열렸는데 안 들어가면 아래 칸을 잠깐 키운다 (닫으면 원래 높이로, 저장은 안 한다)
+// 넣기 탭 높이: 대사 쓰는 칸이 스크롤 없이 들어가는 높이로 고정 (어떤 버튼을 눌러도 안 변한다). 다른 탭은 끌어 맞춘 높이
+const TOOLS_H = 380;
 function toolsFit() {
-  const p = $("pSpk"), tools = $("tools"), open = !tools.hidden && tools.querySelector(".card");
+  const p = $("pSpk");
   let h = "";
   try { h = localStorage.getItem("tkH") || ""; } catch {}
-  if (h) p.style.setProperty("--tk-h", h); else p.style.removeProperty("--tk-h");
-  const need = open ? tools.scrollHeight - tools.clientHeight : 0;
-  if (need > 0) p.style.setProperty("--tk-h", Math.round(Math.min(p.offsetHeight + need + 4, $("editor").clientHeight - 260)) + "px");
+  const mine = parseInt(h) || 280;
+  if (TK.view === "tools" && mine < TOOLS_H) p.style.setProperty("--tk-h", Math.max(mine, Math.min(TOOLS_H, $("editor").clientHeight - 260)) + "px");
+  else if (h) p.style.setProperty("--tk-h", h);
+  else p.style.removeProperty("--tk-h");
 }
 
 // 고른 화자는 다른 곳을 누르면 풀린다. 대본(그 화자 줄만 보이는 곳)과 선택 막대는 눌러도 그대로

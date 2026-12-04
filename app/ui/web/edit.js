@@ -961,7 +961,7 @@ function spkAdd() {
     renderSpeakers();
     toast(`${spkName(id)}을(를) 만들었어요 · 배역 칸에서 끌어 놓거나 줄의 화자 칸에서 골라요`);
   };
-  const close = () => { box.remove(); toolsFit(); };
+  const close = () => box.remove();
   no.onclick = close;
   ok.onclick = done;
   inp.onkeydown = (e) => {
@@ -971,7 +971,6 @@ function spkAdd() {
     if (e.key === "Escape") close();
   };
   if (TK.view === "tools") $("tools").append(box); else $("spkList").prepend(box);
-  toolsFit();
   inp.select();
   box.scrollIntoView({ block: "nearest" });
 }

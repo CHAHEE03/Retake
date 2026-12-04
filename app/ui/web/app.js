@@ -513,13 +513,24 @@ function rowBody(i) {
 // 줄의 (지문) · 넣기 탭 감정(대본·타임라인·트랙 어디에 놓든)이 같이 쓴다
 const DIRPOP = $("dirPop");  // renderLines 가 대본을 비워도 잃지 않게 잡아 둔다
 let dirSeg = null;
+function dirClose() {
+  DIRPOP.hidden = true;
+  document.querySelectorAll(".line.writing").forEach((r) => r.classList.remove("writing"));
+}
 function placeDirPop() {
   if (DIRPOP.hidden) return;
   const row = document.querySelector(`#lines .line[data-i="${segs().indexOf(dirSeg)}"]`);
-  if (!row) { DIRPOP.hidden = true; return; }
+  if (!row) { dirClose(); return; }
+  if (DIRPOP.dataset.tools && TK.view === "tools") {  // 넣기 탭에서 고를 땐 넣기 버튼 밑에, 대본엔 그 줄 표시
+    document.querySelectorAll(".line.writing").forEach((r) => r.classList.remove("writing"));
+    row.classList.add("writing");
+    if (DIRPOP.parentNode !== $("tools")) $("tools").append(DIRPOP);
+    return;
+  }
   if (row.nextSibling !== DIRPOP) row.after(DIRPOP);
 }
-function dirPick(i) {
+// tools: 넣기 탭의 감정 버튼으로 열었을 때
+function dirPick(i, tools) {
   const seg = segs()[i], pop = DIRPOP;
   if (!seg || seg.kind) return;
   closeCard();
@@ -558,7 +569,7 @@ function dirPick(i) {
     inp.spellcheck = false;
     inp.onkeydown = (e) => {
       e.stopPropagation();
-      if (e.key === "Escape") pop.hidden = true;
+      if (e.key === "Escape") dirClose();
       if (e.key !== "Enter" || e.isComposing) return;
       const v = inp.value.replace(/^\(|\)$/g, "").trim();
       if (v && !dirParts(seg.dir).includes(v)) set(toggleDir(seg.dir, v));
@@ -568,11 +579,13 @@ function dirPick(i) {
   };
   draw();
   pop.hidden = false;
+  if (tools) pop.dataset.tools = 1; else delete pop.dataset.tools;
   placeDirPop();
+  if (tools) document.querySelector(`#lines .line[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
   pop.scrollIntoView({ block: "nearest" });
 }
-addEventListener("pointerdown", (e) => { if (!DIRPOP.hidden && !DIRPOP.contains(e.target)) DIRPOP.hidden = true; }, true);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !DIRPOP.hidden) { DIRPOP.hidden = true; e.stopPropagation(); } }, true);
+addEventListener("pointerdown", (e) => { if (!DIRPOP.hidden && !DIRPOP.contains(e.target)) dirClose(); }, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !DIRPOP.hidden) { dirClose(); e.stopPropagation(); } }, true);
 
 const MAX_SHOTS = 3;
 // 사진을 찍을 구간: 대사는 그 대사, 장면·효과 줄(길이 0)은 다음 줄이 시작할 때까지
