@@ -244,7 +244,11 @@ function openCard(i, t = 0, o = {}) {
     // 종류마다 필요한 칸
     const row = (...kids) => { const r = mk("div", "cd-row"); r.append(...kids); card.append(r); return r; };
     if (v.kind === "") {
-      row(speakerSel(), mainInput());  // 감정은 넣은 뒤 줄의 "감정"이나 넣기 탭 감정으로
+      row(speakerSel(), mainInput());  // 감정은 붙은 (지문)을 누르거나 넣기 탭 감정으로
+      const c = mk("div", "chips cd-chips");  // 대사 없는 소리: 누르면 "(기침)" 대사로 바로
+      c.append(mk("span", "cd-label", "소리"));
+      for (const x of SOUND_LINES) c.append(btn(x, () => { v.text = `(${x})`; commit(); }));
+      card.append(c);
     } else if (v.kind === "scene") {
       row(mainInput());
       const desc = mk("input", "cd-desc");
@@ -272,6 +276,15 @@ function openCard(i, t = 0, o = {}) {
           btn("바꾸기…", pickBgm), btn("×", () => { stopBgm(); v.bgm = ""; draw(); }, "x"));
       } else r.append(btn("파일 넣기…", pickBgm, "on"), mk("span", "cd-file", "웹페이지 대본에서 이 줄 앞 ▶ 로 틀 수 있어요"));
     } else if (v.kind === "stop") row(mk("span", "cd-label", "여기서 배경 음악이 끝나요 (■)"));
+    else if (v.kind === "effect") {
+      row(mainInput());
+      for (const [name, list] of EFFECT_GROUPS) {  // 누르면 그 글로 바로 넣는다
+        const c = mk("div", "chips cd-chips");
+        c.append(mk("span", "cd-label", name));
+        for (const x of list) c.append(btn(x, () => { v.text = x; commit(); }, v.text === x ? "on" : ""));
+        card.append(c);
+      }
+    }
     else row(mainInput());
     // 발: 지우기 (있는 줄) ··· 취소 · 완료. 사진 · GIF 는 줄 옆에 늘 있다
     const foot = mk("div", "cd-foot");

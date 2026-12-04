@@ -494,6 +494,11 @@ kbd + kbd { margin-left: 2px; }
 .dir-pop button { width: auto; padding: 3px 9px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 12.5px; }
 .dir-pop button.on { background: #c9a86a; border-color: #c9a86a; color: #1b1b1f; }
 .dir-pop button.on:hover { background: #d8b979; }
+.dir-pop .dl { flex-basis: 100%; margin-top: 2px; color: var(--text-2); font-size: 11.5px; }
+.dir-pop .dl:first-child { margin-top: 0; }
+.dir-pop button.more { border-style: dashed; color: var(--text-2); }
+.line .txt.sound { color: #c9a86a; font-style: italic; }
+.p-script.doc .line .txt.sound { color: #6b6b75; }
 .dir-pop input { flex: 1 0 100%; height: 26px; margin-top: 4px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); }
 .line.drop-on { box-shadow: inset 0 0 0 2px var(--dc); }
 .line .br { color: #ff7a7a; font-weight: 700; margin: 0 3px; }

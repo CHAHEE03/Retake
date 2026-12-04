@@ -422,7 +422,7 @@ function fillBody(body, seg) {
   }
   if (seg.dir) body.append(dirEl(seg));
   const txt = document.createElement("p");
-  txt.className = "txt";
+  txt.className = "txt" + (!seg.kind && isSoundLine(seg.text) ? " sound" : "");  // (기침) 같은 소리 대사는 지문처럼 연하게
   fillTxt(txt, seg.text);
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
@@ -491,7 +491,6 @@ function rowBody(i) {
 
 // 감정·지문 고르기 칸: 대본의 그 줄 바로 아래에 열린다 (고치기 카드와 같은 자리). 누르면 바로 붙고 다시 누르면 빠진다.
 // 줄의 (지문) · 넣기 탭 감정(대본·타임라인·트랙 어디에 놓든)이 같이 쓴다
-const DIR_MORE = ["멀리서", "작게", "동시에", "회상", "N", "E", "F", "OL"];
 const DIRPOP = $("dirPop");  // renderLines 가 대본을 비워도 잃지 않게 잡아 둔다
 let dirSeg = null;
 function placeDirPop() {
@@ -514,17 +513,26 @@ function dirPick(i) {
     if (typeof wizRefresh === "function") wizRefresh();
     draw();
   };
+  let more = false;
   const draw = () => {
     pop.textContent = "";
-    const on = dirParts(seg.dir);
-    for (const d of new Set([...DIR_PRESET, ...DIR_MORE, ...on])) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = d;
-      b.classList.toggle("on", on.includes(d));
-      b.onclick = () => set(toggleDir(seg.dir, d));
-      pop.append(b);
+    const on = dirParts(seg.dir), mk = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+    const custom = on.filter((d) => !DIR_GROUPS.some(([, l]) => l.includes(d)));
+    for (const [name, list] of [...DIR_GROUPS, ...(custom.length ? [["직접 쓴 것", custom]] : [])]) {
+      pop.append(mk("span", "dl", name));
+      list.forEach((d, k) => {
+        if (!more && k >= DIR_SHOW && !on.includes(d)) return;
+        const b = mk("button", on.includes(d) ? "on" : "", d);
+        b.type = "button";
+        if (DIR_TIP[d]) b.title = DIR_TIP[d];
+        b.onclick = () => set(toggleDir(seg.dir, d));
+        pop.append(b);
+      });
     }
+    const mb = mk("button", "more", more ? "접기" : "+ 더 보기");
+    mb.type = "button";
+    mb.onclick = () => { more = !more; draw(); };
+    pop.append(mb);
     const inp = document.createElement("input");
     inp.placeholder = "+ 직접 쓰기 (Enter)";
     inp.spellcheck = false;

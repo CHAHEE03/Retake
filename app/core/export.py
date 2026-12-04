@@ -128,9 +128,15 @@ def _esc_text(text, breath=True):
     return "<span class=\"br\">/</span>".join(html.escape(x.strip()) for x in text.split("/"))
 
 
+def _sound(text):
+    """(기침) 처럼 괄호뿐인 대사: 말이 아니라 소리라 지문처럼 연하게 (ui/web scenes.js isSoundLine 과 같게)"""
+    return bool(re.fullmatch(r"\(.+\)", (text or "").strip()))
+
+
 def _line_html(seg, o=DOC_OPTS, ol=()):
     d = _dir_text(seg, ol) if o["dir"] else ""
-    return (f"<span class=\"dir\">({html.escape(d)})</span> " if d else "") + _esc_text(seg["text"], o["breath"])
+    t = _esc_text(seg["text"], o["breath"])
+    return (f"<span class=\"dir\">({html.escape(d)})</span> " if d else "") + (f"<span class=\"dir\">{t}</span>" if _sound(seg["text"]) else t)
 
 
 def _spk_order(project):
@@ -367,7 +373,7 @@ def to_md(project, opts=None) -> str:
             d = _dir_text(s, ol) if o["dir"] else ""
             stamp = f"`{int(s['start']) // 60:02}:{int(s['start']) % 60:02}` " if o["times"] else ""
             out += [f"{stamp}**{esc((code + ' ' if code else '') + _name(project, s))} :** "
-                    + (f"*({esc(d)})* " if d else "") + text(s["text"]), ""]
+                    + (f"*({esc(d)})* " if d else "") + (f"*{text(s['text'])}*" if _sound(s["text"]) else text(s["text"])), ""]
     out.append("*- 수고하셨습니다 -*")
     if o["credit"]:
         out += ["", "---", f"<sub>{esc(credit())}</sub>"]
@@ -470,6 +476,8 @@ if __name__ == "__main__":
                                       {"id": 2, "start": 2.9, "end": 4, "speaker": "A", "text": "다"},
                                       {"id": 3, "start": 3.5, "end": 5, "speaker": "A", "text": "라"}]}
     assert _ol_ids(q) == {1}, _ol_ids(q)
+    q["segments"][3]["text"] = "(기침)"
+    assert "<span class=\"dir\">(기침)</span>" in to_html(q) and "** *(기침)*" in to_md(q), to_md(q)
     h = to_html(q)
     assert "(OL, 웃으며)</span> 나" in h and "(OL)" not in h, h
     assert "*(OL, 웃으며)* 나" in to_md(q), to_md(q)
