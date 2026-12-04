@@ -307,7 +307,7 @@
       <button class="btn ghost sm head-btn" id="btnSpkMore" title="새 화자 하나 더 만들기">+ 화자</button></header>
     <div class="spk-list" id="spkList"></div>
     <div class="tools" id="tools" hidden>
-      <div class="tool-sec"><span class="tool-lbl">잡아서 타임라인·화자 트랙·대본에 놓으면 그 자리에 · 누르면 재생 위치에 (N)</span><div class="tool-items" id="toolAdd"></div></div>
+      <div class="tool-sec"><span class="tool-lbl">끌어 놓으면 그 자리에 · 누르면 재생 위치에 (N) · 빈 곳을 오른쪽 클릭해도 넣을 수 있어요</span><div class="tool-items" id="toolAdd"></div></div>
     </div>
     <div class="tracks" id="tracks" hidden><div class="tk-fixed" id="tkFixed"></div><div class="tk-scroll" id="tkScroll"></div></div>
   </section>
@@ -322,7 +322,7 @@
         <span class="find-cnt" id="findCnt"></span>
         <button class="ib xs flip" id="findPrev" title="이전 (Shift+Enter)" hidden><svg><use href="#i-chev"/></svg></button>
         <button class="ib xs" id="findNext" title="다음 (Enter)" hidden><svg><use href="#i-chev"/></svg></button>
-        <button class="ib xs" id="findClose" title="지우기 (Esc)" hidden><svg><use href="#i-x"/></svg></button>
+        <button class="ib xs" id="findClose" title="검색어 지우기 (Esc)" hidden><svg><use href="#i-x"/></svg></button>
       </label>
       <button class="btn ghost sm" id="btnAsr" title="고른 줄이 있으면 바로, 없으면 고르기: 대본에서 줄 누르기 · 타임라인·화자 트랙에서 끌기">다시 인식</button>
       <button class="btn ghost sm" id="btnAutoShot" title="장면이 바뀌는 곳마다 사진을 자동으로 넣어요">장면 자동 캡처</button></header>
@@ -337,7 +337,7 @@
       <i class="vsep"></i>
       <button class="ib xs" id="bulkClear" title="선택 해제 (Esc)"><svg><use href="#i-x"/></svg></button>
     </div>
-    <div class="cols"><span>#</span><span>시간</span><span>화자</span><span>대사<em>클릭 재생 · 더블클릭 수정 · 대사에 / 를 넣으면 호흡 표시</em></span></div>
+    <div class="cols"><span>#</span><span>시간</span><span>화자</span><span>대사<em>클릭 재생 · 더블클릭 편집 · 오른쪽 클릭 메뉴 · / 는 호흡</em></span></div>
     <div class="lines" id="lines"></div>
   </section>
   <!-- 배역 맞추기 (wiz.js): 켜면 대본 자리를 이 칸이 쓰고, 배역 칸은 숨겨 영상을 키운다 -->
@@ -356,7 +356,7 @@
 
 <div class="status" id="status">
   <span id="statusLeft">준비됨</span>
-  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 대사 추가 <kbd>Del</kbd> 지우기 <kbd>1~9</kbd> 화자 <kbd>S</kbd> 자르기 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 <kbd>L</kbd> 반복 <kbd>C</kbd> 자막 <kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
+  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 대사 추가 <kbd>Del</kbd> 지우기 <kbd>1~9</kbd> 화자 <kbd>S</kbd> 나누기 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 <kbd>L</kbd> 반복 <kbd>C</kbd> 자막 <kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
 </div>
 
 <!-- 시작 화면: 소개 슬라이드 + 구성 요소 검사 · 빠진 모델 내려받기 -->

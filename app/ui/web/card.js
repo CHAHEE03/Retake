@@ -36,7 +36,7 @@ $("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
   b.className = "tool-add";
   b.dataset.k = k;
   b.style.setProperty("--c", c);
-  b.title = `${CARD_TITLE[k]} · 잡아서 끌어 놓거나 눌러서 재생 위치에`;
+  b.title = `${CARD_TITLE[k]}: ${ds} · 끌어 놓으면 그 자리에, 누르면 재생 위치에`;
   b.innerHTML = `<span class="ic"></span><span class="nm"></span><span class="ds"></span>`;
   b.querySelector(".ic").textContent = ic;
   b.querySelector(".nm").textContent = CARD_TITLE[k];
@@ -240,7 +240,7 @@ function openCard(i, t = 0, o = {}) {
     if (!doc && !v.kind) head.append(speakerSel());
     else if (!doc) head.append(mk("span", "cd-title", CARD_TITLE[v.kind]));
     if (!doc) head.append(mainInput());
-    head.append(mk("span", "grow"), btn("×", closeCard, "cd-x"));
+    head.append(mk("span", "grow"));  // 닫기는 아래 '취소' (Esc) 하나로
     card.append(head);
     if (!doc) return;
     // 종류마다 필요한 칸

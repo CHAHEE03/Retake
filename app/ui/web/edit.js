@@ -269,13 +269,59 @@ function openMenu(anchor, items) {
   }
   placeMenu(menu, anchor);
 }
-function placeMenu(menu, anchor) {
-  menu.hidden = false;
-  const r = anchor.getBoundingClientRect();
-  const h = menu.offsetHeight;
-  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
-  menu.style.top = (r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4) + "px";
+// 줄 오른쪽 클릭: 대본 · 타임라인 · 화자 트랙이 같은 메뉴. 여러 줄을 골라 둔 채 그중 하나면 고른 줄 전체에
+function lineMenu(i, at) {
+  if (!S.sel.has(i)) { S.sel.clear(); toggleSel(i); }
+  const a = segs(), s = a[i], t = video.currentTime, n = S.sel.size;
+  if (n > 1) return openMenu(at, [
+    { label: `화자 바꾸기… (${n}줄)`, fn: () => openSpkMenu(i, at) },
+    { label: "한 줄로 합치기", fn: () => $("bulkMerge").click() },
+    { label: `다시 인식 (${n}줄)`, fn: () => $("bulkRedo").click() },
+    "hr",
+    { label: `${n}줄 지우기`, key: "Del", fn: () => deleteRows(selList()), cls: "danger" },
+  ]);
+  const near = (d) => { let k = i + d; while (a[k]?.kind) k += d; return a[k]; };
+  const prev = near(-1), next = near(1);
+  const merge = (o) => () => { S.sel = new Set([i, a.indexOf(o)]); renderBulk(); $("bulkMerge").click(); };
+  const line = !s.kind;
+  openMenu(at, [
+    ...(line ? [{ label: "▶ 이 줄 듣기", fn: () => playOnce(i) }] : []),
+    { label: "편집…", fn: () => editLine(i) },
+    ...(line ? [{ label: "화자 바꾸기…", key: "1~9", fn: () => openSpkMenu(i, at) }, { label: "감정·지시…", fn: () => dirPick(i) }] : []),
+    "hr",
+    ...(line ? [
+      isEdited(s) ? { label: "고친 대사에 맞춰 시간 맞추기", fn: () => $("bulkRedo").click() } : { label: "이 구간 다시 인식", fn: () => $("bulkRedo").click() },
+      { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start") },
+      { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end") },
+      { label: "재생 위치에서 나누기", key: "S", fn: cutAtPlayhead, disabled: t <= s.start + 0.1 || t >= s.end - 0.1 },
+      ...(prev && prev.speaker === s.speaker ? [{ label: "앞 대사와 합치기", fn: merge(prev) }] : []),
+      ...(next && next.speaker === s.speaker ? [{ label: "뒤 대사와 합치기", fn: merge(next) }] : []),
+      ...(s.fix?.start || s.fix?.end ? [{ label: "손으로 맞춘 시간 고정 풀기", fn: () => {
+        snap(); delete s.fix; setDirty(true); toast("이제 다시 인식하면 이 대사 시간도 새로 맞춰요");
+      } }] : []),
+      "hr",
+    ] : []),
+    { label: "사진 넣기 (지금 화면)", fn: () => shoot(i, "jpg") },
+    ...(line || s.kind === "scene" ? [{ label: "GIF 넣기", fn: () => shoot(i, "gif") }] : []),
+    { label: "뒤에 넣기…", fn: () => insertMenu(at, Math.max(s.end ?? s.start, s.start), i + 1, line ? s.speaker : undefined) },
+    "hr",
+    { label: "이 줄 지우기", key: "Del", fn: () => deleteRows([i]), cls: "danger" },
+  ]);
 }
+// 빈 곳 오른쪽 클릭 · "뒤에 넣기…": 넣기 탭에 가지 않고 그 자리(t, 대본 순서 idx)에 종류를 골라 넣는다
+function insertMenu(at, t, idx, spk) {
+  openMenu(at, CARD_KINDS.map(([k]) => ({ label: `${KIND_LOOK[k][1]}  ${CARD_TITLE[k]} 넣기`, fn: () => toolInsert(k, +t.toFixed(2), idx, k ? undefined : spk) })));
+}
+const menuAt = (e) => ({ getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
+// 대본: 줄은 줄 메뉴, 줄 아래 빈 곳은 맨 끝에 넣기
+$("lines").addEventListener("contextmenu", (e) => {
+  if (e.target.closest("input, textarea, [contenteditable=true], .card, .dir-pop")) return;  // 글 쓰는 중엔 브라우저 메뉴 (붙여넣기 등)
+  e.preventDefault();
+  const row = e.target.closest(".line:not(.draft)");
+  if (row) return lineMenu(+row.dataset.i, menuAt(e));
+  const a = segs();
+  insertMenu(menuAt(e), a.at(-1)?.end ?? 0, a.length);
+});
 function openCastInfo(id, anchor) {
   const c = castOf(id);
   const menu = $("spkMenu");

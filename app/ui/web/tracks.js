@@ -26,6 +26,7 @@ function renderTracks() {
   for (const b of $("spkTabs").children) b.classList.toggle("on", b.dataset.v === TK.view);
   $("spkList").hidden = TK.view !== "cast";
   $("tools").hidden = TK.view !== "tools";
+  $("pSpk").classList.toggle("tools-on", TK.view === "tools");
   $("tracks").hidden = !TK.on;
   if (!TK.on || !S.project) return;
   const nq = segs().filter((s) => s.unsure && !s.kind).length;
@@ -263,7 +264,7 @@ function tkAssign(ks, id, snapped) {
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
 }
 
-// S: 고른 줄(없으면 지금 줄)을 재생 위치에서 자르고 뒷부분을 고른다 → 숫자키나 트랙으로 옮기면 된다
+// S: 고른 줄(없으면 지금 줄)을 재생 위치에서 나누고 뒷부분을 고른다 → 숫자키나 트랙으로 옮기면 된다
 function cutAtPlayhead() {
   const i = S.sel.size === 1 ? [...S.sel][0] : S.active, s = segs()[i], t = video.currentTime;
   if (!s || s.kind || t <= s.start + 0.1 || t >= s.end - 0.1) return toast("자를 대사 안에 재생 위치를 두세요");
@@ -271,21 +272,17 @@ function cutAtPlayhead() {
   splitLine(i, t);
   S.sel.clear();
   toggleSel(i + 1);
-  toast("잘랐어요 · 뒷부분을 숫자키나 다른 트랙으로 옮기세요 · Ctrl+Z로 되돌리기");
+  toast("나눴어요 · 뒷부분을 숫자키나 다른 트랙으로 옮기세요 · Ctrl+Z로 되돌리기");
 }
+// 우클릭: 조각은 줄 메뉴 (edit.js lineMenu, 대본·타임라인과 같다), 빈 곳은 그 시간에 그 화자로 넣기
 $("tracks").addEventListener("contextmenu", (e) => {
   if (e.target.tagName !== "CANVAS") return;
-  const i = tkHit(e.target.parentElement, e);
-  if (i < 0) return;
   e.preventDefault();
-  S.sel.clear();
-  toggleSel(i);
-  const s = segs()[i], t = video.currentTime, at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) };
-  openMenu(at, [
-    { label: "▶ 이 줄 듣기", fn: () => playOnce(i) },
-    { label: "재생 위치에서 자르기", key: "S", fn: cutAtPlayhead, disabled: t <= s.start + 0.1 || t >= s.end - 0.1 },
-    { label: "화자 바꾸기…", fn: () => openSpkMenu(i, at) },
-  ]);
+  const row = e.target.parentElement, i = tkHit(row, e);
+  if (i >= 0) return lineMenu(i, menuAt(e));
+  if (row.tk?.kind !== "spk") return;
+  const t = Math.min(Math.max(tlTime(e), 0), tlDur());
+  insertMenu(menuAt(e), t, draftAt(t), row.tk.spk);
 });
 
 /* ── ? 줄 처리: Enter 는 짐작이 맞음, 숫자키는 그 화자로. 그다음 ? 줄로 넘어간다 ── */
@@ -345,5 +342,5 @@ function spkStep(d) {
   if (k == null) return toast(d > 0 ? `${spkName(id)} 마지막 줄이에요` : `${spkName(id)} 첫 줄이에요`);
   playOnce(k);
   document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  toast(`${spkName(id)} ${ks.indexOf(k) + 1}/${ks.length} · Enter 맞음 · 숫자키 옮기기 · S 자르기 · Esc 끝`);
+  toast(`${spkName(id)} ${ks.indexOf(k) + 1}/${ks.length} · Enter 맞음 · 숫자키 옮기기 · S 나누기 · Esc 끝`);
 }

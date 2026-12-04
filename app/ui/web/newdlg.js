@@ -138,7 +138,7 @@ function renderReaders() {
       <span class="k">남</span><span class="num" tabindex="0"></span>
       <span class="k">여</span><span class="num" tabindex="0"></span>
       <select title="대사 앞에 붙는 기호">${STYLES.map((s) => `<option value="${s}">${STYLE_NAMES[s]}</option>`).join("")}</select>
-      <button class="ib sm" title="이 구성 지우기"><svg><use href="#i-x"/></svg></button>`;
+      <button class="ib sm" title="이 구성 빼기"><svg><use href="#i-x"/></svg></button>`;
     const [men, women] = row.querySelectorAll(".num");
     const cap = () => CODE_SETS[sc.style].length;
     scrubby(men, { min: () => (sc.women ? 0 : 1), max: () => cap() - sc.women, get: () => sc.men, set: (v) => { sc.men = v; changed(); } });

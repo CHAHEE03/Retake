@@ -969,8 +969,6 @@ kbd + kbd { margin-left: 2px; }
 .cd-row > button.on, .cd-foot > button.ok { background: var(--accent); border-color: var(--accent); color: #fff; }
 .cd-foot > button.danger { color: #ff7a7a; }
 .cd-foot > button:disabled { opacity: .5; }
-.card .cd-x { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font-size: 17px; cursor: pointer; }
-.card .cd-x:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
 /* 고치기 카드 · 감정 칸: 늘 대본의 그 줄 바로 아래 (타임라인·트랙에서 해도 대본에서 연다) */
 #lines .card { overflow: visible; transition: none; }
 #lines .card:hover { transform: none; box-shadow: none; }
@@ -992,8 +990,6 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .cd-row > button, .p-script.doc .cd-foot > button { color: #555; border-color: #ccc; }
 .p-script.doc .cd-row > button.on, .p-script.doc .cd-foot > button.ok { color: #fff; border-color: var(--accent); }
 .p-script.doc .cd-foot > button.danger { color: #d04a4a; }
-.p-script.doc .card .cd-x { color: #7a7a85; }
-.p-script.doc .card .cd-x:hover { background: rgba(0, 0, 0, .06); color: #1b1b1f; }
 .popover .menu-note { padding: 4px 8px 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .popover .menu-grid { display: grid; grid-template-columns: repeat(5, auto); gap: 2px; }
 .popover .menu-grid button { justify-content: center; padding: 6px 10px; white-space: nowrap; }
@@ -1163,3 +1159,5 @@ kbd + kbd { margin-left: 2px; }
 .close-card p { margin: 0 0 18px; color: var(--text-2); font-size: 13px; }
 .close-btns { display: flex; gap: 6px; }
 .close-btns :is(#closeCancel, #recNo) { margin-right: auto; }
+/* 넣기 탭에선 배역 일 버튼을 숨겨 넣기만 보이게 */
+#pSpk.tools-on .head-btn { display: none; }

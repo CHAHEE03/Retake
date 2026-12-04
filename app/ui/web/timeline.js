@@ -253,33 +253,14 @@ tlCv.addEventListener("dblclick", (e) => {
   if (i >= 0) playOnce(i);
 });
 
-// 우클릭 메뉴
+// 우클릭: 막대·딱지는 줄 메뉴 (edit.js lineMenu), 빈 곳은 그 시간에 넣기
 tlCv.addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  const i = e.offsetY > TL_RULER ? tlBlockAt(e) : -1;
-  if (i < 0) return;
-  S.sel.clear();
-  toggleSel(i);
-  const a = segs(), s = a[i], t = video.currentTime;
-  const near = (d) => { let k = i + d; while (a[k]?.kind) k += d; return a[k]; };
-  const prev = near(-1), next = near(1);
-  const merge = (o) => () => { S.sel = new Set([i, a.indexOf(o)]); renderBulk(); $("bulkMerge").click(); };
-  const at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) };
-  openMenu(at, [
-    isEdited(s) ? { label: "고친 대사에 맞춰 시간 맞추기", fn: () => $("bulkRedo").click() }
-                : { label: "이 구간 다시 인식", fn: () => $("bulkRedo").click() },
-    "hr",
-    { label: "시작을 재생 위치로 (I)", fn: () => setEdge("start") },
-    { label: "끝을 재생 위치로 (O)", fn: () => setEdge("end") },
-    ...(t > s.start + 0.1 && t < s.end - 0.1 ? [{ label: "재생 위치에서 나누기", key: "S", fn: cutAtPlayhead }] : []),
-    ...(prev && prev.speaker === s.speaker ? [{ label: "앞 대사와 합치기", fn: merge(prev) }] : []),
-    ...(next && next.speaker === s.speaker ? [{ label: "뒤 대사와 합치기", fn: merge(next) }] : []),
-    ...(s.fix?.start || s.fix?.end ? [{ label: "손으로 맞춘 시간 고정 풀기", fn: () => {
-      snap(); delete s.fix; setDirty(true); toast("이제 다시 인식하면 이 대사 시간도 새로 맞춰요");
-    } }] : []),
-    "hr",
-    { label: "이 대사 지우기", fn: () => deleteRows([i]), cls: "danger" },
-  ]);
+  if (e.offsetY <= TL_RULER) return;
+  const ks = tlKindAt(e), i = ks ? segs().indexOf(ks) : tlBlockAt(e);
+  if (i >= 0) return lineMenu(i, menuAt(e));
+  const t = Math.min(Math.max(tlTime(e), 0), tlDur());
+  insertMenu(menuAt(e), t, draftAt(t));
 });
 
 tlCv.addEventListener("wheel", (e) => {
