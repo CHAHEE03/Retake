@@ -555,10 +555,21 @@ $("btnAutoShot").onclick = async () => {
   if (ok) toast(`${ok}곳에 사진을 넣었어요`);
 };
 
+// 이름을 안 바꾼 "화자N" 은 번호(대사 많은 순)와 맞춘다: 2번 옆에 "화자3" 이 오면 헷갈린다
+function renumberSpeakers(ids) {
+  const sp = S.project.speakers;
+  ids.forEach((id, k) => {
+    if (!/^화자\d+$/.test(sp[id] || "") || sp[id] === `화자${k + 1}`) return;
+    sp[id] = `화자${k + 1}`;
+    document.querySelectorAll(`[data-spk="${id}"]`).forEach((el) => (el.textContent = sp[id]));
+  });
+}
+
 function renderSpeakers() {
   const box = $("spkList");
   box.textContent = "";
   const ids = spkIds();
+  renumberSpeakers(ids);
   for (const id of ids) {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);
