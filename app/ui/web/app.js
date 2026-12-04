@@ -71,17 +71,12 @@ function setChip(el, id) {
   el.dataset.spk = id;
 }
 
-// 고친 내용은 잠시 뒤 자동 저장 (작업 파일 경로가 있을 때)
-let saveTimer;
+// 자동 저장은 하지 않는다: 저장은 Ctrl+S, 나가거나 닫을 때 askSave 가 묻는다
 function setDirty(v) {
   S.dirty = v;
   if (window.pywebview) api.set_dirty(v);
   renderTitle();
-  clearTimeout(saveTimer);
-  if (v && S.projectPath) {
-    setSaveState("변경됨");
-    saveTimer = setTimeout(() => save(true), 1200);
-  }
+  if (v) setSaveState("저장 안 됨");
 }
 
 function setSaveState(text, err = false) {
@@ -104,8 +99,20 @@ function renderTitle() {
   }
 }
 
-function confirmDiscard() {
-  return !S.dirty || confirm("저장하지 않은 변경 내용이 있어요. 저장하지 않고 넘어갈까요?");
+// 저장 안 한 변경이 있으면 저장하고 / 저장 안 함 / 취소 를 묻는다. 넘어가도 되면 true
+function askSave(go = "넘어가기") {
+  if (!S.dirty) return Promise.resolve(true);
+  $("closeTitle").textContent = go === "닫기" ? "저장하고 닫을까요?" : "저장하고 넘어갈까요?";
+  $("closeSave").textContent = `저장하고 ${go}`;
+  $("closeDlg").hidden = false;
+  $("closeSave").focus();
+  return new Promise((res) => {
+    const done = (v) => { $("closeDlg").hidden = true; res(v); };
+    $("closeCancel").onclick = () => done(false);
+    $("closeDiscard").onclick = () => { setDirty(false); done(true); };
+    $("closeSave").onclick = async () => { await save(); if (!S.dirty) done(true); };  // 저장 실패·위치 고르기 취소면 창을 그대로
+    $("closeDlg").onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(false); } };
+  });
 }
 
 function showView(name) {
@@ -269,23 +276,20 @@ window.onDropFiles = (paths) => {
 
 /* ── 작업 열기 / 저장 / 내보내기 ── */
 $("btnHome").onclick = async () => {
-  if (S.dirty && S.projectPath) await save(true);  // 자동 저장 대기 중이면 먼저 저장
-  if (confirmDiscard()) showView("home");
+  if (await askSave()) showView("home");
 };
 
 async function openProjectPath(path) {
   const r = await api.load_project(path);
   if (r.error) return toast(r.error, true);
-  if (!confirmDiscard()) return;
+  if (!(await askSave())) return;
   openProject(r.project, r.path);
   setDirty(false);
   setSaveState("저장됨");
 }
 
-async function save(auto = false) {
+async function save() {
   if (!S.project) return;
-  clearTimeout(saveTimer);
-  if (auto) setSaveState("저장 중…");
   const r = await api.save_project(S.project, S.projectPath);
   if (r.error) { setSaveState("저장 실패", true); return toast(r.error, true); }
   if (!r.path) return;
@@ -294,7 +298,7 @@ async function save(auto = false) {
   api.set_dirty(false);
   renderTitle();
   setSaveState("저장됨");
-  if (!auto) toast("저장했어요");
+  toast("저장했어요");
 }
 
 /* 내보내기는 exportdlg.js */
@@ -605,7 +609,6 @@ async function shoot(i, kind, t) {
 
 $("btnAutoShot").onclick = async () => {
   if (S.capturing || !S.project) return;
-  if (S.dirty && S.projectPath) await save(true);
   const plan = await withProgress(docName(), "장면 바뀌는 곳 찾는 중", () => api.auto_plan(segs()));
   if (!plan.length) return toast("더 넣을 장면이 없어요");
   const total = plan.reduce((n, [, ts]) => n + ts.length, 0);
@@ -1198,20 +1201,11 @@ $("setupRetry").onclick = runSetup;
 
 // 창을 닫을 때 (window.py close_flow): 자식 프로세스까지 다 끌 때까지 보여 준다
 // 닫을 때 저장 안 한 변경이 있으면 (window.py close_flow 가 부른다)
-function askClose() {
-  $("closeDlg").hidden = false;
-  $("closeSave").focus();
-}
-$("closeCancel").onclick = () => ($("closeDlg").hidden = true);
-$("closeDiscard").onclick = () => { $("closeDlg").hidden = true; showClosing(); api.close_now(); };
-$("closeSave").onclick = async () => {
-  await save();
-  if (S.dirty) return;  // 저장 실패·다른 이름 저장 취소: 창은 그대로 두고 다시 고르게
-  $("closeDlg").hidden = true;
+async function askClose() {
+  if (!(await askSave("닫기"))) return;
   showClosing();
   api.close_now();
-};
-$("closeDlg").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("closeDlg").hidden = true; } });
+}
 
 function showClosing() {
   const d = document.createElement("div");

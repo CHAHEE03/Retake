@@ -91,7 +91,6 @@ function renameProject(it, row) {
     done = true;
     const name = inp.value.trim();
     if (ok && name && name !== it.name) {
-      if (S.projectPath === it.path && S.dirty) await save(true);  // 지금 연 작업은 저장 뒤에
       const r = await api.project_rename(it.path, name);
       if (r.error) toast(r.error, true);
       else {
@@ -114,11 +113,9 @@ async function deleteProjects(paths) {
     + "작업 파일과 캡처한 사진이 같이 옮겨져요. 원본 영상은 지우지 않아요.\n휴지통에서 되살릴 수 있어요."
     + (open ? "\n\n지금 열려 있는 작업도 포함돼 있어서, 홈 화면으로 돌아가요." : "");
   if (!confirm(msg)) return;
-  if (open) clearTimeout(saveTimer);
   const r = await api.projects_delete(paths);
   if (r.error) return toast(r.error, true);
-  if (open) {  // 자동 저장이 지운 파일을 되살리지 않게 먼저 끊는다
-    clearTimeout(saveTimer);
+  if (open) {
     S.projectPath = null;
     setDirty(false);
     showView("home");
