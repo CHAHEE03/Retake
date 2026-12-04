@@ -112,7 +112,7 @@
         <span class="nd-k">프리셋</span>
         <select id="ndPreset" title="자주 쓰는 설정 묶음"></select>
         <button class="ib sm" id="ndPresetSave" title="지금 설정을 프리셋으로 저장"><svg><use href="#i-save"/></svg></button>
-        <button class="ib sm" id="ndPresetDel" title="이 프리셋 지우기"><svg><use href="#i-x"/></svg></button>
+        <button class="ib sm" id="ndPresetDel" title="이 프리셋 지우기"><svg><use href="#i-trash"/></svg></button>
       </div>
       <button class="ib" id="newClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button>
     </header>
@@ -186,8 +186,8 @@
         <div class="prefs-page" data-p="export" hidden>
           <div class="row"><span class="k">기본 형식</span>
             <select id="setKind" data-key="exportKind">
-              <option value="pdf">인쇄용 (.pdf)</option><option value="html">웹페이지 대본 (.html)</option><option value="md">마크다운 (.md)</option>
-              <option value="video">자막 넣은 영상 (.mp4)</option><option value="srt">자막 파일 (.srt)</option><option value="txt">텍스트 (.txt)</option>
+              <option value="pdf">인쇄용 (.pdf)</option><option value="docx">워드 (.docx)</option><option value="html">웹페이지 대본 (.html)</option><option value="md">마크다운 (.md)</option>
+              <option value="video">자막 넣은 영상 (.mp4)</option><option value="mov">편집용 영상 (.mov)</option><option value="mkv">무손실 영상 (.mkv)</option><option value="srt">자막 파일 (.srt)</option><option value="txt">텍스트 (.txt)</option>
             </select>
             <span class="note">내보내기 버튼을 누르면 이 형식으로 바로 저장돼요</span></div>
           <div class="row"><span class="k">저장 위치</span>
@@ -209,7 +209,7 @@
         <span class="nd-k">프리셋</span>
         <select id="expPreset" title="자주 쓰는 내보내기 설정"></select>
         <button class="ib sm" id="expPresetSave" title="지금 설정을 프리셋으로 저장"><svg><use href="#i-save"/></svg></button>
-        <button class="ib sm" id="expPresetDel" title="이 프리셋 지우기"><svg><use href="#i-x"/></svg></button>
+        <button class="ib sm" id="expPresetDel" title="이 프리셋 지우기"><svg><use href="#i-trash"/></svg></button>
       </div>
       <button class="ib" id="expClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button>
     </header>
@@ -222,12 +222,21 @@
       <div class="nd-set">
         <div class="row exp-kind"><span class="k">형식</span>
           <select id="expKind" title="내보낼 형식">
-            <option value="pdf">인쇄용 · PDF</option>
-            <option value="html">웹페이지 대본 · HTML</option>
-            <option value="md">마크다운 · MD (노션·블로그에 붙여 넣기)</option>
-            <option value="video">자막 영상 · MP4</option>
-            <option value="srt">자막 파일 · SRT</option>
-            <option value="txt">텍스트 · TXT</option>
+            <optgroup label="대본 문서">
+              <option value="pdf">인쇄용 · PDF</option>
+              <option value="docx">워드 · DOCX (고쳐 쓰기)</option>
+              <option value="html">웹페이지 대본 · HTML</option>
+              <option value="md">마크다운 · MD (노션·블로그에 붙여 넣기)</option>
+            </optgroup>
+            <optgroup label="자막 입힌 영상">
+              <option value="video">자막 영상 · MP4 (보통)</option>
+              <option value="mov">편집용 · MOV ProRes 422 HQ (거의 무손실)</option>
+              <option value="mkv">무손실 · MKV FFV1 (용량 매우 큼)</option>
+            </optgroup>
+            <optgroup label="자막 · 글">
+              <option value="srt">자막 파일 · SRT</option>
+              <option value="txt">텍스트 · TXT</option>
+            </optgroup>
           </select></div>
         <div id="expOpts"></div>
       </div>

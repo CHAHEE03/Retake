@@ -1,5 +1,5 @@
 /* ── 설정 (Ctrl+,): app_dir/settings.json. 바꾸면 바로 저장 ──
-   startup: home|last · recover: on|off · exportKind: pdf|html|video|srt|txt · exportDir: media|docs|last */
+   startup: home|last · recover: on|off · exportKind: pdf|docx|html|md|video|mov|mkv|srt|txt · exportDir: media|docs|last */
 const SET_DEFAULT = { startup: "home", exportKind: "pdf", exportDir: "media", recover: "on" };
 let SET = { ...SET_DEFAULT };
 

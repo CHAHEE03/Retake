@@ -1,8 +1,8 @@
 /* ── 새 대본 만들기: 왼쪽 원본, 오른쪽 설정. 숫자는 Adobe식 끌어서 바꾸기 ── */
 
-const NEW_DEFAULT = { lang: "ko", quality: "보통", speakers: 0, schemes: [] };
+const NEW_DEFAULT = { lang: "ko", quality: "정확", speakers: 0, schemes: [] };
 const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-let NEW = { ...NEW_DEFAULT, ...loadJSON("newLast", {}) };
+let NEW = { ...NEW_DEFAULT, ...loadJSON("newLast", {}), quality: "정확" };  // 정확도는 지난번 값 대신 늘 정확으로 시작
 const saveNew = () => { try { localStorage.setItem("newLast", JSON.stringify(NEW)); } catch {} };
 
 /* 끌어서 바꾸는 숫자: 좌우 끌기(8px당 1), 클릭하면 입력, 휠·↑↓로 1씩 */
@@ -186,8 +186,8 @@ $("ndPreset").onchange = (e) => {
   saveNew();
   renderNew();
 };
-$("ndPresetSave").onclick = () => {
-  const name = prompt("프리셋 이름", $("ndPreset").value && $("ndPreset").value !== "*" ? $("ndPreset").value : "");
+$("ndPresetSave").onclick = async () => {
+  const name = await ask("프리셋 이름", { ok: "저장", value: $("ndPreset").value && $("ndPreset").value !== "*" ? $("ndPreset").value : "" });
   if (!name?.trim()) return;
   const ps = presets();
   ps[name.trim()] = structuredClone(pick(NEW));

@@ -353,7 +353,7 @@ function openCastInfo(id, anchor) {
 
 /* ── 줄 넣기 · 지우기 ── */
 
-function deleteRows(idx) {
+async function deleteRows(idx) {
   if (!idx.length) return;
   idx = [...idx];
   for (const k of [...idx]) if (segs()[k]?.kind === "music" && !isStop(segs()[k])) {  // 음악을 지우면 그 끝(■)도
@@ -361,7 +361,7 @@ function deleteRows(idx) {
     if (e >= 0 && !idx.includes(e)) idx.push(e);
   }
   const lines = idx.filter((k) => !segs()[k].kind).length;
-  if (lines > 1 && !confirm(`대사 ${lines}줄을 지울까요? (Ctrl+Z로 되돌릴 수 있어요)`)) return;
+  if (lines > 1 && !(await ask(`대사 ${lines}줄을 지울까요?`, { text: "Ctrl+Z로 되돌릴 수 있어요.", ok: "지우기", danger: true }))) return;
   snap();
   const drop = new Set(idx);
   S.project.segments = segs().filter((_, k) => !drop.has(k));
@@ -393,12 +393,10 @@ function spkOnly() {
   if (id) $("onlyNote").textContent = `${spkName(id)} 줄만 (${segs().filter((s) => !s.kind && s.speaker === id).length}) · ↑↓ 하나씩 · Esc 전체`;
 }
 // 화자를 지운다. 대사가 있으면 그 대사도 같이 지운다 (확인 후, Ctrl+Z 로 되돌리기)
-function deleteSpeaker(id) {
+async function deleteSpeaker(id) {
   const n = segs().filter((s) => !s.kind && s.speaker === id).length;
-  if (n && !confirm(`${spkName(id)} 화자와 대사 ${n}줄을 지울까요?
-
-대사를 남기려면 취소하고 "${n}줄 ▾ → 다른 화자에 합치기"를 쓰세요.
-(Ctrl+Z로 되돌릴 수 있어요)`)) return;
+  if (n && !(await ask(`${spkName(id)} 화자와 대사 ${n}줄을 지울까요?`, { ok: "지우기", danger: true,
+    text: `대사를 남기려면 취소하고 "${n}줄 ▾ → 다른 화자에 합치기"를 쓰세요.\nCtrl+Z로 되돌릴 수 있어요.` }))) return;
   const name = spkName(id);
   snap();
   S.project.segments = segs().filter((s) => s.kind || s.speaker !== id);

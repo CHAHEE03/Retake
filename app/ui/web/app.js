@@ -25,6 +25,37 @@ const S = {
 const KIND_NAMES = { scene: "장면", effect: "효과", music: "음악", memo: "메모" };
 const video = $("video");
 
+/* 앱 안 확인 창 (브라우저 confirm·prompt 대신 모양을 맞춘다).
+   ask(제목, {text, ok, danger, value}) → 확인: true (value를 주면 적은 글), 취소·Esc·바깥 클릭: null */
+function ask(title, { text = "", ok = "확인", danger = false, value } = {}) {
+  return new Promise((done) => {
+    const m = document.createElement("div");
+    m.className = "modal ask";
+    m.innerHTML = `<section class="close-card" role="alertdialog"><h2></h2><p></p>${value !== undefined ? '<input class="ask-in" spellcheck="false">' : ""}`
+      + `<div class="close-btns"><button class="btn ghost">취소</button><button class="btn ${danger ? "danger" : "primary"}"></button></div></section>`;
+    m.querySelector("h2").textContent = title;
+    const p = m.querySelector("p");
+    if (text) p.textContent = text; else p.remove();
+    const [no, yes] = m.querySelectorAll("button"), inp = m.querySelector("input");
+    yes.textContent = ok;
+    if (inp) inp.value = value;
+    const end = (v) => { m.remove(); removeEventListener("keydown", key, true); done(v); };
+    // 밑에 열린 창이 Esc·Enter를 같이 받지 않게 먼저 가로챈다
+    const key = (e) => {
+      if (e.key !== "Escape" && e.key !== "Enter") return;
+      e.stopPropagation(); e.preventDefault();
+      e.key === "Escape" ? end(null) : yes.click();
+    };
+    no.onclick = () => end(null);
+    yes.onclick = () => (inp ? (inp.value.trim() ? end(inp.value.trim()) : inp.focus()) : end(true));
+    m.onpointerdown = (e) => { if (e.target === m) end(null); };
+    addEventListener("keydown", key, true);
+    document.body.append(m);
+    (inp || yes).focus();
+    inp?.select();
+  });
+}
+
 /* ── 작은 도우미 ── */
 function fmt(t) {
   if (!isFinite(t) || t < 0) t = 0;
@@ -656,7 +687,7 @@ $("btnAutoShot").onclick = async () => {
   const plan = await withProgress(docName(), "장면 바뀌는 곳 찾는 중", () => api.auto_plan(segs()));
   if (!plan.length) return toast("더 넣을 장면이 없어요");
   const total = plan.reduce((n, [, ts]) => n + ts.length, 0);
-  if (!confirm(`화면이 바뀌는 ${plan.length}곳에 사진 ${total}장을 넣을까요?\n(한 줄에 3장까지 가로로 들어가요)`)) return;
+  if (!(await ask(`사진 ${total}장을 넣을까요?`, { text: `화면이 바뀌는 ${plan.length}곳에 넣어요. 한 줄에 3장까지 가로로 들어가요.`, ok: "넣기" }))) return;
   S.capturing = true;
   const btn = $("btnAutoShot");
   btn.disabled = true;

@@ -1,4 +1,4 @@
-"""SRT / TXT / 대본 문서(HTML·PDF) 내보내기, JSON 프로젝트 저장·불러오기."""
+"""SRT / TXT / 대본 문서(HTML·PDF·DOCX) 내보내기, JSON 프로젝트 저장·불러오기."""
 import base64
 import html
 import json
@@ -364,6 +364,174 @@ def to_md(project, opts=None) -> str:
     if o["credit"]:
         out += ["", "---", f"<sub>{esc(credit())}</sub>"]
     return "\n".join(out) + "\n"
+
+
+# ── 워드(.docx): 라이브러리 없이 OOXML을 직접 zip에 담는다. 모양은 to_html 과 같게 ──
+W_NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+        'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
+PAPER_TW = {"A4": (11906, 16838), "B5": (9978, 14173), "letter": (12240, 15840)}  # 가로·세로 (1/20pt)
+FONT = "Malgun Gothic"
+
+
+def _img_size(b):
+    """jpg·gif 가로세로 픽셀. 모르면 16:9"""
+    if b[:6] in (b"GIF87a", b"GIF89a"):
+        return int.from_bytes(b[6:8], "little"), int.from_bytes(b[8:10], "little")
+    i = 2
+    while i + 9 < len(b) and b[i] == 0xFF:
+        m, n = b[i + 1], int.from_bytes(b[i + 2:i + 4], "big")
+        if m in (0xC0, 0xC1, 0xC2):
+            return int.from_bytes(b[i + 7:i + 9], "big"), int.from_bytes(b[i + 5:i + 7], "big")
+        i += 2 + n
+    return 16, 9
+
+
+def _run(text, b=False, color=None, size=None, mono=False):
+    pr = ("<w:b/>" if b else "") + (f'<w:color w:val="{color}"/>' if color else "") \
+        + (f'<w:sz w:val="{size}"/>' if size else "") + ('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>' if mono else "")
+    return f'<w:r>{"<w:rPr>" + pr + "</w:rPr>" if pr else ""}<w:t xml:space="preserve">{html.escape(text, False)}</w:t></w:r>'
+
+
+def _para(runs, after=None, before=None, align=None, fill=None, keep=False):
+    pr = ("<w:keepLines/>" if keep else "") + (f'<w:shd w:val="clear" w:color="auto" w:fill="{fill}"/>' if fill else "") \
+        + (f'<w:spacing{f" w:before=\"{before}\"" if before is not None else ""}{f" w:after=\"{after}\"" if after is not None else ""}/>'
+           if before is not None or after is not None else "") + (f'<w:jc w:val="{align}"/>' if align else "")
+    return f'<w:p>{"<w:pPr>" + pr + "</w:pPr>" if pr else ""}{"".join(runs)}</w:p>'
+
+
+def _text_runs(text, o, color=None, b=False):
+    """호흡 표시 / 는 빨간 굵은 글자로"""
+    if not o["breath"]:
+        return [_run(_plain(text), b, color)]
+    out = []
+    for n, part in enumerate(text.split("/")):
+        if n:
+            out.append(_run(" / ", True, "D04A4A"))
+        out.append(_run(part.strip(), b, color))
+    return out
+
+
+def to_docx(project, path, shots_dir=None, opts=None):
+    """워드 대본: 등장인물, # 장면, E. 효과, ▶M. 음악, '코드) 이름 : (지문) 대사', 장면 사진"""
+    import zipfile
+    o = {**DOC_OPTS, **(opts or {})}
+    title = project.get("title") or Path(project.get("media_path", "대본")).stem
+    me = set(project.get("me") or []) if o["highlight"] else set()
+    ol = _ol_ids(project)
+    media, body = [], []  # media: (파일 이름, 바이트)
+
+    def img(data, ext, width_cm):
+        media.append((f"img{len(media) + 1}.{ext}", data))
+        n = len(media)
+        w, h = _img_size(data)
+        cx = int(width_cm * 360000)
+        cy = int(cx * h / max(w, 1))
+        return (f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/>'
+                f'<wp:docPr id="{n}" name="그림 {n}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{n}" name="그림 {n}"/><pic:cNvPicPr/></pic:nvPicPr>'
+                f'<pic:blipFill><a:blip r:embed="rImg{n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+                f'</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
+
+    body.append(_para([_run(title, True, size=48)], after=360))
+    if o["cast"]:
+        head_at = len(body)
+        order = _spk_order(project)
+        for sc in _schemes(project):
+            body.append(_para([_run(f"[ {sc['men']}남 {sc['women']}녀 ]", True)], before=200, after=40))
+            for code, g in _readers(sc):
+                who = [project["speakers"][k] for k in order if (sc.get("assign") or {}).get(k) == code]
+                body.append(_para([_run(f"{g} - {_code_label(sc, code)} {', '.join(who)}")], after=40))
+        cast = project.get("cast") or {}
+        for k in order:
+            c = cast.get(k) or {}
+            photo, desc = _photo(c), (c.get("desc") or "").strip()
+            if not (photo or desc):
+                continue
+            code = _codes(project, k)
+            info = ", ".join(x for x in (c.get("gender"), c.get("age")) if x)
+            head = (code + " " if code else "") + project["speakers"][k] + (f" ({info})" if info else "")
+            pic = img(base64.b64decode(photo.split(",", 1)[1]), "jpeg", 2.2) + '<w:r><w:t xml:space="preserve">  </w:t></w:r>' if photo else ""
+            body.append(_para([pic, _run(head, True), "<w:r><w:br/></w:r>" if desc else "", _run(desc)], before=160, after=0, keep=True))
+        if len(body) > head_at:  # 적은 게 있을 때만 제목을 단다
+            body.insert(head_at, _para([_run("- 등장인물 -", True, size=30)], before=360, after=160))
+            body.append(_para([], after=200))
+    turn = None
+    for s in project["segments"]:
+        shots = [Path(shots_dir) / f for f in capture.shots_of(s)] if o["shots"] and shots_dir else []
+        shots = [f for f in shots if f.is_file()]
+        kind = s.get("kind")
+        if kind:
+            turn = None
+            t = s.get("text", "")
+            if kind == "scene":
+                body.append(_para([_run("# ", True), *_text_runs(t, o, b=True)] + ([_run(f" ({s['when']})", True)] if s.get("when") else []),
+                                  before=480, after=200))
+                if s.get("desc"):
+                    body.append(_para([_run(f"({s['desc']})", True)], after=200))
+                if s.get("mood"):
+                    body.append(_para([_run("분위기 · " + " · ".join(s["mood"]), color="7A7A85", size=round(o["size"] * 1.3))], after=200))
+            elif kind == "effect":
+                body.append(_para([_run("E. ", True), *_text_runs(t, o, b=True)], after=200))
+            elif kind == "music":
+                end = t.strip() in ("", "■")
+                body.append(_para([_run("■", True, "3557C5")] if end else [_run("▶M. ", True, "3557C5"), *_text_runs(t, o, "3557C5", True)], after=200))
+            else:
+                body.append(_para([_run("(* ", color="D04A4A"), *_text_runs(t, o, "D04A4A"), _run(")", color="D04A4A")], after=100))
+        if shots:  # 한 줄에 3장까지 가로로
+            turn = None
+            w = 9 if len(shots) == 1 else 5.4
+            body.append(_para([img(f.read_bytes(), "gif" if f.suffix == ".gif" else "jpeg", w) + '<w:r><w:t xml:space="preserve"> </w:t></w:r>'
+                               for f in shots], before=300, after=140, keep=True))
+        if kind:
+            continue
+        stamp = [_run(f"{int(s['start']) // 60:02}:{int(s['start']) % 60:02} ", color="8A8A94", mono=True)] if o["times"] else []
+        runs = []
+        d = _dir_text(s, ol) if o["dir"] else ""
+        if d:
+            runs.append(_run(f"({d}) ", color="6B6B75"))
+        runs += _text_runs(s["text"], o, "6B6B75" if _sound(s["text"]) else None)
+        if s["speaker"] == turn:  # 같은 사람이 이어 말하면 한 문단에서 줄만 바꾼다
+            body[-1] = body[-1].replace("</w:p>", "<w:r><w:br/></w:r>" + "".join(stamp + runs) + "</w:p>")
+            continue
+        code = _codes(project, s["speaker"])
+        label = (code + " " if code else "") + _name(project, s) + " : "
+        body.append(_para([*stamp, _run(label, True), *runs], after=200, keep=True, fill="FFF3B0" if s["speaker"] in me else None))
+        turn = s["speaker"]
+    body.append(_para([_run("- 수고하셨습니다 -", True)], before=720, align="center"))
+    if o["credit"]:
+        body.append(_para([_run(credit(), color="9A9AA3", size=16)], before=600, align="center"))
+
+    pw, ph = PAPER_TW.get(o["paper"], PAPER_TW["A4"])
+    mx, my = int(float(o["margin"]) * 56.7), int(18 * 56.7)
+    sect = (f'<w:sectPr><w:pgSz w:w="{pw}" w:h="{ph}"/>'
+            f'<w:pgMar w:top="{my}" w:right="{mx}" w:bottom="{my}" w:left="{mx}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>')
+    doc = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {W_NS}><w:body>{"".join(body)}{sect}</w:body></w:document>'
+    size = round(float(o["size"]) * 1.5)  # px → 반 포인트 (1px = 0.75pt)
+    styles = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles {W_NS}><w:docDefaults><w:rPrDefault><w:rPr>'
+              f'<w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:eastAsia="{FONT}" w:cs="{FONT}"/><w:sz w:val="{size}"/><w:szCs w:val="{size}"/>'
+              f'<w:lang w:val="ko-KR" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>'
+              f'<w:spacing w:after="0" w:line="{round(float(o["spacing"]) * 240)}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>')
+    rels = "".join(f'<Relationship Id="rImg{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/{name}"/>'
+                   for n, (name, _) in enumerate(media, 1))
+    rel_head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml",
+                   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                   '<Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>'
+                   '<Default Extension="gif" ContentType="image/gif"/>'
+                   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')
+        z.writestr("_rels/.rels", rel_head + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr("word/_rels/document.xml.rels", rel_head + '<Relationship Id="rSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + rels + "</Relationships>")
+        z.writestr("word/document.xml", doc)
+        z.writestr("word/styles.xml", styles)
+        for name, data in media:
+            z.writestr("word/media/" + name, data)
 
 
 def _edge():

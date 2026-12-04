@@ -109,10 +109,10 @@ function renameProject(it, row) {
 async function deleteProjects(paths) {
   const names = paths.map((p) => baseName(p).replace(/\.json$/i, ""));
   const open = paths.includes(S.projectPath);
-  const msg = (paths.length === 1 ? `"${names[0]}"` : `작업 ${paths.length}개`) + "를 휴지통으로 옮길까요?\n\n"
-    + "작업 파일과 캡처한 사진이 같이 옮겨져요. 원본 영상은 지우지 않아요.\n휴지통에서 되살릴 수 있어요."
+  const title = (paths.length === 1 ? `"${names[0]}"` : `작업 ${paths.length}개`) + "를 휴지통으로 옮길까요?";
+  const text = "작업 파일과 캡처한 사진이 같이 옮겨져요. 원본 영상은 지우지 않아요.\n휴지통에서 되살릴 수 있어요."
     + (open ? "\n\n지금 열려 있는 작업도 포함돼 있어서, 홈 화면으로 돌아가요." : "");
-  if (!confirm(msg)) return;
+  if (!(await ask(title, { text, ok: "휴지통으로", danger: true }))) return;
   const r = await api.projects_delete(paths);
   if (r.error) return toast(r.error, true);
   if (open) {

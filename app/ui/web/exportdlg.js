@@ -8,25 +8,25 @@ const EXP_DEFAULT = {
   srt: { names: true, dirs: false },
   txt: { fmt: "name", credit: true },
 };
-const EXP_GROUP = { pdf: "doc", html: "doc", md: "doc", video: "video", srt: "srt", txt: "txt" };
-const EXP_SUFFIX = { pdf: " 대본.pdf", html: " 대본.html", md: " 대본.md", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
-const EXP_NAME = { pdf: "인쇄용", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
+const EXP_GROUP = { pdf: "doc", docx: "doc", html: "doc", md: "doc", video: "video", mov: "video", mkv: "video", srt: "srt", txt: "txt" };
+const EXP_SUFFIX = { pdf: " 대본.pdf", docx: " 대본.docx", mov: " 자막.mov", mkv: " 자막.mkv", html: " 대본.html", md: " 대본.md", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
+const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mkv: "무손실 영상", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
 
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
 const EXP_UI = {
   doc: [
     ["sec", "내용"],
     ["chk", "cast", "등장인물 · 배역표"], ["castbox"], ["chk", "dir", "지문 (괄호)"],
-    ["chk", "shots", "장면 사진", null, "pdf html"], ["chk", "highlight", "내 대사 강조", null, "pdf html"], ["chk", "breath", "호흡 표시 ( / )"],
+    ["chk", "shots", "장면 사진", null, "pdf docx html"], ["chk", "highlight", "내 대사 강조", null, "pdf docx html"], ["chk", "breath", "호흡 표시 ( / )"],
     ["chk", "times", "대사 앞에 시간"], ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
-    ["sec", "모양", null, null, "pdf html"],
-    ["num", "size", "글자 크기", { min: 11, max: 24, show: (v) => v + "px" }, "pdf html"],
-    ["num", "spacing", "줄 간격", { min: 24, max: 50, k: 20, show: (v) => (v / 20).toFixed(2) }, "pdf html"],
-    ["sel", "paper", "용지", [["A4", "A4"], ["B5", "B5"], ["letter", "Letter"]], "pdf"],
-    ["num", "margin", "좌우 여백", { min: 6, max: 30, show: (v) => v + "mm" }, "pdf"],
+    ["sec", "모양", null, null, "pdf docx html"],
+    ["num", "size", "글자 크기", { min: 11, max: 24, show: (v) => v + "px" }, "pdf docx html"],
+    ["num", "spacing", "줄 간격", { min: 24, max: 50, k: 20, show: (v) => (v / 20).toFixed(2) }, "pdf docx html"],
+    ["sel", "paper", "용지", [["A4", "A4"], ["B5", "B5"], ["letter", "Letter"]], "pdf docx"],
+    ["num", "margin", "좌우 여백", { min: 6, max: 30, show: (v) => v + "mm" }, "pdf docx"],
   ],
   video: [
     ["sec", "자막"],
@@ -37,7 +37,7 @@ const EXP_UI = {
     ["sec", "소리"],
     ["seg", "audio", "", [["orig", "원본"], ["mr", "목소리 뺀 소리 (MR)"]]],
     ["sec", "화질"],
-    ["seg", "quality", "인코딩", [["fast", "빠름"], ["normal", "보통"], ["high", "고화질"]]],
+    ["seg", "quality", "인코딩", [["fast", "빠름"], ["normal", "보통"], ["high", "고화질"]], "video"],
     ["seg", "height", "해상도", [[0, "원본"], [1080, "1080p"], [720, "720p"], [480, "480p"]]],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄 구간"]]],
@@ -69,7 +69,7 @@ function expSegs(range) {
 function expJob(kind = EXP.kind, o = expO()) {
   const proj = { ...S.project, segments: expSegs(o.range) };
   const send = { ...o };
-  if (kind === "video") {
+  if (EXP_GROUP[kind] === "video") {
     send.duration = video.duration || 0;
     if (o.range === "sel") {
       const ls = proj.segments.filter((s) => !s.kind);
@@ -95,7 +95,7 @@ function closeExport() { $("expDlg").hidden = true; }
 function renderExp(rename) {
   $("expKind").value = EXP.kind;
   if (rename || !$("expName").value) $("expName").value = expBase() + EXP_SUFFIX[EXP.kind];
-  else $("expName").value = $("expName").value.replace(/( 대본| 자막)?\.(pdf|html|md|mp4|srt|txt)$/i, "") + EXP_SUFFIX[EXP.kind];
+  else $("expName").value = $("expName").value.replace(/( 대본| 자막)?\.(pdf|docx|html|md|mp4|mov|mkv|srt|txt)$/i, "") + EXP_SUFFIX[EXP.kind];
   $("expDir").textContent = "📁 " + EXP.dir;
   $("expDir").title = EXP.dir + " · 눌러서 바꾸기";
   renderExpOpts();
@@ -194,7 +194,7 @@ async function drawExpPreview() {
   const view = $("expView"), seq = ++expSeq, kind = EXP.kind, o = expO();
   const { proj, send } = expJob();
   const lines = proj.segments.filter((s) => !s.kind);
-  if (kind === "video") {
+  if (EXP_GROUP[kind] === "video") {
     view.className = "exp-view vid";
     view.innerHTML = '<canvas></canvas><div class="sub"></div>';
     const cv = view.querySelector("canvas"), w = video.videoWidth || 16, h = video.videoHeight || 9;
@@ -212,6 +212,7 @@ async function drawExpPreview() {
     });
     const len = send.end ? send.end - (send.start || 0) : video.duration || 0;
     $("expSum").textContent = `길이 ${fmt(len)} · ${o.height && video.videoHeight > o.height ? o.height + "p" : (video.videoHeight || "?") + "p"} · 자막 ${lines.length}줄`
+      + (kind === "video" ? "" : " · 편집용 원본이라 파일이 아주 커요")
       + (video.videoWidth ? "" : " · 영상이 없는 파일은 만들 수 없어요");
     return;
   }
@@ -237,11 +238,11 @@ async function doExport(kind, o, path) {
   const { proj, send } = expJob(kind, o);
   if (!proj.segments.some((s) => !s.kind)) return toast(o.range === "me" ? "내 배역 대사가 없어요" : "내보낼 대사가 없어요", true);
   const run = (overwrite) => api.export_to(kind, proj, S.projectPath, send, path, overwrite);
-  const stage = { pdf: "PDF 만드는 중", video: "자막 입히는 중" }[kind];
+  const stage = EXP_GROUP[kind] === "video" ? "자막 입히는 중" : { pdf: "PDF 만드는 중" }[kind];
   const wrap = (overwrite) => stage ? withProgress(baseName(path), stage, () => run(overwrite)) : run(overwrite);
   let r = await wrap(false);
   if (r.exists) {
-    if (!confirm(`${baseName(path)} 파일이 이미 있어요. 바꿀까요?`)) return;
+    if (!(await ask("같은 이름의 파일이 있어요. 바꿀까요?", { text: baseName(path), ok: "바꾸기", danger: true }))) return;
     r = await wrap(true);
   }
   if (r.error) return toast(r.error, true);
@@ -290,7 +291,7 @@ $("expPreset").onchange = () => {
   $("expPresetDel").disabled = false;
 };
 $("expPresetSave").onclick = async () => {
-  const name = prompt("프리셋 이름 (예: 연습용 PDF 큰 글씨)", $("expPreset").value);
+  const name = await ask("프리셋 이름", { text: "예: 연습용 PDF 큰 글씨", ok: "저장", value: $("expPreset").value });
   if (!name?.trim()) return;
   await saveSetting("exportPresets", { ...(SET.exportPresets || {}), [name.trim()]: { kind: EXP.kind, o: structuredClone(expO()) } });
   renderExpPresets();

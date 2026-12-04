@@ -888,7 +888,7 @@ class Api:
     def export_preview(self, kind, project, project_path, opts):
         """내보내기 창 미리보기: 문서면 html, srt/txt면 글"""
         try:
-            if kind in ("pdf", "html"):
+            if kind in ("pdf", "html", "docx"):  # 워드도 인쇄용과 같은 모양이라 html 로 미리 본다
                 o = {**opts, "bgm": "preview" if kind == "html" else None}
                 return {"html": export.to_html(project, capture.shot_dir(project_path) if project_path else None, opts=o)}
             if kind == "md":
@@ -912,8 +912,10 @@ class Api:
                     export.to_pdf(text, path)
                 else:
                     Path(path).write_text(text, encoding="utf-8")
-            elif kind == "video":
-                err = self._export_video(project, opts, path)
+            elif kind == "docx":
+                export.to_docx(project, path, capture.shot_dir(project_path) if project_path else None, opts)
+            elif kind in VIDEO_FMT:
+                err = self._export_video(project, opts, path, kind)
                 if err:
                     return {"error": err}
             elif kind == "md":
@@ -928,8 +930,8 @@ class Api:
         self.set_settings({"lastDir": os.path.dirname(path)})
         return {"path": path}
 
-    def _export_video(self, project, o, path):
-        """자막을 입힌 mp4. 실패하면 오류 글, 되면 None.
+    def _export_video(self, project, o, path, kind="video"):
+        """자막을 입힌 영상 (kind: VIDEO_FMT). 실패하면 오류 글, 되면 None.
         o: size, pos(bottom/top), outline, names, quality(fast/normal/high), height(0=원본), start, end,
            audio("mr"=목소리 뺀 소리)"""
         media = project.get("media_path")
@@ -945,11 +947,14 @@ class Api:
         start, end = float(o.get("start") or 0), float(o.get("end") or 0)
         duration = (end - start) if end else float(o.get("duration") or 0)
         cut = (["-ss", f"{start:.3f}"] if start else []) + (["-to", f"{end:.3f}"] if end else [])
-        acodec = ["-c:a", "copy"] if (mr or a in ("aac", "mp3")) and not cut else ["-c:a", "aac", "-b:a", "192k"]
+        vcodec, acodec = VIDEO_FMT[kind]
+        if kind == "video":  # mp4: 소리는 되도록 그대로, 영상은 고른 화질로
+            acodec = ["-c:a", "copy"] if (mr or a in ("aac", "mp3")) and not cut else acodec
+            crf, preset = {"fast": ("23", "veryfast"), "high": ("17", "slow")}.get(o.get("quality"), ("19", "veryfast"))
+            vcodec = [*vcodec, "-preset", preset, "-crf", crf]
         if mr:  # 영상은 원본, 소리는 목소리 뺀 것. 자를 때는 두 입력 모두 같은 구간
             mr = [*cut, *mr, "-map", "0:v:0", "-map", "1:a:0"]
         style = _sub_style(o)
-        crf, preset = {"fast": ("23", "veryfast"), "high": ("17", "slow")}.get(o.get("quality"), ("19", "veryfast"))
         h = int(o.get("height") or 0)
         vf = (f"scale=-2:'min({h},ih)'," if h else "") + f"subtitles=sub.srt:force_style='{style}'"
         _state["busy"] = "자막 영상을 만드는 중이에요"
@@ -957,12 +962,12 @@ class Api:
             with tempfile.TemporaryDirectory() as tmp:
                 Path(tmp, "sub.srt").write_text(
                     export.to_srt(project, names=bool(o.get("names")), burn=True, shift=start), encoding="utf-8")
-                out = Path(tmp, "out.mp4")
+                out = Path(tmp, "out" + Path(path).suffix)
                 # 자막 파일은 작업 폴더 기준 상대 경로로 (윈도우 경로의 : \\ 를 필터가 잘못 읽는다)
                 # -ss를 -i 앞에 두면 잘라낸 영상 시간이 0부터 시작해서 자막도 shift 만큼 당긴다
                 p = subprocess.Popen([ffmpeg_path(), "-nostdin", "-v", "error", "-y", *cut, "-i", media, *mr,
-                                      "-vf", vf, "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
-                                      *acodec, "-movflags", "+faststart", "-progress", "pipe:1", str(out)],
+                                      "-vf", vf, *vcodec, *acodec, *(["-movflags", "+faststart"] if kind == "video" else []),
+                                      "-progress", "pipe:1", str(out)],
                                      cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                      creationflags=_NO_WINDOW)
                 for line in p.stdout:
@@ -977,6 +982,14 @@ class Api:
         finally:
             _state["busy"] = None
         return None
+
+
+# 자막 영상 형식: [영상 코덱], [소리 코덱]. mov·mkv는 편집용 무손실(에 가까운) 원본
+VIDEO_FMT = {
+    "video": (["-c:v", "libx264", "-pix_fmt", "yuv420p"], ["-c:a", "aac", "-b:a", "192k"]),
+    "mov": (["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le"], ["-c:a", "pcm_s16le"]),  # ProRes 422 HQ
+    "mkv": (["-c:v", "ffv1", "-level", "3", "-g", "1"], ["-c:a", "flac"]),  # 완전 무손실
+}
 
 
 def _projects_dir():
