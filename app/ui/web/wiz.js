@@ -11,6 +11,7 @@ function wizStart() {
   if (!segs().some((s) => !s.kind)) return toast("대사 줄이 없어요");
   S.project.order ??= [];
   WZ.n = 0;
+  WZ.k = -1;
   $("wiz").hidden = false;
   $("editor").classList.add("wiz-on");
   wizShow();
@@ -31,7 +32,7 @@ function wizStop() {
 // re: 이미 답한 줄을 다시 맞추기 (대본에서 그 줄의 화자를 눌렀을 때)
 function wizShow(t, quiet, re) {
   const k = t ?? segs().findIndex((s) => !s.kind && !s.ok);
-  if (k < 0) { if (!quiet) { wizStop(); toast("모든 줄의 배역을 맞췄어요"); } return; }
+  if (k < 0) return wizDone(quiet);
   if (!quiet || segs()[k] !== WZ.seg) WZ.no = false;  // 다른 줄로 넘어가면 "아니요" 상태는 풀린다
   if (!quiet) WZ.editSeg = null;
   WZ.k = k;
@@ -75,6 +76,19 @@ function wizShow(t, quiet, re) {
   if (quiet) return;
   playOnce(k);
   document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+// 다 맞춘 뒤: 닫지 않고 이 상태가 기본. 대본에서 화자를 눌러 다시 맞추기 · 넣은 줄 묻기 · 처음부터는 그대로 된다
+function wizDone(quiet) {
+  const n = segs().filter((x) => !x.kind).length;
+  if (!quiet && WZ.k >= 0 && !WZ.re) toast("모든 줄의 배역을 맞췄어요");
+  Object.assign(WZ, { k: -1, seg: null, ask: false, no: false, re: false, added: false, editSeg: null });
+  $("wizProg").textContent = `${n} / ${n} ✓`;
+  $("wizCtx").textContent = "";
+  $("wizQ").textContent = "모든 줄을 맞췄어요 · 대본에서 줄의 화자를 누르면 그 줄을 다시 맞춰요";
+  wizRender(true);
+  $("wizYN").hidden = true;
+  if (!quiet) document.activeElement?.blur();
 }
 
 // Space: 질문 줄을 듣고 그 줄 끝에서 멈춘다 (줄 밖이면 줄 처음부터).
@@ -205,6 +219,7 @@ addEventListener("keydown", (e) => {
   let f = null;
   if (e.key === "Escape" && WZ.re) f = () => wizShow();  // 다시 맞추기 그만두고 하던 곳으로
   else if (e.key === "Escape") f = WZ.editSeg ? () => { WZ.editSeg = null; clearSel(); toast("질문 줄로 돌아왔어요"); playOnce(WZ.k); } : wizStop;
+  else if (WZ.k < 0 && e.code !== "Space" && e.key !== "Backspace") return;  // 다 맞춘 상태: 물을 줄이 없다
   else if (e.key === "Enter" && typed) f = () => wizAnswer({ name: typed });
   else if (typed || (e.target.matches?.("input, textarea, [contenteditable]") && !inp)) return;  // 이름 적는 중
   else if (e.key === "Enter" && !WZ.ask) f = $("wizYes").onclick;
