@@ -60,8 +60,14 @@ function wizShow(t, quiet) {
     ctx.append(li);
   }
   WZ.ask = t != null || WZ.no || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
-  $("wizQ").textContent = t != null ? "넣은 대사예요. 누구인가요?" : WZ.no ? "그럼 누구인가요?" : WZ.ask ? "처음 듣는 목소리예요. 누구인가요?"
-    : `${spkName(to)}${castOf(to).gender ? `(${castOf(to).gender})` : ""}인가요?`;
+  // 이름은 글씨 대신 대본·타임라인과 같은 색 배역 표시로
+  const chip = (id) => { const c = document.createElement("span"); c.className = "chip"; setChip(c, id); if (castOf(id).gender) c.append(` · ${castOf(id).gender}`); return c; };
+  const q = $("wizQ");
+  q.textContent = "";
+  if (t != null) q.append("넣은 대사예요. 누구인가요?");
+  else if (WZ.no) q.append("그럼 누구인가요?");
+  else if (WZ.ask) q.append(chip(s.speaker), " 처음 듣는 목소리예요. 누구인가요?");
+  else q.append(chip(to), " 인가요?");
   wizRender(quiet);
   if (quiet) return;
   playOnce(k);
