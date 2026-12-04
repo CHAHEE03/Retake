@@ -211,16 +211,39 @@ def _child_pids():
     out, ok = [], k.Process32FirstW(snap, ctypes.byref(e))
     while ok:
         if e.ppid == os.getpid():
-            out.append(e.pid)
+            out.append((e.pid, e.exe.lower()))
         ok = k.Process32NextW(snap, ctypes.byref(e))
     k.CloseHandle(snap)
     return out
 
 
+def _hide_windows():
+    """이 프로세스의 창을 숨긴다. 기다리지 않는 ShowWindowAsync 라 화면 스레드가 멈춰 있어도 걸리지 않는다"""
+    u = ctypes.windll.user32
+    pid, me = ctypes.c_uint32(), os.getpid()
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(h, _):
+        u.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(pid))
+        if pid.value == me and u.IsWindowVisible(ctypes.c_void_p(h)):
+            u.ShowWindowAsync(ctypes.c_void_p(h), 0)
+        return True
+    u.EnumWindows(each, None)
+
+
 def _quit():
     """남김없이 끝낸다: 자식(WebView2 등)을 먼저 끝까지 끄고 나간다.
-    WebView2 가 뒤에 남으면 저장 폴더가 잠겨 다음 실행이 시작 화면에서 멈춘다"""
-    for pid in _child_pids():
+    WebView2 가 뒤에 남으면 저장 폴더가 잠겨 다음 실행이 시작 화면에서 멈춘다.
+    '닫는 중' 안내는 WebView2 안에 있어서, WebView2 는 맨 나중에 끄고 그 직전에 창을 숨긴다 (안내가 창과 함께 마지막에 사라지게)"""
+    kids = _child_pids()
+    web = [p for p, exe in kids if exe.startswith("msedgewebview2")]
+    for pid in [p for p, _ in kids if p not in web] + [None] + web:
+        if pid is None:
+            try:
+                _hide_windows()
+            except Exception:
+                traceback.print_exc()
+            continue
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=_NO_WINDOW)
     sys.stdout.flush()
     os._exit(0)
@@ -256,7 +279,7 @@ def _restart(argv):
         ctypes.windll.user32.MessageBoxW(None, "Retake를 시작하지 못했어요.\n컴퓨터를 다시 시작한 뒤 다시 실행해 주세요.", APP_NAME, 0x10)
         _quit()
     print(time.strftime("%Y-%m-%d %H:%M:%S"), "시작 화면이 멈춰서 다시 시작합니다", flush=True)
-    for pid in _child_pids():
+    for pid, _ in _child_pids():
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=_NO_WINDOW)
     ctypes.windll.kernel32.CloseHandle(_mutex)  # 새 실행이 "이미 실행 중"으로 보지 않게
     exe = Path(sys.prefix) / "Scripts" / "pythonw.exe"
