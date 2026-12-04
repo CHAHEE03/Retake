@@ -1047,20 +1047,9 @@ function mapClusters(old, labels) {
   console.assert(m[1] === "A" && m[0] === "B" && m[2] === undefined, "mapClusters", m);
 }
 
+$("btnSpkMore").onclick = () => S.project && spkAdd();
+
 // 고친 글은 그대로 두고, 목소리로 화자만 다시 나눈다 (Ctrl+Z로 되돌리기)
-// 배역 칸 머리의 "더 보기 ▾": 자주 안 쓰는 화자 일
-$("btnSpkMore").onclick = (e) => {
-  if (!S.project) return;
-  const menu = $("spkMenu"), at = e.currentTarget;
-  menu.textContent = "";
-  for (const [label, fn] of [["+ 화자 추가", spkAdd], ["비슷한 목소리 찾기…", () => findMajors(at)]]) {
-    const b = document.createElement("button");
-    b.textContent = label;
-    b.onclick = (ev) => { ev.stopPropagation(); menu.hidden = true; fn(); };
-    menu.append(b);
-  }
-  placeMenu(menu, at);
-};
 
 // 그 화자의 줄만 다시 나눈다 (가장 큰 묶음이 그 화자로 남고 나머지는 새 화자).
 // 배역 맞추기로 확인한 줄(✓)은 사람이 답한 것이라 건드리지 않는다. (전체 다시 나누기는 그 답을 덮어써서 뺐다)

@@ -7,8 +7,6 @@
    - 트랙 머리: 눌러 그 화자 줄만 보기(↑↓), 올리면 🔊 가장 긴 줄 듣기, N줄 · 오른쪽 클릭: 화자 메뉴
    timeline.js 다음에 불러온다. */
 const TK = { on: false, drag: null };
-// 단역: 대사가 가장 많은 화자의 30% 이하 (적어도 2줄 이하는 단역). diarize.suggest 와 같은 기준 (비슷한 목소리 찾기에서 쓴다)
-const tkMinorMax = () => { const c = {}; for (const s of segs()) if (!s.kind) c[s.speaker] = (c[s.speaker] || 0) + 1; return Math.max(2, Math.max(0, ...Object.values(c)) * 0.3); };
 // 아래 칸 탭: cast 배역 · tracks 화자 트랙 · tools 도구
 try { TK.view = localStorage.getItem("tkView") || (localStorage.getItem("tkOn") === "1" ? "tracks" : "cast"); } catch { TK.view = "cast"; }
 TK.on = TK.view === "tracks";
@@ -84,53 +82,6 @@ function playLongest(id) {
   let best = -1;
   a.forEach((s, j) => { if (!s.kind && s.speaker === id && (best < 0 || s.end - s.start > a[best].end - a[best].start)) best = j; });
   if (best >= 0) playOnce(best);
-}
-
-/* ── 단역 → 주연 찾기: 목소리가 비슷한 순으로 보여 주고, 들어 보고 직접 합친다 (자동 제안은 자주 틀려서 고르지 않는다) ── */
-async function findMajors(anchor) {
-  const ds = segs().filter((s) => !s.kind);
-  const r = await withProgress(baseName(S.project.media_path), "목소리 비교 중",
-    () => api.suggest_speakers(S.project.media_path, ds.map((s) => [s.start, s.end]), ds.map((s) => s.speaker)));
-  if (r.error) return toast(r.error, true);
-  TK.sug = r.items;
-  if (!TK.sug.length) return toast("합쳐 볼 단역이 없어요");
-  showMajors(anchor);
-}
-function showMajors(anchor) {
-  const menu = $("spkMenu");
-  menu.textContent = "";
-  const ids = spkIds(), n = (id) => tkLines(id).length, mx = tkMinorMax();
-  const items = TK.sug.filter((x) => ids.includes(x.id) && n(x.id) && n(x.id) <= mx);
-  const majors = ids.filter((id) => n(id) > mx);
-  if (!items.length || !majors.length) { menu.hidden = true; return toast("단역을 다 살펴봤어요"); }
-  const box = document.createElement("div");
-  box.className = "majors";
-  const note = document.createElement("div");
-  note.className = "menu-note";
-  note.textContent = "목소리가 비슷한 순서예요. 둘 다 들어 보고 같은 사람이면 합치세요 (짐작은 자주 틀려요)";
-  box.append(note);
-  const chip = (id) => { const c = document.createElement("span"); c.className = "chip"; setChip(c, id); return c; };
-  const play = (id) => { const b = document.createElement("button"); b.className = "say"; b.textContent = "▶"; b.title = "가장 긴 줄 듣기"; b.onclick = () => playLongest(id); return b; };
-  for (const x of items) {
-    const row = document.createElement("div");
-    row.className = "mj-row";
-    const sel = document.createElement("select");
-    for (const m of majors) sel.add(new Option(spkName(m), m, false, m === x.to));
-    const p2 = play(sel.value);
-    sel.onchange = () => { p2.onclick = () => playLongest(sel.value); };
-    const like = document.createElement("span");
-    like.className = "like";
-    like.textContent = x.sim >= 0.45 ? "꽤 비슷" : x.sim >= 0.3 ? "조금 비슷" : "안 비슷";
-    const go = document.createElement("button");
-    go.className = "btn sm";
-    go.textContent = "합치기";
-    go.onclick = () => { mergeSpeaker(x.id, sel.value); showMajors(anchor); };
-    row.append(chip(x.id), play(x.id), document.createTextNode("→"), sel, p2, like, go);
-    box.append(row);
-  }
-  box.onclick = (e) => e.stopPropagation();
-  menu.append(box);
-  placeMenu(menu, anchor);
 }
 
 /* ── 그리기 (timeline.js 의 loop 가 매 프레임 부른다) ── */

@@ -71,27 +71,6 @@ def unsure(feats, labels):
     return out
 
 
-def suggest(feats, speakers, ratio=0.3):
-    """대사가 가장 많은 화자의 ratio 이하(적어도 2줄 이하)인 화자(단역)마다 목소리 중심이 가장 비슷한 주연(그보다 많은 화자).
-    returns [{"id", "to", "sim"}] 비슷한 순. 자동으로 합치지 않고 들어 보고 고르는 후보로만 쓴다:
-    시험(오징어게임3 + TTS 6장면)에서 가장 비슷한 주연에 합쳐서 맞은 건 단역 7명 중 2명뿐이었다"""
-    spk = np.array(speakers)
-    ids = list(dict.fromkeys(speakers))
-    cnt = {i: int((spk == i).sum()) for i in ids}
-    cen = {}
-    for i in ids:
-        c = feats[spk == i].mean(0)
-        cen[i] = c / (np.linalg.norm(c) or 1)
-    minor = max(2, max(cnt.values()) * ratio)
-    major = [i for i in ids if cnt[i] > minor]
-    out = []
-    for i in ids:
-        if cnt[i] <= minor and major:
-            to = max(major, key=lambda m: float(cen[i] @ cen[m]))
-            out.append({"id": i, "to": to, "sim": round(float(cen[i] @ cen[to]), 3)})
-    return sorted(out, key=lambda r: -r["sim"])
-
-
 def _cluster(feats):
     import sherpa_onnx
     if len(feats) < 2:
@@ -146,12 +125,4 @@ if __name__ == "__main__":
     flags = unsure(np.array([voice(w, 0.3) for w in who] + [voice(1, 0.3)]), who + [0])
     assert not any(flags[:10]) and flags[10], flags
     assert unsure(feats, [0] * len(feats)) == [False] * len(feats)
-    # 단역 후보: 1번 목소리 한 줄짜리 화자 "x" 는 주연 "B"(1번 목소리) 쪽으로
-    sp = ["A"] * 3 + ["B"] * 3 + ["x"]
-    fs = np.array([voice(0, 0.3)] * 3 + [voice(1, 0.3)] * 3 + [voice(1, 0.3)])
-    r = suggest(fs, sp)
-    assert [(x["id"], x["to"]) for x in r] == [("x", "B")] and r[0]["sim"] > 0.5, r
-    assert suggest(fs[:1], ["A"]) == []
-    # 가장 많은 화자(10줄)의 30% = 3줄 이하면 단역
-    assert [x["id"] for x in suggest(np.array([voice(0, 0.3)] * 10 + [voice(1, 0.3)] * 3), ["A"] * 10 + ["y"] * 3)] == ["y"]
     print("diarize ok")
