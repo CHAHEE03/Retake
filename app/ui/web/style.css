@@ -1161,3 +1161,10 @@ kbd + kbd { margin-left: 2px; }
 .cast-foot select { height: 34px; }
 .cast-foot .grow { flex: 1; }
 .cast-foot [hidden] { display: none; }
+
+/* 닫기 전 저장 묻기 */
+.close-card { width: 380px; padding: 22px 22px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.close-card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 660; }
+.close-card p { margin: 0 0 18px; color: var(--text-2); font-size: 13px; }
+.close-btns { display: flex; gap: 6px; }
+.close-btns #closeCancel { margin-right: auto; }

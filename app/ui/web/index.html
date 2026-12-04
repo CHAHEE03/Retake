@@ -400,6 +400,17 @@
   <button class="btn sm primary" id="redoGo" disabled>다시 인식</button><button class="btn sm ghost" id="redoCancel">취소 <kbd>Esc</kbd></button>
 </div>
 
+<div class="modal" id="closeDlg" hidden>
+  <section class="close-card" role="dialog" aria-labelledby="closeTitle">
+    <h2 id="closeTitle">저장하고 닫을까요?</h2>
+    <p>저장하지 않은 변경 내용이 있어요.</p>
+    <div class="close-btns">
+      <button class="btn ghost" id="closeCancel">취소</button>
+      <button class="btn" id="closeDiscard">저장 안 함</button>
+      <button class="btn primary" id="closeSave">저장하고 닫기</button>
+    </div>
+  </section>
+</div>
 <div class="modal" id="castDlg" hidden>
   <section class="cast-card">
     <header class="dlg-head"><h2>배역 나누기</h2><button class="ib" id="castClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>

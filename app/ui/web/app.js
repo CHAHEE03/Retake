@@ -1197,6 +1197,22 @@ async function runSetup() {
 $("setupRetry").onclick = runSetup;
 
 // 창을 닫을 때 (window.py close_flow): 자식 프로세스까지 다 끌 때까지 보여 준다
+// 닫을 때 저장 안 한 변경이 있으면 (window.py close_flow 가 부른다)
+function askClose() {
+  $("closeDlg").hidden = false;
+  $("closeSave").focus();
+}
+$("closeCancel").onclick = () => ($("closeDlg").hidden = true);
+$("closeDiscard").onclick = () => { $("closeDlg").hidden = true; showClosing(); api.close_now(); };
+$("closeSave").onclick = async () => {
+  await save();
+  if (S.dirty) return;  // 저장 실패·다른 이름 저장 취소: 창은 그대로 두고 다시 고르게
+  $("closeDlg").hidden = true;
+  showClosing();
+  api.close_now();
+};
+$("closeDlg").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("closeDlg").hidden = true; } });
+
 function showClosing() {
   const d = document.createElement("div");
   d.className = "closing";

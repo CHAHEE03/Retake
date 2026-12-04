@@ -407,6 +407,10 @@ class Api:
     def set_dirty(self, dirty):
         _state["dirty"] = bool(dirty)
 
+    def close_now(self):
+        """닫기 창에서 '저장하고 닫기'·'저장 안 함'을 고른 뒤: 화면이 '닫는 중'을 띄운 채로 끝낸다"""
+        threading.Thread(target=lambda: (time.sleep(0.3), _quit()), daemon=True).start()
+
     def setup_status(self):
         """처음 실행 준비: 받아야 할 모델 목록과 준비 여부"""
         return models.setup_status()
@@ -1014,7 +1018,8 @@ def run(initial_files=()):
         try:
             if _state["busy"] and not window.create_confirmation_dialog("작업 중", f"{_state['busy']}. 닫으면 멈춰요. 그래도 닫을까요?"):
                 return
-            if _state["dirty"] and not window.create_confirmation_dialog("저장하지 않은 변경", "저장하지 않은 변경 내용이 있어요. 그래도 닫을까요?"):
+            if _state["dirty"]:  # 저장하고 닫기 · 저장 안 함 · 취소 를 화면 창에서 고른다 (끝내기는 Api.close_now)
+                window.evaluate_js("askClose()")
                 return
             window.evaluate_js("showClosing()")
             time.sleep(0.3)  # 그려질 틈
