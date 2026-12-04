@@ -421,9 +421,8 @@ function fillBody(body, seg) {
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
   acts.className = "acts";
-  // 대본 보기는 "고치기" 하나 (사진 · GIF · 지우기는 카드 안), 목록 보기는 사진 · GIF · 지우기
-  acts.innerHTML = '<button data-act="edit" title="이 줄 고치기 (대사 · 감정 · 장면 정보 · 음악 · 사진)">고치기</button>'
-    + '<button data-act="jpg" title="지금 영상 화면(멈춘 자리)을 이 줄 사진으로">사진</button>'
+  // 대본 보기는 사진 · GIF, 목록 보기는 사진 · GIF · 지우기. 고치기는 글을 두 번 눌러 (장면·효과 줄은 한 번)
+  acts.innerHTML = '<button data-act="jpg" title="지금 영상 화면(멈춘 자리)을 이 줄 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
   body.append(txt);
@@ -711,7 +710,6 @@ $("lines").addEventListener("click", (e) => {
   const act = e.target.closest(".acts button");
   if (act) {
     if (act.dataset.act === "del") return deleteRows([i]);
-    if (act.dataset.act === "edit") return segs()[i].kind ? editLine(i) : startEdit(rowBody(i).querySelector(".txt"), i);  // 대사는 줄 안에서 바로
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
     return;
@@ -733,8 +731,8 @@ $("lines").addEventListener("click", (e) => {
   }
   if (e.target.closest(".idx")) return toggleSel(i, e.shiftKey);
   if (e.target.isContentEditable) return;
-  const ktxt = !isDocView() && segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다
-  if (ktxt) { holdKind(i); return startEdit(ktxt, i); }
+  const ktxt = segs()[i].kind && e.target.closest(".txt");  // 장면·효과·음악·메모는 글자를 누르면 바로 고친다 (대본 보기는 장면 정보까지 카드로)
+  if (ktxt) { holdKind(i); return isDocView() ? editLine(i) : startEdit(ktxt, i); }
   if (segs()[i].kind) return holdKind(i);  // 장면·효과·음악·메모 줄은 재생하지 않고 그 줄을 고른다 (Delete 가 이 줄을 지우게)
   playLine(i);
 });

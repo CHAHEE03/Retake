@@ -932,11 +932,9 @@ kbd + kbd { margin-left: 2px; }
 .music-info .mi-hint { margin: 0; color: var(--text-2); font-size: 11.5px; }
 .p-script.doc .music-info .mi-f, .p-script.doc .music-info .mi-hint, .p-script.doc .music-info .si-label { color: #7a7a85; }
 /* 펼치기 버튼(감정·지문 · 장면 정보 · 음악 파일)은 대본 보기에서만 */
-.p-script:not(.doc) .line .acts [data-act="edit"], .p-script.doc .line .acts [data-act="del"] { display: none; }
+.p-script.doc .line .acts [data-act="del"] { display: none; }
 /* 대본 보기: 사진 · GIF 는 늘 보이고, 고치기는 마우스를 댄 줄에서 맨 뒤에 */
 .p-script.doc .line .acts { opacity: 1; }
-.p-script.doc .line .acts [data-act="edit"] { order: 1; color: var(--accent); opacity: 0; }
-.p-script.doc .line:hover .acts [data-act="edit"] { opacity: 1; }
 .p-script:not(.doc) .scn-meta.empty { display: none; }
 
 /* ── 줄 카드 ── */
