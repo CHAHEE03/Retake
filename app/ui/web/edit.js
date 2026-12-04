@@ -776,6 +776,7 @@ async function withProgress(title, stage, job) {
     clearTimeout(show);
     $("overlay").hidden = true;
     $("overlay").classList.remove("soft", "wait");
+    setTimeout(recoverNow, 1500);  // 큰 작업 결과가 들어간 뒤 복구 사본 한 번
   }
 }
 

@@ -72,6 +72,10 @@ function setChip(el, id) {
 }
 
 // 자동 저장은 하지 않는다: 저장은 Ctrl+S, 나가거나 닫을 때 askSave 가 묻는다
+// 대신 강제 종료·오류 대비 복구 사본만 따로 (원본 작업 파일은 그대로): 고친 게 있으면 2분 30초마다 + 큰 작업 끝난 뒤 (withProgress)
+const recKey = () => S.projectPath || "media:" + (S.project?.media_path || "");
+function recoverNow() { if (S.project && S.dirty && SET.recover !== "off") api.recover_put(recKey(), S.project); }
+setInterval(recoverNow, 150000);
 function setDirty(v) {
   S.dirty = v;
   if (window.pywebview) api.set_dirty(v);
@@ -109,7 +113,7 @@ function askSave(go = "넘어가기") {
   return new Promise((res) => {
     const done = (v) => { $("closeDlg").hidden = true; res(v); };
     $("closeCancel").onclick = () => done(false);
-    $("closeDiscard").onclick = () => { setDirty(false); done(true); };
+    $("closeDiscard").onclick = () => { api.recover_drop(recKey()); setDirty(false); done(true); };  // 버린 변경은 되살리지 않는다
     $("closeSave").onclick = async () => { await save(); if (!S.dirty) done(true); };  // 저장 실패·위치 고르기 취소면 창을 그대로
     $("closeDlg").onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(false); } };
   });
@@ -290,12 +294,14 @@ async function openProjectPath(path) {
 
 async function save() {
   if (!S.project) return;
+  const key = recKey();
   const r = await api.save_project(S.project, S.projectPath);
   if (r.error) { setSaveState("저장 실패", true); return toast(r.error, true); }
   if (!r.path) return;
   S.projectPath = r.path;
   S.dirty = false;
   api.set_dirty(false);
+  api.recover_drop(key);  // 저장했으니 복구 사본은 필요 없다
   renderTitle();
   setSaveState("저장됨");
   toast("저장했어요");
@@ -1207,6 +1213,28 @@ async function askClose() {
   api.close_now();
 }
 
+// 켤 때: 지난번에 저장하지 않고 꺼진 작업이 있으면 되살릴지 묻는다 (최근 것 하나씩, 나머지는 다음에). 되살렸으면 true
+async function offerRecover() {
+  const r = (await api.recover_list())[0];
+  if (!r) return false;
+  const path = r.key.startsWith("media:") ? null : r.key;
+  $("recName").textContent = baseName(path || r.project.media_path || "새 작업");
+  $("recWhen").textContent = new Date(r.when * 1000).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("recDlg").hidden = false;
+  const pick = await new Promise((res) => {
+    $("recYes").onclick = () => res("yes");
+    $("recLater").onclick = () => res("later");
+    $("recNo").onclick = () => res("no");
+  });
+  $("recDlg").hidden = true;
+  if (pick === "no") api.recover_drop(r.key);
+  if (pick !== "yes") return false;
+  openProject(r.project, path);
+  setDirty(true);  // 되살린 내용은 아직 원본에 없다: 저장해야 남는다
+  toast("되살렸어요 · 저장(Ctrl+S)해야 작업 파일에 남아요");
+  return true;
+}
+
 function showClosing() {
   const d = document.createElement("div");
   d.className = "closing";
@@ -1227,7 +1255,7 @@ window.addEventListener("pywebviewready", async () => {
   await loadSettings();
   const files = await api.initial_files();
   if (files.length) onDropFiles(files);
-  else startupOpen();
+  else if (!(await offerRecover())) startupOpen();
 });
 showView("home");
 $("btnSaveQ").onclick = () => save();

@@ -180,6 +180,9 @@
         <div class="prefs-page" data-p="general">
           <div class="row"><span class="k">시작할 때</span>
             <div class="seg" id="setStartup" data-key="startup"><button data-v="home">홈 화면</button><button data-v="last">마지막 작업 열기</button></div></div>
+          <div class="row"><span class="k">복구 사본</span>
+            <div class="seg" id="setRecover" data-key="recover"><button data-v="on">켜기</button><button data-v="off">끄기</button></div>
+            <span class="note">자동 저장은 하지 않아요. 저장하지 않고 꺼지면(강제 종료·오류) 다음에 켤 때 되살릴 수 있게 따로 사본만 남겨요</span></div>
         </div>
         <div class="prefs-page" data-p="export" hidden>
           <div class="row"><span class="k">기본 형식</span>
@@ -408,6 +411,17 @@
       <button class="btn ghost" id="closeCancel">취소</button>
       <button class="btn" id="closeDiscard">저장 안 함</button>
       <button class="btn primary" id="closeSave">저장하고 닫기</button>
+    </div>
+  </section>
+</div>
+<div class="modal" id="recDlg" hidden>
+  <section class="close-card" role="dialog" aria-labelledby="recTitle">
+    <h2 id="recTitle">저장하지 않고 꺼진 작업이 있어요</h2>
+    <p><b id="recName"></b> · <span id="recWhen"></span>까지 고친 내용이에요. 되살릴까요?</p>
+    <div class="close-btns">
+      <button class="btn ghost" id="recNo" title="복구 사본을 지워요">버리기</button>
+      <button class="btn" id="recLater" title="다음에 켤 때 다시 물어요">나중에</button>
+      <button class="btn primary" id="recYes">되살리기</button>
     </div>
   </section>
 </div>

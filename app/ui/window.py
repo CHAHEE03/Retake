@@ -771,6 +771,35 @@ class Api:
         finally:
             _state["busy"] = None
 
+    # ── 복구 사본 (app_dir/recover): 원본 작업 파일은 건드리지 않고, 강제 종료·오류 뒤 되살리기용 ──
+    # key: 작업 파일 경로 (아직 저장 안 한 새 작업은 "media:" + 영상 경로)
+    def recover_put(self, key, project):
+        try:
+            d = app_dir() / "recover"
+            d.mkdir(parents=True, exist_ok=True)
+            f = d / f"{_md5(key)}.json"
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"key": key, "when": time.time(), "project": project}, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(f)
+        except OSError:
+            traceback.print_exc()  # 복구 사본은 보조라 실패해도 작업은 계속
+
+    def recover_drop(self, key):
+        try:
+            (app_dir() / "recover" / f"{_md5(key)}.json").unlink(missing_ok=True)
+        except OSError:
+            traceback.print_exc()
+
+    def recover_list(self):
+        """남은 복구 사본, 최근 것부터. [{"key", "when", "project"}]"""
+        out = []
+        for f in (app_dir() / "recover").glob("*.json"):
+            try:
+                out.append(json.loads(f.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                f.unlink(missing_ok=True)  # 쓰다 끊긴 사본
+        return sorted(out, key=lambda r: -r.get("when", 0))
+
     # ── 설정 (app_dir/settings.json) ──
     def get_settings(self):
         return _settings_load()

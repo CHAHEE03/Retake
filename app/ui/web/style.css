@@ -1161,4 +1161,4 @@ kbd + kbd { margin-left: 2px; }
 .close-card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 660; }
 .close-card p { margin: 0 0 18px; color: var(--text-2); font-size: 13px; }
 .close-btns { display: flex; gap: 6px; }
-.close-btns #closeCancel { margin-right: auto; }
+.close-btns :is(#closeCancel, #recNo) { margin-right: auto; }
