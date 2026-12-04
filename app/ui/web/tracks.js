@@ -1,13 +1,14 @@
 "use strict";
 /* 화자 트랙: 배역 칸의 "화자 트랙" 탭. 화자마다 한 줄씩 대사 조각을 그린다 (ElevenLabs 더빙 스튜디오 방식).
-   - 위 고정: ? (화자가 애매한 줄) / 아래 스크롤: 주연(3줄 이상) · 단역(2줄 이하 묶음, 펼치기) · 새 화자
+   - 위 고정: ? (화자가 애매한 줄) / 아래 스크롤: 주연 · 단역(가장 많은 화자의 30% 이하 묶음, 펼치기) · 새 화자
    - 가로 시간은 영상 아래 타임라인("전체")과 똑같이 맞춘다 (TL.left, TL.view 공유)
    - 조각 누르기: 선택 + 화자 목록 / 끌기: 다른 트랙에 놓으면 그 화자로 (고른 줄 전부) / 더블클릭: 재생
    - 전체 타임라인 블록도 위아래로 끌면 여기 트랙에 놓을 수 있다 (timeline.js 가 tkStartDrag 를 부른다)
    - 트랙 머리: 번호를 끌어 다른 트랙 머리에 놓으면 합치기, 🔊 가장 긴 줄 듣기, N줄 ▾ 화자 메뉴
    timeline.js 다음에 불러온다. */
 const TK = { on: false, open: false, drag: null };
-const TK_MINOR = 2;  // 이 줄 수 이하면 단역
+// 단역: 대사가 가장 많은 화자의 30% 이하 (적어도 2줄 이하는 단역). diarize.suggest 와 같은 기준
+const tkMinorMax = () => { const c = {}; for (const s of segs()) if (!s.kind) c[s.speaker] = (c[s.speaker] || 0) + 1; return Math.max(2, Math.max(0, ...Object.values(c)) * 0.3); };
 try { TK.on = localStorage.getItem("tkOn") === "1"; } catch {}
 
 const tkLines = (id) => segs().filter((s) => !s.kind && s.speaker === id);
@@ -17,7 +18,7 @@ function tkRows() {
   const cnt = {};
   for (const s of segs()) if (!s.kind) cnt[s.speaker] = (cnt[s.speaker] || 0) + 1;
   const ids = spkIds();
-  const minor = ids.filter((id) => cnt[id] && cnt[id] <= TK_MINOR);
+  const mx = tkMinorMax(), minor = ids.filter((id) => cnt[id] && cnt[id] <= mx);
   const rows = ids.filter((id) => !minor.includes(id)).map((id) => ({ key: id, kind: "spk", spk: id, has: (s) => s.speaker === id }));
   if (minor.length) {
     rows.push({ key: "minor", kind: "minor", has: (s) => minor.includes(s.speaker), n: minor.length });
@@ -53,7 +54,7 @@ function tkRow(r) {
     const b = document.createElement("button");
     b.className = "nm fold";
     b.textContent = `${TK.open ? "▾" : "▸"} 단역 ${r.n}명`;
-    b.title = `대사 ${TK_MINOR}줄 이하인 화자 묶음 · 눌러서 펼치기`;
+    b.title = `대사가 가장 많은 화자의 30% 이하인 화자 묶음 · 눌러서 펼치기`;
     b.onclick = () => { TK.open = !TK.open; renderTracks(); };
     const f = document.createElement("button");
     f.className = "find";
@@ -145,9 +146,9 @@ async function findMajors(anchor) {
 function showMajors(anchor) {
   const menu = $("spkMenu");
   menu.textContent = "";
-  const ids = spkIds(), n = (id) => tkLines(id).length;
-  const items = TK.sug.filter((x) => ids.includes(x.id) && n(x.id) && n(x.id) <= TK_MINOR);
-  const majors = ids.filter((id) => n(id) > TK_MINOR);
+  const ids = spkIds(), n = (id) => tkLines(id).length, mx = tkMinorMax();
+  const items = TK.sug.filter((x) => ids.includes(x.id) && n(x.id) && n(x.id) <= mx);
+  const majors = ids.filter((id) => n(id) > mx);
   if (!items.length || !majors.length) { menu.hidden = true; return toast("단역을 다 살펴봤어요"); }
   const box = document.createElement("div");
   box.className = "majors";
@@ -264,6 +265,8 @@ $("tracks").addEventListener("pointerdown", (e) => {
   tkStartDrag(i, e);
   TK.drag.add = e.ctrlKey || e.shiftKey;
 });
+// 조각을 눌러(또는 끌어 놓아) 메뉴를 연 바로 그 클릭만 막는다. 그 뒤 아무 데나 누르면 document 의 click 이 메뉴를 닫는다
+addEventListener("click", (e) => { if (Date.now() - (TK.menuAt || 0) < 400) { TK.menuAt = 0; e.stopPropagation(); } }, true);
 $("tracks").addEventListener("dblclick", (e) => {
   if (e.target.tagName !== "CANVAS") return;
   const i = tkHit(e.target.parentElement, e);
@@ -297,6 +300,7 @@ addEventListener("pointerup", (e) => {
   if (!S.sel.has(d.i) || S.sel.size === 1) { S.sel.clear(); toggleSel(d.i); }
   video.currentTime = segs()[d.i].start;
   document.querySelector(`.line[data-i="${d.i}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  TK.menuAt = Date.now();  // 바로 뒤따르는 click 이 메뉴를 닫지 않게 (아래 click 처리)
   openSpkMenu(d.i, { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
 });
 
@@ -304,8 +308,9 @@ function tkDrop(ks, r, e) {
   if (r.kind === "spk") return tkAssign(ks, r.spk);
   if (r.kind === "new") { snap(); return tkAssign(ks, newSpeaker(), true); }
   if (r.kind === "minor") {  // 단역 묶음: 누구로 할지 고르기
-    const minor = spkIds().filter((id) => { const n = tkLines(id).length; return n && n <= TK_MINOR; });
+    const mx = tkMinorMax(), minor = spkIds().filter((id) => { const n = tkLines(id).length; return n && n <= mx; });
     const at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) };
+    TK.menuAt = Date.now();
     openMenu(at, [
       { label: "+ 새 단역", fn: () => { snap(); tkAssign(ks, newSpeaker(), true); } },
       "hr",

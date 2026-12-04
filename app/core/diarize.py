@@ -71,8 +71,8 @@ def unsure(feats, labels):
     return out
 
 
-def suggest(feats, speakers, minor=2):
-    """대사 minor 줄 이하 화자(단역)마다 목소리 중심이 가장 비슷한 주연(그보다 많은 화자).
+def suggest(feats, speakers, ratio=0.3):
+    """대사가 가장 많은 화자의 ratio 이하(적어도 2줄 이하)인 화자(단역)마다 목소리 중심이 가장 비슷한 주연(그보다 많은 화자).
     returns [{"id", "to", "sim"}] 비슷한 순. 자동으로 합치지 않고 들어 보고 고르는 후보로만 쓴다:
     시험(오징어게임3 + TTS 6장면)에서 가장 비슷한 주연에 합쳐서 맞은 건 단역 7명 중 2명뿐이었다"""
     spk = np.array(speakers)
@@ -82,6 +82,7 @@ def suggest(feats, speakers, minor=2):
     for i in ids:
         c = feats[spk == i].mean(0)
         cen[i] = c / (np.linalg.norm(c) or 1)
+    minor = max(2, max(cnt.values()) * ratio)
     major = [i for i in ids if cnt[i] > minor]
     out = []
     for i in ids:
@@ -151,4 +152,6 @@ if __name__ == "__main__":
     r = suggest(fs, sp)
     assert [(x["id"], x["to"]) for x in r] == [("x", "B")] and r[0]["sim"] > 0.5, r
     assert suggest(fs[:1], ["A"]) == []
+    # 가장 많은 화자(10줄)의 30% = 3줄 이하면 단역
+    assert [x["id"] for x in suggest(np.array([voice(0, 0.3)] * 10 + [voice(1, 0.3)] * 3), ["A"] * 10 + ["y"] * 3)] == ["y"]
     print("diarize ok")
