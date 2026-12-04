@@ -3,7 +3,7 @@
    - 바늘(재생 위치) 머리: 잡고 끌면 재생 위치 이동. 대사 끝에 붙고, 가장자리로 가면 화면이 따라 넘어간다
    - 눈금 줄: 끌면 좌우로 넘기기, 누르면 재생 위치 이동 / 빈 곳: 누르고 끌면 재생 위치 이동, 선택 해제
    - 손으로 맞춘 끝은 흰 손잡이로 보이고, 다시 인식해도 그 시간은 그대로다
-   - 블록: 누르면 선택하고 그 자리로 재생 위치 이동, 끌면 통째로 이동 / 블록 끝: 끌면 시간 맞추기 (맞닿은 옆 대사 끝도 같이, Shift: 혼자만)
+   - 블록: 누르면 선택하고 그 자리로 재생 위치 이동, 끌면 통째로 이동 / 블록 끝: 끌면 시간 맞추기 (맞닿은 곳은 고른 쪽만, 둘 다 고르면 같이)
    - 끌 때 재생 위치·다른 대사 끝에 자석처럼 붙는다 (Alt: 안 붙음)
    - 더블클릭: 그 대사 재생 / 우클릭: 다시 인식·나누기·합치기·지우기
    - 휠: 확대·축소, Shift+휠: 좌우 이동. app.js, edit.js 다음에 불러온다. */
@@ -50,10 +50,11 @@ function tlBlockAt(e) {
   });
   return best;
 }
-// s의 which 끝과 맞닿은 옆 대사 (롤링: 둘이 같이 움직인다)
+// s의 which 끝과 맞닿은 옆 대사. 둘 다 골라 둔 때만 같이 움직인다 (아니면 먼저 고른 쪽 하나만)
 function tlPartner(s, which) {
-  return segs().find((p) => p !== s && !p.kind &&
-    Math.abs((which === "end" ? p.start : p.end) - s[which]) <= TL_TOUCH) || null;
+  const a = segs(), p = a.find((p) => p !== s && !p.kind &&
+    Math.abs((which === "end" ? p.start : p.end) - s[which]) <= TL_TOUCH);
+  return p && S.sel.has(a.indexOf(s)) && S.sel.has(a.indexOf(p)) ? p : null;
 }
 // 재생 위치·다른 대사 끝 가까이면 그 시간으로 붙인다. {t, hit}
 function tlSnap(t, skip, e) {
@@ -142,7 +143,7 @@ tlCv.addEventListener("pointerdown", (e) => {
   if (!edge && tlOnHead(e)) return tlScrub(e);
   if (edge) {
     video.pause();
-    const partner = e.shiftKey ? null : tlPartner(edge.s, edge.which);
+    const partner = tlPartner(edge.s, edge.which);
     TL.drag = { edge: true, s: edge.s, which: edge.which, partner, play0, moved: false };
     return;
   }
@@ -169,7 +170,7 @@ tlCv.addEventListener("pointermove", (e) => {
     const edge = e.offsetY > TL_RULER && tlEdgeAt(e);
     TL.hoverHead = !edge && tlOnHead(e);
     tlCv.style.cursor = tlKindAt(e) ? "grab" : TL.hoverHead ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
-      : edge ? (!e.shiftKey && tlPartner(edge.s, edge.which) ? "col-resize" : "ew-resize")
+      : edge ? (tlPartner(edge.s, edge.which) ? "col-resize" : "ew-resize")
       : tlBlockAt(e) >= 0 ? "grab" : "default";
     return;
   }
