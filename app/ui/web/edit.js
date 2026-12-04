@@ -738,7 +738,12 @@ $("btnSpkAdd").onclick = () => {
   toast(`${spkName(id)}를 만들었어요 · 줄의 화자 칸을 눌러 옮겨요`);
 };
 
-const spkIds = () => Object.keys(S.project.speakers).sort((a, b) => spkNum(a) - spkNum(b));
+// 화자 순서 = 번호(숫자키) 순서: 대사 많은 순, 같으면 먼저 생긴 순
+function spkIds() {
+  const n = {};
+  for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
+  return Object.keys(S.project.speakers).sort((a, b) => (n[b] || 0) - (n[a] || 0) || spkNum(a) - spkNum(b));
+}
 
 // id 화자를 to 에게 합친다 (줄을 넘기고 id 는 지운다). to 가 없으면 줄 없는 화자 지우기
 function mergeSpeaker(id, to) {

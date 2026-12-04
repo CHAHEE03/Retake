@@ -549,7 +549,7 @@ $("btnAutoShot").onclick = async () => {
 function renderSpeakers() {
   const box = $("spkList");
   box.textContent = "";
-  const ids = Object.keys(S.project.speakers).sort((a, b) => spkNum(a) - spkNum(b));
+  const ids = spkIds();
   for (const id of ids) {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);
@@ -728,7 +728,7 @@ function openSpkMenu(i, anchor) {
   const menu = $("spkMenu");
   menu.textContent = "";
   const seg = segs()[i];
-  const ids = Object.keys(S.project.speakers).sort((a, b) => spkNum(a) - spkNum(b));
+  const ids = spkIds();
   // 선택한 줄들 중 하나를 눌렀으면 선택한 줄 전부 바꾼다
   const many = S.sel.has(i) && S.sel.size > 1 ? [...S.sel].filter((k) => !segs()[k].kind) : [i];
   const pick = (id) => {

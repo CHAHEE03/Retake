@@ -671,6 +671,25 @@ class Api:
         finally:
             _state["busy"] = None
 
+    def suggest_speakers(self, media, spans, speakers):
+        """단역(대사 2줄 이하 화자)마다 목소리가 가장 비슷한 주연 후보.
+        spans: [[start, end]], speakers: 줄마다 화자 id. {"items": [{"id", "to", "sim"}]} 또는 {"error"}"""
+        from app.core.audio import load_audio
+        from app.core.diarize import embed, suggest
+        _state["busy"] = "비슷한 목소리를 찾는 중이에요"
+        try:
+            samples = load_audio(media)
+            segs = [{"start": float(a), "end": float(b)} for a, b in spans]
+            feats = embed(samples, segs, lambda f: self._window.evaluate_js(f"onProgress('목소리 비교 중', {f:.4f})"))
+            return {"items": suggest(feats, list(speakers))}
+        except RuntimeError as e:
+            return {"error": str(e)}
+        except Exception:
+            traceback.print_exc()
+            return {"error": "비슷한 목소리를 찾지 못했어요."}
+        finally:
+            _state["busy"] = None
+
     # ── 설정 (app_dir/settings.json) ──
     def get_settings(self):
         return _settings_load()

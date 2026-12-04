@@ -1028,3 +1028,12 @@ kbd + kbd { margin-left: 2px; }
 :root { --tk-head: 190px; }
 .tl.tk { position: relative; padding-left: var(--tk-head); background: var(--panel-2); }
 .tl.tk::before { content: "전체"; position: absolute; left: 12px; top: 24px; color: var(--text-2); font-size: 12px; font-weight: 560; }
+.tk-head .find { margin-left: auto; }
+.majors { padding: 4px; max-width: 520px; }
+.mj-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
+.mj-row select { height: 26px; max-width: 140px; }
+.mj-row .say { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; }
+.mj-row .say:hover { color: var(--text); }
+.mj-row .like { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.mj-row .btn { height: 26px; padding: 0 10px; }
+.popover .mj-row button { width: auto; }

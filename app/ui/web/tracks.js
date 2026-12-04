@@ -55,7 +55,12 @@ function tkRow(r) {
     b.textContent = `${TK.open ? "▾" : "▸"} 단역 ${r.n}명`;
     b.title = `대사 ${TK_MINOR}줄 이하인 화자 묶음 · 눌러서 펼치기`;
     b.onclick = () => { TK.open = !TK.open; renderTracks(); };
-    head.append(b);
+    const f = document.createElement("button");
+    f.className = "find";
+    f.textContent = "주연 찾기";
+    f.title = "단역마다 목소리가 비슷한 주연을 찾아요 · 들어 보고 같은 사람이면 합치기";
+    f.onclick = () => findMajors(f);
+    head.append(b, f);
   } else head.innerHTML = `<span class="nm muted">+ 새 화자</span>`;
   const cv = document.createElement("canvas");
   if (r.kind === "new") cv.title = "조각을 여기에 놓으면 새 화자가 돼요";
@@ -101,18 +106,67 @@ function tkSpkHead(head, id, row) {
   say.textContent = "🔊";
   say.title = "이 화자의 가장 긴 줄 듣기";
   say.disabled = !n;
-  say.onclick = () => {
-    const a = segs();
-    let best = -1;
-    a.forEach((s, j) => { if (!s.kind && s.speaker === id && (best < 0 || s.end - s.start > a[best].end - a[best].start)) best = j; });
-    if (best >= 0) playOnce(best);
-  };
+  say.onclick = () => playLongest(id);
   const cnt = document.createElement("button");
   cnt.className = "cnt";
   cnt.textContent = `${n}줄 ▾`;
   cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기";
   cnt.onclick = () => speakerMenu(id, cnt);
   head.append(num, name, g, say, cnt);
+}
+
+function playLongest(id) {
+  const a = segs();
+  let best = -1;
+  a.forEach((s, j) => { if (!s.kind && s.speaker === id && (best < 0 || s.end - s.start > a[best].end - a[best].start)) best = j; });
+  if (best >= 0) playOnce(best);
+}
+
+/* ── 단역 → 주연 찾기: 목소리가 비슷한 순으로 보여 주고, 들어 보고 직접 합친다 (자동 제안은 자주 틀려서 고르지 않는다) ── */
+async function findMajors(anchor) {
+  const ds = segs().filter((s) => !s.kind);
+  const r = await withProgress(baseName(S.project.media_path), "목소리 비교 중",
+    () => api.suggest_speakers(S.project.media_path, ds.map((s) => [s.start, s.end]), ds.map((s) => s.speaker)));
+  if (r.error) return toast(r.error, true);
+  TK.sug = r.items;
+  if (!TK.sug.length) return toast("합쳐 볼 단역이 없어요");
+  showMajors(anchor);
+}
+function showMajors(anchor) {
+  const menu = $("spkMenu");
+  menu.textContent = "";
+  const ids = spkIds(), n = (id) => tkLines(id).length;
+  const items = TK.sug.filter((x) => ids.includes(x.id) && n(x.id) && n(x.id) <= TK_MINOR);
+  const majors = ids.filter((id) => n(id) > TK_MINOR);
+  if (!items.length || !majors.length) { menu.hidden = true; return toast("단역을 다 살펴봤어요"); }
+  const box = document.createElement("div");
+  box.className = "majors";
+  const note = document.createElement("div");
+  note.className = "menu-note";
+  note.textContent = "목소리가 비슷한 순서예요. 둘 다 들어 보고 같은 사람이면 합치세요 (짐작은 자주 틀려요)";
+  box.append(note);
+  const chip = (id) => { const c = document.createElement("span"); c.className = "chip"; setChip(c, id); return c; };
+  const play = (id) => { const b = document.createElement("button"); b.className = "say"; b.textContent = "▶"; b.title = "가장 긴 줄 듣기"; b.onclick = () => playLongest(id); return b; };
+  for (const x of items) {
+    const row = document.createElement("div");
+    row.className = "mj-row";
+    const sel = document.createElement("select");
+    for (const m of majors) sel.add(new Option(spkName(m), m, false, m === x.to));
+    const p2 = play(sel.value);
+    sel.onchange = () => { p2.onclick = () => playLongest(sel.value); };
+    const like = document.createElement("span");
+    like.className = "like";
+    like.textContent = x.sim >= 0.45 ? "꽤 비슷" : x.sim >= 0.3 ? "조금 비슷" : "안 비슷";
+    const go = document.createElement("button");
+    go.className = "btn sm";
+    go.textContent = "합치기";
+    go.onclick = () => { mergeSpeaker(x.id, sel.value); showMajors(anchor); };
+    row.append(chip(x.id), play(x.id), document.createTextNode("→"), sel, p2, like, go);
+    box.append(row);
+  }
+  box.onclick = (e) => e.stopPropagation();
+  menu.append(box);
+  placeMenu(menu, anchor);
 }
 
 /* ── 그리기 (timeline.js 의 loop 가 매 프레임 부른다) ── */

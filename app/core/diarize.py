@@ -15,12 +15,10 @@ LONG_LINE, CUT, MERGE = 1.5, 0.6, 0.55
 UNSURE = 0.1
 
 
-def diarize(samples: np.ndarray, segments, num_speakers=0, progress=None, download_progress=None):
-    """segments: transcribe 결과. returns (줄마다 화자 번호, 줄마다 애매한지). num_speakers<=0 이면 자동."""
+def embed(samples: np.ndarray, segments, progress=None, download_progress=None):
+    """줄마다 정규화한 목소리 특징 (줄 수 × 차원)"""
     import sherpa_onnx
 
-    if not segments:
-        return [], []
     config = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=embedding_model(download_progress))
     if not config.validate():
         raise RuntimeError("화자 구분 모델 파일이 손상됐어요. 프로그램 폴더의 models를 지우고 다시 실행해 주세요.")
@@ -39,8 +37,16 @@ def diarize(samples: np.ndarray, segments, num_speakers=0, progress=None, downlo
         feats.append(v / (np.linalg.norm(v) or 1))
         if progress:
             progress((i + 1) / len(segments))
+    return np.array(feats)
 
-    feats = np.array(feats)
+
+def diarize(samples: np.ndarray, segments, num_speakers=0, progress=None, download_progress=None):
+    """segments: transcribe 결과. returns (줄마다 화자 번호, 줄마다 애매한지). num_speakers<=0 이면 자동."""
+    import sherpa_onnx
+
+    if not segments:
+        return [], []
+    feats = embed(samples, segments, progress, download_progress)
     if num_speakers > 0:  # 사람 수를 정해 주면 그대로 (시험에서 가장 정확)
         n = min(num_speakers, len(segments))
         labels = [int(x) for x in sherpa_onnx.FastClustering(sherpa_onnx.FastClusteringConfig(num_clusters=n))(feats)]
@@ -63,6 +69,26 @@ def unsure(feats, labels):
         other = max(float(cent[i] @ f / np.linalg.norm(cent[i])) for i in ids if i != lab[k])
         out.append(own_sim - other < UNSURE)
     return out
+
+
+def suggest(feats, speakers, minor=2):
+    """대사 minor 줄 이하 화자(단역)마다 목소리 중심이 가장 비슷한 주연(그보다 많은 화자).
+    returns [{"id", "to", "sim"}] 비슷한 순. 자동으로 합치지 않고 들어 보고 고르는 후보로만 쓴다:
+    시험(오징어게임3 + TTS 6장면)에서 가장 비슷한 주연에 합쳐서 맞은 건 단역 7명 중 2명뿐이었다"""
+    spk = np.array(speakers)
+    ids = list(dict.fromkeys(speakers))
+    cnt = {i: int((spk == i).sum()) for i in ids}
+    cen = {}
+    for i in ids:
+        c = feats[spk == i].mean(0)
+        cen[i] = c / (np.linalg.norm(c) or 1)
+    major = [i for i in ids if cnt[i] > minor]
+    out = []
+    for i in ids:
+        if cnt[i] <= minor and major:
+            to = max(major, key=lambda m: float(cen[i] @ cen[m]))
+            out.append({"id": i, "to": to, "sim": round(float(cen[i] @ cen[to]), 3)})
+    return sorted(out, key=lambda r: -r["sim"])
 
 
 def _cluster(feats):
@@ -119,4 +145,10 @@ if __name__ == "__main__":
     flags = unsure(np.array([voice(w, 0.3) for w in who] + [voice(1, 0.3)]), who + [0])
     assert not any(flags[:10]) and flags[10], flags
     assert unsure(feats, [0] * len(feats)) == [False] * len(feats)
+    # 단역 후보: 1번 목소리 한 줄짜리 화자 "x" 는 주연 "B"(1번 목소리) 쪽으로
+    sp = ["A"] * 3 + ["B"] * 3 + ["x"]
+    fs = np.array([voice(0, 0.3)] * 3 + [voice(1, 0.3)] * 3 + [voice(1, 0.3)])
+    r = suggest(fs, sp)
+    assert [(x["id"], x["to"]) for x in r] == [("x", "B")] and r[0]["sim"] > 0.5, r
+    assert suggest(fs[:1], ["A"]) == []
     print("diarize ok")
