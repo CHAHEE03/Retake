@@ -35,7 +35,14 @@ const baseName = (p) => (p || "").split(/[\\/]/).pop();
 const segs = () => S.project.segments;
 const spkNum = (id) => parseInt(String(id).split("_").pop(), 10) || 0;
 const color = (id) => COLORS[spkNum(id) % COLORS.length];
-const spkName = (id) => S.project.speakers[id] ?? id;
+const spkName = (id) => S.project.speakers[id] || spkDefault(id);
+// 이름이 비었을 때 붙이는 "화자N" (다른 화자가 이미 쓰는 이름은 피한다). 예전엔 SPEAKER_0 같은 속 번호가 그대로 보였다
+function spkDefault(id, sp = S.project.speakers) {
+  const used = new Set(Object.entries(sp).filter(([k]) => k !== id).map(([, v]) => v));
+  let n = spkNum(id) + 1;
+  while (used.has(`화자${n}`)) n++;
+  return `화자${n}`;
+}
 const isEdited = (s) => !s.kind && s.asr !== undefined && s.text !== s.asr;  // 사용자가 대사를 고친 줄
 const busy = () => {
   const el = document.activeElement;
@@ -297,6 +304,8 @@ function openProject(p, path) {
   migrateCast(p);
   if (p.tips == null && SET.tips) p.tips = SET.tips;  // Tip을 안 적은 작업은 설정의 기본 Tip으로
   for (const x of p.segments) if (x.shot) { x.shots = [x.shot]; delete x.shot; }  // 예전 파일: 사진 한 장 → 여러 장
+  for (const s of p.segments) if (!s.kind && s.speaker != null && !(s.speaker in p.speakers)) p.speakers[s.speaker] = "";
+  for (const [k, v] of Object.entries(p.speakers)) if (!v || v === k) p.speakers[k] = spkDefault(k, p.speakers);  // 이름 없는 화자
   S.project = p;
   S.projectPath = path;
   S.active = -1;
@@ -581,7 +590,7 @@ function renderSpeakers() {
     input.spellcheck = false;
     input.onfocus = () => snap();
     input.oninput = () => {
-      S.project.speakers[id] = input.value.trim() || id;
+      S.project.speakers[id] = input.value.trim() || spkDefault(id);
       document.querySelectorAll(`[data-spk="${id}"]`).forEach((el) => (el.textContent = spkName(id)));
       setDirty(true);
     };

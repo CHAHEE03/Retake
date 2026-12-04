@@ -91,7 +91,7 @@ function tkSpkHead(head, id, row) {
   name.spellcheck = false;
   name.onfocus = () => snap();
   name.oninput = () => {
-    S.project.speakers[id] = name.value.trim() || id;
+    S.project.speakers[id] = name.value.trim() || spkDefault(id);
     document.querySelectorAll(`[data-spk="${id}"]`).forEach((el) => (el.textContent = spkName(id)));
     setDirty(true);
   };
