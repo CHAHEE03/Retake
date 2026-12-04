@@ -962,10 +962,13 @@ kbd + kbd { margin-left: 2px; }
 .cd-foot > button:disabled { opacity: .5; }
 .card .cd-x { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font-size: 17px; cursor: pointer; }
 .card .cd-x:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
-/* 고치기 카드: 감정 창처럼 누른 자리 옆에 뜬다 (대본·타임라인·트랙 어디서든 같은 모양) */
-.card.pop { position: fixed; z-index: 40; width: min(480px, calc(100vw - 16px)); margin: 0; background: #242428; border-color: var(--line-2);
-  box-shadow: 0 12px 32px rgba(0,0,0,.5); overflow: visible; transition: none; }
-.card.pop:hover { transform: none; border-color: var(--line-2); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+/* 고치기 카드 · 감정 칸: 늘 대본의 그 줄 바로 아래 (타임라인·트랙에서 해도 대본에서 연다) */
+#lines .card { overflow: visible; transition: none; }
+#lines .card:hover { transform: none; box-shadow: none; }
+#lines > .dir-pop { position: static; width: auto; margin: 2px 12px 8px; padding: 10px 12px; border-color: #c9a86a; box-shadow: none; background: var(--panel-2); border-radius: 10px; }
+.p-script.doc #lines > .dir-pop { max-width: 760px; margin: 4px auto 10px; background: #fff; color: #1b1b1f; }
+.p-script.doc #lines > .dir-pop button:not(.on) { color: #555; border-color: #ccc; }
+.p-script.doc #lines > .dir-pop input { background: #fff; color: #1b1b1f; border-color: #d4d4da; }
 .cd-row > button.x { padding: 0 8px; font-size: 15px; }
 .line .acts button.x { padding: 0 7px; font-size: 15px; line-height: 1; }
 /* 대본 보기: 종이 위 카드 */

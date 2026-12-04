@@ -3,10 +3,7 @@
    목록 보기는 대사만 빠르게 (화자 + 대사 한 줄). 카드는 한 번에 한 장, 완료(Enter)를 눌러야 줄에 들어간다.
    edit.js(draftAt · draftKind · guessEnd), scenes.js 의 것(SCENE_* · DIR_PRESET · stopBgm · isDocView)은 함수 안에서만 쓴다 (edit.js 다음에 불러온다) */
 const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 줄이면 -1)
-// 카드는 감정 창처럼 누른(놓은) 자리 옆에 뜬다. 마지막으로 누르거나 놓은 자리
-let LAST_PT = null;
-for (const ev of ["pointerdown", "pointerup"]) addEventListener(ev, (e) => { if (!CARD.el?.contains(e.target)) LAST_PT = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
-// 카드 밖을 누르면: 쓴 게 있으면 넣고(완료), 없으면 닫는다
+// 카드는 늘 대본의 그 줄 바로 아래에 열린다 (타임라인·트랙에서 넣거나 고쳐도). 카드 밖을 누르면: 쓴 게 있으면 넣고(완료), 없으면 닫는다
 addEventListener("pointerdown", (e) => { if (CARD.el && !CARD.el.contains(e.target) && !e.target.closest?.(".popover")) CARD.out?.(); }, true);
 // 음악 끝(■)은 따로 넣지 않는다: 음악을 넣으면 끝도 같이 생기고 타임라인 막대 끝을 끌어 옮긴다 (맨 앞에 ■ 를 쳐서 넣을 수는 있다)
 const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["memo", "메모"]];
@@ -90,7 +87,7 @@ addEventListener("pointerup", (e) => {
     const i = d.moved ? p?.i ?? -1 : a[S.active] && !a[S.active].kind ? S.active : a.findIndex((s) => !s.kind && s.end >= t);
     if (i < 0) return toast("대사 위에 놓아 주세요");
     setActive(i);
-    return dirPick(i, e.clientX, e.clientY + 8);
+    return dirPick(i);
   }
   if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t)); }
   if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
@@ -101,7 +98,6 @@ addEventListener("pointerup", (e) => {
 // spk: 대사의 화자 (화자 트랙에 놓았을 때. "new" 면 새 화자)
 async function toolInsert(k, t, at, spk) {
   closeCard();
-  const pt = LAST_PT;  // 놓은 자리 (음악은 파일 고르기 창 뒤에도 그 자리에 카드)
   let bgm = "";
   if (k === "music") {
     const r = await api.pick_audio();
@@ -133,7 +129,7 @@ async function toolInsert(k, t, at, spk) {
   if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${CARD_TITLE[k]}을(를) 넣었어요 · 눌러서 고치기 · Ctrl+Z 되돌리기`); }
   if (!kind) setActive(i);
   document.querySelector(`.line[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
-  openCard(i, 0, { pt });  // 대사든 장면이든 놓은 자리 옆 카드에 쓴다 (대사는 화자도 거기서)
+  openCard(i);  // 대사든 장면이든 대본의 그 줄 아래 카드에 쓴다 (대사는 화자도 거기서)
   CARD.fresh = s;
 }
 // 감정을 붙일 대사: 대본은 놓은 줄, 타임라인·트랙은 그 시간에 말하는 대사
@@ -194,21 +190,13 @@ function closeCard() {
     rerenderAll();
   }
 }
-// 카드 자리: 누른 자리 바로 아래 (모자라면 위), 화면 밖으로 안 나가게
+// 줄들을 다시 그려도 카드는 제자리에 (새 줄은 그 시간의 앞뒤 사이, 고치는 줄은 그 줄 바로 아래)
 function placeCard() {
-  const c = CARD.el;
-  if (!c) return;
-  if (CARD.i >= 0 && !segs()[CARD.i]) return closeCard();
-  if (!c.isConnected) document.body.append(c);
-  const { x, y } = CARD.pt, r = c.getBoundingClientRect();
-  c.style.left = Math.max(8, Math.min(x - 20, innerWidth - r.width - 8)) + "px";
-  c.style.top = (y + 14 + r.height > innerHeight - 8 ? Math.max(8, y - r.height - 14) : y + 14) + "px";
-}
-// 누른 자리를 모를 때 (N 키 등): 지금 줄 아래, 없으면 대본 칸 위쪽
-function cardPt() {
-  if (LAST_PT && Date.now() - LAST_PT.at < 1500) return LAST_PT;
-  const r = (document.querySelector(".line.active") || $("lines")).getBoundingClientRect();
-  return { x: r.left + 60, y: Math.min(r.bottom, innerHeight - 200) };
+  if (!CARD.el) return;
+  const box = $("lines");
+  if (CARD.i < 0) return box.insertBefore(CARD.el, box.querySelector(`.line[data-i="${Math.min(CARD.at, segs().length)}"]`));
+  const row = box.querySelector(`.line[data-i="${CARD.i}"]`);
+  if (row) row.after(CARD.el); else closeCard();
 }
 
 // o: 새 줄일 때 { kind: 종류, at: 넣을 자리 (없으면 시간 순서대로) }
@@ -225,7 +213,7 @@ function openCard(i, t = 0, o = {}) {
         when: seg.when || "", mood: [...(seg.mood || [])], desc: seg.desc || "", bgm: seg.bgm || "" };
   let moreMood = false;
   const card = document.createElement("div");
-  card.className = "card pop";
+  card.className = "card";
   const mk = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -289,7 +277,6 @@ function openCard(i, t = 0, o = {}) {
     const foot = mk("div", "cd-foot");
     foot.append(mk("span", "grow"), btn("취소", closeCard), btn(isNew ? "넣기 (Enter)" : "완료 (Enter)", commit, "ok"));
     card.append(foot);
-    if (CARD.el === card) placeCard();  // 칸이 늘거나 줄어도 화면 안에
   };
   function speakerSel() {
     const sel = mk("select", "cd-spk");
@@ -414,9 +401,9 @@ function openCard(i, t = 0, o = {}) {
   CARD.i = i;
   CARD.t = isNew ? t : seg.start;
   CARD.at = at;
-  CARD.pt = o.pt || cardPt();
   CARD.out = () => (v.kind === "stop" || v.text.trim() ? commit() : closeCard());
   draw();
   placeCard();
+  card.scrollIntoView({ block: "nearest" });
   focusMain();
 }

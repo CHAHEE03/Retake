@@ -400,7 +400,8 @@ function renderLines() {
     frag.append(row);
   });
   box.append(frag);
-  placeCard();  // 줄 카드가 열려 있으면 제자리에
+  placeCard();  // 줄 카드 · 감정 칸이 열려 있으면 제자리에
+  placeDirPop();
   renderUnsure();
   $("lineCount").textContent = `${n}줄`;
   markFind();
@@ -488,11 +489,22 @@ function rowBody(i) {
   return document.querySelector(`.line[data-i="${i}"] .body`);
 }
 
-// 감정·지문 고르기 창: 누르면 바로 붙고 다시 누르면 빠진다. 줄의 (지문) · "감정" 버튼 · 넣기 탭 감정이 같이 쓴다
+// 감정·지문 고르기 칸: 대본의 그 줄 바로 아래에 열린다 (고치기 카드와 같은 자리). 누르면 바로 붙고 다시 누르면 빠진다.
+// 줄의 (지문) · 넣기 탭 감정(대본·타임라인·트랙 어디에 놓든)이 같이 쓴다
 const DIR_MORE = ["멀리서", "작게", "동시에", "회상", "N", "E", "F", "OL"];
-function dirPick(i, x, y) {
-  const seg = segs()[i], pop = $("dirPop");
+const DIRPOP = $("dirPop");  // renderLines 가 대본을 비워도 잃지 않게 잡아 둔다
+let dirSeg = null;
+function placeDirPop() {
+  if (DIRPOP.hidden) return;
+  const row = document.querySelector(`#lines .line[data-i="${segs().indexOf(dirSeg)}"]`);
+  if (!row) { DIRPOP.hidden = true; return; }
+  if (row.nextSibling !== DIRPOP) row.after(DIRPOP);
+}
+function dirPick(i) {
+  const seg = segs()[i], pop = DIRPOP;
   if (!seg || seg.kind) return;
+  closeCard();
+  dirSeg = seg;
   const set = (v) => {
     snap();
     if (v) seg.dir = v; else delete seg.dir;
@@ -528,12 +540,11 @@ function dirPick(i, x, y) {
   };
   draw();
   pop.hidden = false;
-  const r = pop.getBoundingClientRect();
-  pop.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + "px";
-  pop.style.top = (y + r.height > innerHeight - 4 ? Math.max(4, y - r.height - 28) : y) + "px";
+  placeDirPop();
+  pop.scrollIntoView({ block: "nearest" });
 }
-addEventListener("pointerdown", (e) => { if (!$("dirPop").hidden && !$("dirPop").contains(e.target)) $("dirPop").hidden = true; }, true);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dirPop").hidden) { $("dirPop").hidden = true; e.stopPropagation(); } }, true);
+addEventListener("pointerdown", (e) => { if (!DIRPOP.hidden && !DIRPOP.contains(e.target)) DIRPOP.hidden = true; }, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !DIRPOP.hidden) { DIRPOP.hidden = true; e.stopPropagation(); } }, true);
 
 const MAX_SHOTS = 3;
 // 사진을 찍을 구간: 대사는 그 대사, 장면·효과 줄(길이 0)은 다음 줄이 시작할 때까지
@@ -720,7 +731,7 @@ $("lines").addEventListener("click", (e) => {
     return;
   }
   const dirEl = e.target.closest(".dir");
-  if (dirEl) { const r = dirEl.getBoundingClientRect(); return dirPick(i, r.left, r.bottom + 4); }
+  if (dirEl) return dirPick(i);
   const sm = e.target.closest(".scn-meta");
   if (sm) return isDocView() ? editLine(i) : undefined;
   const sx = e.target.closest(".shot .x");
