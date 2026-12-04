@@ -45,12 +45,14 @@ def split_gaps(seg):
 PAD_A, PAD_B, TRIM_MAX = 0.1, 0.15, 2.0  # 목소리 앞·뒤 여유, 한 번에 줄이는 최대(초)
 
 
-RISE, DIP = 3, 6  # 확 커진 곳(바닥 +12dB)에서 바닥 +3dB 넘는 소리를 따라 되짚는다. 0.06초(6칸)까지 끊겨도 이어서
+# 확 커진 곳(바닥 +12dB)에서 "바로 앞 배경 소리 +3dB" 넘는 소리를 따라 되짚는다. 0.06초(6칸)까지 끊겨도 이어서, 최대 0.25초.
+# 배경을 바로 앞에서 재는 까닭: 음악이 바닥보다 2~6dB 높게 깔린 줄(데스노트)에서 바닥 기준으로 되짚으면 음악을 따라 1.5초 넘게 일찍 시작했다
+RISE, DIP, BACK = 3, 6, 25
 
 
 def _loud(db, a, b):
     """[a, b] 에서 목소리의 처음·끝 (db: 10ms 마다).
-    소리 크기가 둘레 바닥보다 12dB 넘게 0.05초 이어지는 곳을 찾고, 거기서 바닥 +4dB 까지 앞뒤로 되짚는다
+    소리 크기가 둘레 바닥보다 12dB 넘게 0.05초 이어지는 곳을 찾고, 거기서 여린 소리까지 앞뒤로 조금 되짚는다
     (확 커진 곳만 쓰면 여린 첫소리(ㅅ·ㅎ·숨)만큼 박스가 늦게 시작했다. 타임라인 파형은 작은 소리도 크게 보여서 그 차이가 보인다)"""
     i0, i1 = int(a * 100), int(b * 100)
     seg = db[i0:i1]
@@ -61,15 +63,22 @@ def _loud(db, a, b):
     if not len(k):
         return None
     lo, hi = k[0], k[-1] + 5
+    on, off = lo, hi
+    # 배경: 확 커진 곳 0.2~0.6초 앞 (끝은 0.2~0.6초 뒤) 의 가운데 값. 줄 밖까지 본다
+    def bg(x, y):
+        v = db[max(0, x):max(0, y)]
+        return np.median(v) if len(v) else floor
+    thr = max(floor, bg(i0 + on - 60, i0 + on - 20)) + RISE
     j = lo
-    while j > 0 and lo - j <= DIP:
+    while j > max(0, on - BACK) and lo - j <= DIP:
         j -= 1
-        if seg[j] > floor + RISE:
+        if seg[j] > thr:
             lo = j
+    thr = max(floor, bg(i0 + off + 20, i0 + off + 60)) + RISE
     j = hi - 1
-    while j < len(seg) - 1 and j - (hi - 1) <= DIP:
+    while j < min(len(seg), off + BACK) - 1 and j - (hi - 1) <= DIP:
         j += 1
-        if seg[j] > floor + RISE:
+        if seg[j] > thr:
             hi = j + 1
     return a + lo / 100, a + hi / 100
 
@@ -77,19 +86,22 @@ def _loud(db, a, b):
 def _trim(seg, db):
     """파형이 조용한 앞뒤만 줄인다. 늘어난 첫·끝 단어 안에서만 줄여서 단어 하나를 통째로 버리지는 않는다.
     줄 시작부터 음악·소음이 크면 못 줄인다 (목소리를 잘라먹는 쪽보다 낫다)"""
-    a, b, words = seg["start"], seg["end"], seg["words"]
+    a, b, words = seg["start"], seg["end"], [list(w) for w in seg["words"]]
     loud = _loud(db, a, b)
     if not words or not loud:
         return seg
+    # 첫 단어만 뒷말과 떨어져 있고 그 자리에 목소리가 없으면, whisper 가 첫 글자를 앞쪽에 잘못 찍은 것 → 뒷말에 붙인다
+    # (데스노트: "し | なくては…" 1.5초, "何 | も…" 1.3초, "さ | ような…" 0.7초. split_gaps 는 1.5초 넘을 때만 붙인다)
+    if len(words) > 1 and words[1][0] - words[0][1] > 0.3 and loud[0] >= words[0][1]:
+        words[0][0] = words[0][1] = words[1][0]
     na = min(max(a, loud[0] - PAD_A), a + TRIM_MAX, words[0][1] - 0.05)
     nb = max(min(b, loud[1] + PAD_B), b - TRIM_MAX, words[-1][0] + 0.05)
     na, nb = round(max(na, a), 2), round(min(nb, b), 2)
     if nb - na < 0.3:
         return seg
-    ws = [list(w) for w in words]
-    ws[0][0] = max(ws[0][0], na)
-    ws[-1][1] = min(ws[-1][1], nb)
-    return {**seg, "start": na, "end": nb, "words": [tuple(w) for w in ws]}
+    words[0][0] = min(max(words[0][0], na), words[0][1])
+    words[-1][1] = max(min(words[-1][1], nb), words[-1][0])
+    return {**seg, "start": na, "end": nb, "words": [tuple(w) for w in words]}
 
 
 def trim_to_voice(segs, samples):
@@ -158,6 +170,14 @@ if __name__ == "__main__":
     t = _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, db)
     assert (t["start"], t["end"], t["words"][0][0], t["words"][-1][1]) == (0.78, 2.15, 0.78, 2.15), t
     assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, np.full(300, -60.0))["start"] == 0.2  # 소리를 못 찾으면 그대로
+    bgm = np.full(300, -60.0)
+    bgm[0:100] = -55  # 음악이 바닥보다 조금 높게 계속 깔리고, 1초부터 목소리 → 음악을 따라 되짚지 않는다
+    bgm[100:200] = -10
+    assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, bgm)["start"] == 0.9
+    lone = np.full(300, -60.0)
+    lone[200:280] = -10  # 목소리는 2초부터인데 첫 글자만 0.2초에 따로 찍혔다
+    t = _trim({"start": 0.2, "end": 2.9, "text": "x", "words": [(0.2, 0.5, "し"), (2.0, 2.4, "なく"), (2.4, 2.9, "て")]}, lone)
+    assert (t["start"], t["words"][0]) == (1.9, (2.0, 2.0, "し")), t
     music = db.copy()
     music[0:100] = -10  # 줄 시작부터 음악이 크다 → 앞은 못 줄인다
     assert _trim({"start": 0.2, "end": 2.9, "text": "x", "words": w}, music)["start"] == 0.2
