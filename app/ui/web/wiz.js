@@ -1,7 +1,7 @@
 "use strict";
 /* 배역 맞추기: 대사 순서대로 한 줄씩 들으며 답한다.
    - 기계가 나눈 화자(목소리 묶음)를 처음 들으면 "누구인가요?" → 이름 적기 / 이미 정한 인물 / 단역
-   - 그 뒤 같은 묶음 줄은 "기훈인가요?" → 예(Enter) / 아니요(N) / 숫자키로 바로 다른 인물
+   - 그 뒤 같은 묶음 줄은 "기훈인가요?" → 예(Enter) / 아니요(N) / 인물 버튼을 눌러 바로 다른 인물
    답한 줄은 s.ok, 묶음 → 인물은 S.project.wiz, 인물 순서(숫자키 1, 2…)는 S.project.order, 단역 묶음은 S.project.minor */
 const WZ = { k: -1, ask: false, n: 0 };
 const wzMap = () => (S.project.wiz ??= {});
@@ -32,15 +32,20 @@ function wizShow() {
   WZ.k = k;
   const s = segs()[k], to = wzMap()[s.speaker], all = segs().filter((x) => !x.kind);
   $("wizProg").textContent = `${all.filter((x) => x.ok).length + 1} / ${all.length}`;
-  // 앞뒤 대사도 흐리게 보여 준다 (대화 흐름을 보면 누가 말하는지 알기 쉽다)
+  // 지금 줄만 크게 (앞뒤 흐름은 아래 대본에서 보인다)
   const ctx = $("wizCtx"), ls = segs().map((x, j) => j).filter((j) => !segs()[j].kind), at = ls.indexOf(k);
   ctx.textContent = "";
-  for (const j of ls.slice(Math.max(0, at - 2), at + 3)) {
+  for (const j of ls.slice(at, at + 1)) {
     const li = document.createElement("li"), c = document.createElement("span"), x = segs()[j];
     li.className = j === k ? "cur" : "";
     c.className = "chip";
     if (x.ok) setChip(c, x.speaker); else c.textContent = "";
-    li.append(c, x.text);
+    const t = document.createElement("span");
+    t.className = "txt";
+    t.textContent = x.text;
+    t.title = "눌러서 대사 고치기 (Enter 끝, Esc 취소)";
+    t.onclick = () => startEdit(t, j);
+    li.append(c, t);
     ctx.append(li);
   }
   WZ.ask = !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
@@ -59,7 +64,6 @@ function wizRender() {
     const b = document.createElement("button");
     b.className = "btn sm";
     b.style.setProperty("--c", color(id));
-    b.innerHTML = `<kbd>${i < 9 ? i + 1 : ""}</kbd>`;
     const n = document.createElement("span");
     n.className = "n";
     n.textContent = segs().filter((x) => x.ok && x.speaker === id).length + "줄";
@@ -69,7 +73,7 @@ function wizRender() {
   });
   const m = document.createElement("button");
   m.className = "btn sm ghost";
-  m.innerHTML = "<kbd>0</kbd>단역";
+  m.textContent = "단역";
   m.onclick = () => wizAnswer("minor");
   box.append(m);
   $("wizName").value = "";
@@ -126,6 +130,7 @@ $("wizBack").onclick = wizBack;
 // 떠 있는 동안 키는 여기서 먼저 받는다 (뒤 화면의 숫자키·Enter 와 겹치지 않게)
 addEventListener("keydown", (e) => {
   if (!wzOn() || document.querySelector(".modal:not([hidden])")) return;
+  if (e.target.isContentEditable || (e.target.matches?.("input, textarea, select") && e.target !== $("wizName"))) return;  // 대사 고치는 중
   const inp = e.target === $("wizName"), typed = inp && $("wizName").value.trim();
   let f = null;
   if (e.key === "Escape") f = wizStop;
@@ -133,11 +138,8 @@ addEventListener("keydown", (e) => {
   else if (typed || (e.target.matches?.("input, textarea, [contenteditable]") && !inp)) return;  // 이름 적는 중
   else if (e.key === "Enter" && !WZ.ask) f = $("wizYes").onclick;
   else if (e.code === "KeyN" && !WZ.ask) f = wizNo;
-  else if (/^Digit[0-9]$/.test(e.code) || /^Numpad[0-9]$/.test(e.code)) {
-    const n = +e.code.slice(-1), id = (S.project.order || []).filter((x) => x in S.project.speakers)[n - 1];
-    if (!n) f = () => wizAnswer("minor");
-    else if (id) f = () => wizAnswer(id);
-  } else if (e.code === "Space") f = $("wizAgain").onclick;
+  else if (/^(Digit|Numpad)[0-9]$/.test(e.code) && !inp) f = () => {};  // 숫자로는 고르지 않는다 (뒤 화면 숫자키 = 화자 바꾸기로도 안 새게)
+  else if (e.code === "Space") f = $("wizAgain").onclick;
   else if (e.key === "ArrowLeft" || (e.key === "Backspace" && inp)) f = wizBack;
   if (!f) return;
   e.preventDefault();

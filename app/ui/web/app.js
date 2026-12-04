@@ -733,9 +733,11 @@ function startEdit(p, i) {
       snap();
       if (seg.asr === undefined && !seg.kind) seg.asr = seg.text;  // 처음 인식된 글을 남겨 둔다 (다시 인식 때 구분)
       seg.text = t;
-      p.closest(".line").classList.add("edited");
+      p.closest(".line")?.classList.add("edited");  // 배역 맞추기 칸에서 고칠 땐 .line 이 없다
       setDirty(true);
       if (S.active === i) $("nowText").textContent = t;
+      const o = document.querySelector(`.line[data-i="${i}"] .txt`);
+      if (o && o !== p) fillTxt(o, t);  // 배역 맞추기 칸에서 고치면 대본 줄도
     }
     fillTxt(p, seg.text);
   };
