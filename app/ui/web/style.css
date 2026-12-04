@@ -1022,7 +1022,7 @@ kbd + kbd { margin-left: 2px; }
 .tk-row canvas { width: 100%; height: 30px; display: block; touch-action: none; background: #16161a; }
 .tk-head { display: flex; align-items: center; gap: 4px; padding: 0 6px; min-width: 0; border-left: 3px solid var(--c, transparent); background: var(--panel-2); }
 .tk-head .num { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 5px; background: color-mix(in srgb, var(--c) 28%, transparent); font: 600 11px var(--mono); cursor: grab; }
-.tk-head .nm { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--text); font: 560 12px inherit; font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+.tk-head .nm { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--text); font: 560 12px inherit; font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 24px; }
 .tk-head .nm.muted { color: var(--muted); font-weight: 450; }
 .tk-head button:not(.nm) { flex: none; border: 0; background: none; color: var(--muted); font-size: 11px; height: 22px; padding: 0 4px; border-radius: 4px; cursor: pointer; font-family: inherit; }
 .tk-head button:not(.nm):hover { color: var(--text); background: var(--raise); }
@@ -1115,7 +1115,7 @@ kbd + kbd { margin-left: 2px; }
 .panel-head > .search:focus-within, .panel-head > .search:has(input:not(:placeholder-shown)) { flex-basis: 260px; }
 .panel-head > #lineCount { flex: none; }
 
-/* 화자 트랙: 모든 화자를 넉넉한 줄로. 머리는 색 띠 · 이름 · 성별 · 줄 수, 듣기(🔊)는 올렸을 때만 */
+/* 화자 트랙: 모든 화자를 넉넉한 줄로. 머리는 색 띠 · 이름 · 줄 수, 듣기(🔊)는 올렸을 때만 */
 .tk-row { grid-template-rows: 46px; }
 .tk-row canvas { height: 46px; }
 .tk-row.unsure { grid-template-rows: 40px; }

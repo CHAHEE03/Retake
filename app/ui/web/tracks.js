@@ -68,17 +68,15 @@ function tkSpkHead(head, id, row) {
   say.title = "이 화자의 가장 긴 줄 듣기";
   say.disabled = !n;
   say.onclick = () => playLongest(id);
-  const cnt = document.createElement("button");
+  const cnt = document.createElement("span");
   cnt.className = "cnt";
   cnt.textContent = `${n}줄`;
-  cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기 (머리 오른쪽 클릭도 돼요)";
-  cnt.onclick = () => speakerMenu(id, cnt);
   head.oncontextmenu = (e) => { e.preventDefault(); speakerMenu(id, cnt); };
   head.append(num, name, say, cnt);  // 성별은 배역 칸에서만
   head.dataset.pick = id;
   if (S.selSpk === id) head.classList.add("picked");
-  head.title = "눌러서 고르기 · Delete: 화자 지우기";
-  head.onclick = (e) => { if (!e.target.closest("button, select") && !(e.target === name && !name.readOnly)) pickSpeaker(id); };
+  head.title = "눌러서 고르기 · 오른쪽 클릭: 이 화자만 듣기 · 나누기 · 합치기 · 지우기 · Delete: 화자 지우기";
+  head.onclick = (e) => { if (!e.target.closest(".say")) pickSpeaker(id); };  // 🔊 말고는 어디를 눌러도 고르기
 }
 
 function playLongest(id) {
