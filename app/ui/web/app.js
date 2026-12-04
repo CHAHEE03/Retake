@@ -1131,6 +1131,14 @@ async function runSetup() {
 }
 $("setupRetry").onclick = runSetup;
 
+// 창을 닫을 때 (window.py close_flow): 자식 프로세스까지 다 끌 때까지 보여 준다
+function showClosing() {
+  const d = document.createElement("div");
+  d.className = "closing";
+  d.innerHTML = '<div class="closing-card"><span class="spin"></span>닫는 중이에요… 창이 사라질 때까지 기다려 주세요</div>';
+  document.body.append(d);
+}
+
 /* ── 시작 ── */
 // 파이썬 쪽 오류가 조용히 묻히지 않게
 window.addEventListener("unhandledrejection", (e) => {

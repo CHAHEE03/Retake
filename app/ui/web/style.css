@@ -1077,3 +1077,7 @@ kbd + kbd { margin-left: 2px; }
 .wiz-keys { color: var(--muted); font-size: 12px; align-self: center; }
 .wiz-q .chip { height: 30px; padding: 0 12px 0 10px; border-radius: 15px; font-size: 17px; vertical-align: 2px; }
 .wiz-q .chip::before { width: 9px; height: 9px; }
+/* 닫는 중 (showClosing) */
+.closing { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(8,8,10,.7); backdrop-filter: blur(3px); }
+.closing-card { display: flex; align-items: center; gap: 12px; padding: 18px 22px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line-2); font-size: 14px; }
+.closing .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: spin .9s linear infinite; }

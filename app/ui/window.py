@@ -195,6 +195,78 @@ def _kill_children_on_exit():
     _state["job"] = job  # 핸들은 프로세스가 끝날 때 닫히고, 그때 자식들이 끝난다
 
 
+class _ProcEntry(ctypes.Structure):  # PROCESSENTRY32W
+    _fields_ = [("dwSize", ctypes.c_uint32), ("cntUsage", ctypes.c_uint32), ("pid", ctypes.c_uint32),
+                ("heap", ctypes.c_size_t), ("module", ctypes.c_uint32), ("threads", ctypes.c_uint32),
+                ("ppid", ctypes.c_uint32), ("prio", ctypes.c_long), ("flags", ctypes.c_uint32), ("exe", ctypes.c_wchar * 260)]
+
+
+def _child_pids():
+    """이 프로세스가 띄운 자식들 (WebView2 · ffmpeg). psutil 없이 Toolhelp 로"""
+    k = ctypes.windll.kernel32
+    k.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    snap = ctypes.c_void_p(k.CreateToolhelp32Snapshot(2, 0))
+    e = _ProcEntry()
+    e.dwSize = ctypes.sizeof(e)
+    out, ok = [], k.Process32FirstW(snap, ctypes.byref(e))
+    while ok:
+        if e.ppid == os.getpid():
+            out.append(e.pid)
+        ok = k.Process32NextW(snap, ctypes.byref(e))
+    k.CloseHandle(snap)
+    return out
+
+
+def _quit():
+    """남김없이 끝낸다: 자식(WebView2 등)을 먼저 끝까지 끄고 나간다.
+    WebView2 가 뒤에 남으면 저장 폴더가 잠겨 다음 실행이 시작 화면에서 멈춘다"""
+    for pid in _child_pids():
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=_NO_WINDOW)
+    sys.stdout.flush()
+    os._exit(0)
+
+
+def _webview_locked():
+    """WebView2 저장 폴더의 lockfile 을 다른 프로세스가 쥐고 있으면 True (이전 실행이 남은 것)"""
+    lock = app_dir() / "webview" / "EBWebView" / "lockfile"
+    try:
+        os.replace(lock, lock)  # 쓰고 있는 프로세스가 있으면 공유 위반으로 실패한다
+        return False
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
+def _kill_leftovers():
+    """이전 실행에서 남은 Retake 프로세스(닫다가 멈춘 파이썬, 저장 폴더를 쥔 WebView2)를 끈다"""
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), "이전 실행이 남아 있어서 정리합니다", flush=True)
+    data = str(app_dir() / "webview").replace("'", "''")
+    ps = ("Get-CimInstance Win32_Process | Where-Object { "
+          f"($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -like '*{data}*') -or "
+          f"($_.Name -like 'python*.exe' -and $_.CommandLine -like '*-m app.main*' -and $_.ProcessId -ne {os.getpid()} -and $_.ProcessId -ne {os.getppid()}) "
+          "} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+    subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, creationflags=_NO_WINDOW, timeout=60)
+    time.sleep(0.5)
+
+
+def _restart(argv):
+    """시작이 멈췄을 때: 이 실행을 정리하고 새로 띄운다 (한 번만. 또 멈추면 안내하고 끝낸다)"""
+    if os.environ.get("RETAKE_RESTARTED"):
+        ctypes.windll.user32.MessageBoxW(None, "Retake를 시작하지 못했어요.\n컴퓨터를 다시 시작한 뒤 다시 실행해 주세요.", APP_NAME, 0x10)
+        _quit()
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), "시작 화면이 멈춰서 다시 시작합니다", flush=True)
+    for pid in _child_pids():
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=_NO_WINDOW)
+    ctypes.windll.kernel32.CloseHandle(_mutex)  # 새 실행이 "이미 실행 중"으로 보지 않게
+    exe = Path(sys.prefix) / "Scripts" / "pythonw.exe"
+    subprocess.Popen([str(exe if exe.exists() else sys.executable), "-m", "app.main", *argv],
+                     cwd=Path(__file__).resolve().parents[2], env={**os.environ, "RETAKE_RESTARTED": "1"},
+                     creationflags=_BREAKAWAY)
+    sys.stdout.flush()
+    os._exit(0)
+
+
 def _shell_open(*args):
     subprocess.Popen(["explorer", *args], creationflags=_BREAKAWAY)
 _PLAYABLE_EXT = {".mp4", ".m4v", ".mov", ".webm", ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac"}
@@ -503,6 +575,7 @@ class Api:
         return {"project": project, "path": path}
 
     def shot_base(self):
+        _state["ready"] = True  # 화면이 처음 부르는 함수: 여기까지 오면 시작이 멈추지 않은 것
         return f"/shot?t={TOKEN}"
 
     def capture(self, project_path, seg, kind, t, slot=0):
@@ -896,9 +969,14 @@ def _bind(window):
 def run(initial_files=()):
     if _already_running():
         # shortcut: 이미 열린 창을 앞으로 가져오기만 한다. 끌어다 놓은 파일을 그 창에 넘기려면 프로세스 간 통신이 필요하다
-        if hwnd := _find_app_window():
-            _focus(hwnd)
-        return
+        for _ in range(20):  # 막 켜지는 중일 수 있어서 창이 뜨기를 잠깐 기다린다
+            if hwnd := _find_app_window():
+                _focus(hwnd)
+                return
+            time.sleep(0.5)
+        _kill_leftovers()  # 창 없이 남은 이전 실행 (닫다가 멈춘 것): 정리하고 새로 연다
+    elif _webview_locked():
+        _kill_leftovers()
     _kill_children_on_exit()
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -908,17 +986,39 @@ def run(initial_files=()):
                                    background_color="#141416")
     api._window = window
 
+    def close_flow():
+        # 저장 안 한 변경이 있으면 묻고, "닫는 중" 을 띄운 채 자식까지 다 끈 뒤 끝낸다 (창이 사라지면 완전히 닫힌 것)
+        try:
+            if _state["busy"] and not window.create_confirmation_dialog("작업 중", f"{_state['busy']}. 닫으면 멈춰요. 그래도 닫을까요?"):
+                return
+            if _state["dirty"] and not window.create_confirmation_dialog("저장하지 않은 변경", "저장하지 않은 변경 내용이 있어요. 그래도 닫을까요?"):
+                return
+            window.evaluate_js("showClosing()")
+            time.sleep(0.3)  # 그려질 틈
+        except Exception:
+            traceback.print_exc()
+        finally:
+            _state["closing"] = False
+        _quit()
+
     def on_closing():
-        # 저장 안 한 변경이 있으면 묻는다. False를 돌려주면 닫기가 취소된다
-        if _state["busy"]:
-            return window.create_confirmation_dialog("작업 중", f"{_state['busy']}. 닫으면 멈춰요. 그래도 닫을까요?")
-        if _state["dirty"]:
-            return window.create_confirmation_dialog("저장하지 않은 변경", "저장하지 않은 변경 내용이 있어요. 그래도 닫을까요?")
+        # 창 이벤트 안에서 창을 건드리면 멈출 수 있어서, 닫기는 일단 취소하고 다른 스레드에서 처리한다
+        if _state.get("closing"):  # 닫는 중에 또 누르면 (무언가 멈춘 것) 바로 끝낸다
+            _quit()
+        _state["closing"] = True
+        threading.Thread(target=close_flow, daemon=True).start()
+        return False
+
+    def watchdog():
+        # 40초 안에 화면이 파이썬을 한 번도 부르지 않으면 시작이 멈춘 것 (WebView2 가 꼬였을 때): 정리하고 다시 띄운다
+        time.sleep(40)
+        if not _state.get("ready"):
+            _restart(list(initial_files))
 
     window.events.closing += on_closing
-    window.events.closed += lambda: os._exit(0)  # 창이 닫혔는데 webview.start 가 안 돌아와도 끝나게
+    window.events.closed += _quit  # 창이 닫혔는데 webview.start 가 안 돌아와도 끝나게
+    threading.Thread(target=watchdog, daemon=True).start()
     webview.start(_bind, window, private_mode=False, storage_path=str(app_dir() / "webview"))
     # 창을 닫으면 바로 끝낸다. 받던 모델이나 변환 스레드를 기다리면 프로그램이 뒤에 남아
     # 다시 실행이 안 된다(하나만 실행 규칙). 받던 파일은 다음에 이어받는다
-    sys.stdout.flush()
-    os._exit(0)
+    _quit()
