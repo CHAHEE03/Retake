@@ -3,12 +3,13 @@
    목록 보기는 대사만 빠르게 (화자 + 대사 한 줄). 카드는 한 번에 한 장, 완료(Enter)를 눌러야 줄에 들어간다.
    edit.js(draftAt · draftKind · guessEnd), scenes.js 의 것(SCENE_* · DIR_PRESET · stopBgm · isDocView)은 함수 안에서만 쓴다 (edit.js 다음에 불러온다) */
 const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 줄이면 -1)
-const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["stop", "■ 음악 끝"], ["memo", "메모"]];
+// 음악 끝(■)은 따로 넣지 않는다: 음악을 넣으면 끝도 같이 생기고 타임라인 막대 끝을 끌어 옮긴다 (맨 앞에 ■ 를 쳐서 넣을 수는 있다)
+const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["memo", "메모"]];
 const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
 const CARD_TITLE = { "": "대사", scene: "장면", effect: "효과", music: "음악", stop: "음악 끝", memo: "메모" };
 // 종류마다 색 · 표시 글자 · 한 줄 설명 (넣기 탭 카드, 끌 때 표시, 타임라인 막대가 같이 쓴다)
 const KIND_LOOK = { "": ["#4b8bff", "“", "말하는 대사"], scene: ["#e0b341", "#", "장소 · 시간이 바뀌는 곳"], effect: ["#3fbf9b", "E", "효과음 · 상황"],
-  music: ["#a78bfa", "♪", "배경 음악 시작"], stop: ["#a78bfa", "■", "배경 음악 끝"], memo: ["#ff8a8a", "✎", "나만 보는 메모"] };
+  music: ["#a78bfa", "♪", "배경 음악 · 끝은 막대를 끌어"], stop: ["#a78bfa", "■", "배경 음악 끝"], memo: ["#ff8a8a", "✎", "나만 보는 메모"] };
 
 // kind: 도구 탭에서 누른 종류 (N 키 등에서 오면 이벤트라 무시하고 대사)
 function addLineHere(kind) {
@@ -103,12 +104,17 @@ async function toolInsert(k, t, at) {
     S.project.speakers[s.speaker] ??= "화자1";
   }
   a.splice(at, 0, s);
+  if (k === "music") {  // 음악 구간: 끝(■)도 같이. 다음 장면·음악 앞, 없으면 맨 끝
+    const j = a.findIndex((x, n) => n > at && (x.kind === "scene" || x.kind === "music"));
+    const t1 = j < 0 ? video.duration || Math.max(t, ...a.map((x) => x.end)) : a[j].start;
+    a.splice(j < 0 ? a.length : j, 0, { id: id + 1, kind: "music", start: t1, end: t1, text: "■" });
+  }
   sortSegs();
   rerenderAll();
   setDirty(true);
   const i = segs().indexOf(s);
   if (kind) holdKind(i);  // 넣은 줄이 지금 줄이 되게 (Delete 가 옆 대사를 지우지 않게)
-  if (s.text) { setActive(i); return toast(`${CARD_TITLE[k]}을(를) 넣었어요 · 눌러서 고치기 · Ctrl+Z 되돌리기`); }
+  if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${CARD_TITLE[k]}을(를) 넣었어요 · 눌러서 고치기 · Ctrl+Z 되돌리기`); }
   openCard(i);
   CARD.fresh = s;
 }
@@ -143,7 +149,8 @@ function closeCard() {
   const f = CARD.fresh;
   CARD.fresh = null;
   if (f && !f.text.trim() && segs().includes(f)) {
-    S.project.segments = segs().filter((x) => x !== f);
+    const e = f.kind === "music" ? segs()[musicEndOf(segs().indexOf(f))] : null;  // 같이 만든 음악 끝(■)도
+    S.project.segments = segs().filter((x) => x !== f && x !== e);
     S.undo.pop();
     renderUndo();
     rerenderAll();

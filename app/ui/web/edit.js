@@ -306,6 +306,11 @@ function openCastInfo(id, anchor) {
 
 function deleteRows(idx) {
   if (!idx.length) return;
+  idx = [...idx];
+  for (const k of [...idx]) if (segs()[k]?.kind === "music" && !isStop(segs()[k])) {  // 음악을 지우면 그 끝(■)도
+    const e = musicEndOf(k);
+    if (e >= 0 && !idx.includes(e)) idx.push(e);
+  }
   const lines = idx.filter((k) => !segs()[k].kind).length;
   if (lines > 1 && !confirm(`대사 ${lines}줄을 지울까요? (Ctrl+Z로 되돌릴 수 있어요)`)) return;
   snap();

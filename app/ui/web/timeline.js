@@ -65,6 +65,36 @@ function tlSnap(t, skip, e) {
   return { t: best, hit: best !== t };
 }
 
+// 음악 구간: 음악 줄과 그 뒤 첫 ■ 줄이 한 쌍 (저장·내보내기는 예전 그대로 ■ 줄).
+// 타임라인 아래 보라 막대 끝 손잡이를 끌면 ■ 줄이 그 시간 뒤 첫 대사 앞으로 옮겨 간다 (대본은 줄 단위라 대사 사이에 붙는다)
+const isStop = (s) => s?.kind === "music" && s.text.trim() === "■";
+function musicEndOf(i) {
+  const a = segs();
+  for (let k = i + 1; k < a.length; k++) if (a[k].kind === "music") return isStop(a[k]) ? k : -1;
+  return -1;
+}
+function tlMusicEndAt(e) {
+  if (e.offsetY < tlCv.clientHeight - 16) return null;
+  const t = tlTime(e), tol = 6 / tlPx();
+  return segs().find((s) => isStop(s) && Math.abs(s.start - t) <= tol) || null;
+}
+function moveMusicEnd(stop, t) {
+  const all = segs(), m = all.slice(0, all.indexOf(stop)).findLast((s) => s.kind === "music" && !isStop(s));
+  snap();
+  const a = all.filter((s) => s !== stop);
+  let at = a.findIndex((s) => !s.kind && s.start >= t - 0.01);
+  if (at < 0) at = a.length;
+  else while (a[at - 1]?.kind && a[at - 1] !== m) at--;  // 그 대사 앞 장면·효과 줄들보다 앞에
+  if (m && at <= a.indexOf(m)) at = a.indexOf(m) + 1;
+  stop.start = stop.end = +t.toFixed(2);  // 맨 끝이면 이 시간 그대로, 대사 앞이면 sortSegs 가 그 대사 시간으로
+  a.splice(at, 0, stop);
+  S.project.segments = a;
+  sortSegs();
+  rerenderAll();
+  setDirty(true);
+  toast(`음악이 ${fmt(stop.start)}에서 끝나요 · Ctrl+Z로 되돌리기`);
+}
+
 tlCv.addEventListener("pointerdown", (e) => {
   if (!S.project || e.button !== 0) return;
   tlCv.setPointerCapture(e.pointerId);
@@ -74,6 +104,8 @@ tlCv.addEventListener("pointerdown", (e) => {
     TL.drag = { pan: true, x0: e.clientX, left0: TL.left, moved: false };
     return;
   }
+  const mEnd = !REDO.on && tlMusicEndAt(e);
+  if (mEnd) { TL.drag = { mEnd, t: mEnd.start, moved: false }; return; }
   if (REDO.on) {  // 다시 인식 고르기: 클립 위든 빈 곳이든 끌어 구간 고르기
     TL.drag = { range: true, t0: tlTime(e), moved: false };
     return selectTime(TL.drag.t0, TL.drag.t0);
@@ -108,13 +140,14 @@ tlCv.addEventListener("pointermove", (e) => {
     if (!S.project) return;
     const edge = e.offsetY > TL_RULER && tlEdgeAt(e);
     TL.hoverHead = !edge && tlOnHead(e);
-    tlCv.style.cursor = TL.hoverHead ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
+    tlCv.style.cursor = TL.hoverHead || tlMusicEndAt(e) ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
       : edge ? (!e.shiftKey && tlPartner(edge.s, edge.which) ? "col-resize" : "ew-resize")
       : tlBlockAt(e) >= 0 ? "grab" : "default";
     return;
   }
   if (d.seek) { d.x = e.clientX; d.alt = e.altKey; d.moved = true; return tlSeek(e); }
   if (d.range) { d.moved = true; d.t1 = tlTime(e); return selectTime(d.t0, d.t1); }
+  if (d.mEnd) { d.moved = true; d.t = Math.max(0, tlTime(e)); return; }
   if (d.pan) {
     const dx = e.clientX - d.x0;
     if (Math.abs(dx) > 3) { d.moved = true; tlCv.style.cursor = "grabbing"; }
@@ -163,6 +196,7 @@ tlCv.addEventListener("pointerup", (e) => {
   if (!d) return;
   if (d.seek) { if (d.playing) video.play(); return; }
   if (d.range) return;
+  if (d.mEnd) return d.moved && moveMusicEnd(d.mEnd, d.t);
   if (d.pan) { tlCv.style.cursor = "grab"; if (!d.moved) tlSeek(e); return; }
   if (d.body && !d.moved) {  // 블록 클릭: 그 줄 선택 + 누른 자리로 재생 위치 (Ctrl·Shift로 더 고를 때는 그대로)
     if (!d.add) { S.sel.clear(); tlSeek(e); }
@@ -321,18 +355,21 @@ function tlDraw() {
   });
 
   // 장면·효과·음악·메모: 넣기 탭과 같은 종류 색. 그 시간에 옅은 세로줄 + 아래쪽 표시 딱지,
-  // 장면은 다음 장면까지 · 음악은 다음 음악(또는 ■ 음악 끝)까지 아래쪽에 막대
+  // 장면은 다음 장면까지 · 음악은 그 끝(■, 손잡이로 끌기)이나 다음 음악까지 아래쪽에 막대
   const a = segs(), endT = tlDur(), tags = {};
   g.font = "bold 10px 'Malgun Gothic', sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
+  const kt = (s) => (TL.drag?.mEnd === s && TL.drag.moved ? TL.drag.t : s.start);  // 끝 손잡이를 끄는 중이면 그 시간
   a.forEach((s, i) => {
     if (!s.kind) return;
-    const k = s.kind === "music" && s.text.trim() === "■" ? "stop" : s.kind, [c, ic] = KIND_LOOK[k] || KIND_LOOK.memo;
-    const t1 = k === "scene" || k === "music" ? a.slice(i + 1).find((n) => n.kind === s.kind)?.start ?? endT : s.start;
-    if (t1 < TL.left || s.start > TL.left + TL.view) return;
-    const X0 = Math.round(x(s.start)), X1 = Math.round(x(t1));
+    const k = isStop(s) ? "stop" : s.kind, [c, ic] = KIND_LOOK[k] || KIND_LOOK.memo;
+    const nx = k === "scene" || k === "music" ? a.slice(i + 1).find((n) => n.kind === s.kind) : null;
+    const t1 = nx ? kt(nx) : k === "scene" || k === "music" ? endT : kt(s);
+    if (t1 < TL.left || kt(s) > TL.left + TL.view) return;
+    const X0 = Math.round(x(kt(s))), X1 = Math.round(x(t1));
     g.fillStyle = c;
+    if (k === "stop") { g.fillRect(X0 - 2, h - 15, 4, 13); return; }  // 음악 끝 손잡이
     if (X1 > X0) { g.globalAlpha = 0.6; g.fillRect(X0, k === "scene" ? h - 4 : h - 9, X1 - X0, 3); }
     g.globalAlpha = 0.45;
     g.fillRect(X0, TL_RULER, 1, h - TL_RULER);
