@@ -315,6 +315,31 @@ function tkAssign(ks, id, snapped) {
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
 }
 
+// S: 고른 줄(없으면 지금 줄)을 재생 위치에서 자르고 뒷부분을 고른다 → 숫자키나 트랙으로 옮기면 된다
+function cutAtPlayhead() {
+  const i = S.sel.size === 1 ? [...S.sel][0] : S.active, s = segs()[i], t = video.currentTime;
+  if (!s || s.kind || t <= s.start + 0.1 || t >= s.end - 0.1) return toast("자를 대사 안에 재생 위치를 두세요");
+  video.pause();
+  splitLine(i, t);
+  S.sel.clear();
+  toggleSel(i + 1);
+  toast("잘랐어요 · 뒷부분을 숫자키나 다른 트랙으로 옮기세요 · Ctrl+Z로 되돌리기");
+}
+$("tracks").addEventListener("contextmenu", (e) => {
+  if (e.target.tagName !== "CANVAS") return;
+  const i = tkHit(e.target.parentElement, e);
+  if (i < 0) return;
+  e.preventDefault();
+  S.sel.clear();
+  toggleSel(i);
+  const s = segs()[i], t = video.currentTime, at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) };
+  openMenu(at, [
+    { label: "▶ 이 줄 듣기", fn: () => playOnce(i) },
+    { label: "재생 위치에서 자르기", key: "S", fn: cutAtPlayhead, disabled: t <= s.start + 0.1 || t >= s.end - 0.1 },
+    { label: "화자 바꾸기…", fn: () => openSpkMenu(i, at) },
+  ]);
+});
+
 /* ── ? 줄 처리: Enter 는 짐작이 맞음, 숫자키는 그 화자로. 그다음 ? 줄로 넘어간다 ── */
 function confirmGuess() {
   const ks = (S.sel.size ? selList() : S.active >= 0 ? [S.active] : []).filter((k) => segs()[k]?.unsure);

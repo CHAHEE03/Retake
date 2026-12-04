@@ -97,20 +97,35 @@ function nudgeEdge(which, d) {
 }
 
 // 재생 위치에서 한 줄을 둘로. 글은 시간 비율에 가까운 띄어쓰기에서 자른다
+// 단어 시간(s.words)이 지금 글과 맞으면 재생 위치 앞뒤 단어로 정확히, 아니면 글 길이 비율로 나눈다
+const sameText = (a, b) => a.replace(/\s/g, "") === b.replace(/\s/g, "");
 function splitLine(i, t) {
-  const s = segs()[i], words = s.text.split(" ");
-  const want = ((t - s.start) / (s.end - s.start)) * s.text.length;
-  let cut = 0, best = Infinity, pos = 0;
-  for (let k = 1; k < words.length; k++) {
-    pos += words[k - 1].length + 1;
-    if (Math.abs(pos - want) < best) { best = Math.abs(pos - want); cut = k; }
+  const s = segs()[i];
+  const ws = s.words?.length && sameText(s.words.map((w) => w[2]).join(""), s.text) ? s.words : null;
+  let head, rest;
+  if (ws) {
+    const cut = ws.filter((w) => (w[0] + w[1]) / 2 < t).length;
+    head = ws.slice(0, cut);
+    rest = ws.slice(cut);
+  } else {
+    const words = s.text.split(" ");
+    const want = ((t - s.start) / (s.end - s.start)) * s.text.length;
+    let cut = 0, best = Infinity, pos = 0;
+    for (let k = 1; k < words.length; k++) {
+      pos += words[k - 1].length + 1;
+      if (Math.abs(pos - want) < best) { best = Math.abs(pos - want); cut = k; }
+    }
+    head = cut ? words.slice(0, cut).map((w) => " " + w) : null;
+    rest = cut ? words.slice(cut).map((w) => " " + w) : [];
   }
+  const join = (a) => a.map((w) => (Array.isArray(w) ? w[2] : w)).join("").trim();
   const was = isEdited(s);
   snap();
   const tail = { id: Math.max(-1, ...segs().map((x) => x.id)) + 1, start: +t.toFixed(2), end: s.end,
-                 speaker: s.speaker, text: cut ? words.slice(cut).join(" ") : "" };
+                 speaker: s.speaker, text: join(rest) };
   s.end = +t.toFixed(2);
-  if (cut) s.text = words.slice(0, cut).join(" ");
+  if (head) s.text = join(head);
+  if (ws) { s.words = head; tail.words = rest; } else delete s.words;
   if (was) tail.asr = ""; else delete s.asr;
   tail.fix = { start: true, ...(s.fix?.end ? { end: true } : {}) };  // 나눈 자리는 사람이 고른 시간, 끝은 원래 줄 것을 물려받는다
   pin(s, "end");  // 고친 줄을 나누면 둘 다 고친 줄

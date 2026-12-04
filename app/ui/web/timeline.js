@@ -201,7 +201,7 @@ tlCv.addEventListener("contextmenu", (e) => {
     "hr",
     { label: "시작을 재생 위치로 (I)", fn: () => setEdge("start") },
     { label: "끝을 재생 위치로 (O)", fn: () => setEdge("end") },
-    ...(t > s.start + 0.1 && t < s.end - 0.1 ? [{ label: "재생 위치에서 나누기", fn: () => splitLine(i, t) }] : []),
+    ...(t > s.start + 0.1 && t < s.end - 0.1 ? [{ label: "재생 위치에서 나누기", key: "S", fn: cutAtPlayhead }] : []),
     ...(prev && prev.speaker === s.speaker ? [{ label: "앞 대사와 합치기", fn: merge(prev) }] : []),
     ...(next && next.speaker === s.speaker ? [{ label: "뒤 대사와 합치기", fn: merge(next) }] : []),
     ...(s.fix?.start || s.fix?.end ? [{ label: "손으로 맞춘 시간 고정 풀기", fn: () => {

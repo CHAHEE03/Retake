@@ -983,7 +983,7 @@ document.addEventListener("keydown", (e) => {
   const k = {
     Space: togglePlay, ArrowUp: () => step(-1), ArrowDown: () => step(1), KeyL: toggleLoop, KeyM: toggleMute,
     ArrowLeft: () => nudge(-fine), ArrowRight: () => nudge(fine),
-    KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, Enter: confirmGuess, NumpadEnter: confirmGuess, KeyR: toggleReturn, KeyV: toggleVoiceOff,
+    KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyS: cutAtPlayhead, Enter: confirmGuess, NumpadEnter: confirmGuess, KeyR: toggleReturn, KeyV: toggleVoiceOff,
   }[e.code];
   if (k && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); }
 });
