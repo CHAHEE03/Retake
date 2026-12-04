@@ -770,9 +770,8 @@ function startEdit(p, i) {
     const t = p.textContent.replace(/\s+/g, " ").trim();
     if (seg === S.freshSeg) S.freshSeg = null;
     if (fresh && !seg.text && (!t || !keep)) {  // 넣기로 막 만든 대사를 안 쓰고 끝내면 없던 일로 (만들 때 남긴 되돌리기도 뺀다)
-      S.undo.pop();
+      S.project = JSON.parse(S.undo.pop());  // 넣기 전으로 (같이 만든 새 화자도 없어진다)
       renderUndo();
-      segs().splice(i, 1);
       rerenderAll();
       return;
     }

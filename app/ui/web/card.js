@@ -52,9 +52,10 @@ addEventListener("pointermove", (e) => {
   const d = toolDrag;
   if (!d || (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6)) return;
   d.moved = true;
-  d.drop = d.k === "dir" ? dirTarget(e) : toolDropAt(e);
-  const gh = $("tkGhost");
-  gh.textContent = d.drop ? `${d.label} · ${fmt(d.drop.t)}` : d.label;
+  d.drop = d.k === "dir" ? dirTarget(e) : toolDropAt(e, d.k);
+  if (!d.k) $("tracks").classList.add("dragging");  // 대사는 "새 화자로" 줄에도 놓을 수 있다
+  const gh = $("tkGhost"), who = d.drop?.spk ? ` · ${d.drop.spk === "new" ? "새 화자" : spkName(d.drop.spk)}` : "";
+  gh.textContent = d.drop ? `${d.label}${who} · ${fmt(d.drop.t)}` : d.label;
   gh.hidden = false;
   gh.style.setProperty("--c", KIND_LOOK[d.k][0]);
   gh.classList.add("kind");
@@ -74,26 +75,28 @@ addEventListener("pointerup", (e) => {
   const d = toolDrag;
   if (!d) return;
   toolDrag = null;
+  const p = d.moved && (d.k === "dir" ? dirTarget(e) : toolDropAt(e, d.k));  // "새 화자로" 줄이 숨기 전에 놓은 자리를 읽는다
   toolMark(null);
+  $("tracks").classList.remove("dragging");
   $("tkGhost").hidden = true;
   $("tkGhost").classList.remove("kind");
   document.body.style.cursor = "";
   video.pause();
   if (d.k === "dir") {  // 감정은 줄을 만들지 않고 그 대사에 붙인다: 놓은 대사 (누르기만 했으면 지금 대사)
     const a = segs(), t = video.currentTime;
-    const i = d.moved ? dirTarget(e)?.i ?? -1 : a[S.active] && !a[S.active].kind ? S.active : a.findIndex((s) => !s.kind && s.end >= t);
+    const i = d.moved ? p?.i ?? -1 : a[S.active] && !a[S.active].kind ? S.active : a.findIndex((s) => !s.kind && s.end >= t);
     if (i < 0) return toast("대사 위에 놓아 주세요");
     setActive(i);
     return dirPick(i, e.clientX, e.clientY + 8);
   }
   if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t)); }
-  const p = toolDropAt(e);
   if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
-  toolInsert(d.k, p.t, p.at);
+  toolInsert(d.k, p.t, p.at, p.spk);
 });
 // 놓자마자 그 자리에 줄을 만든다 (타임라인·트랙에 바로 보인다). 글은 이어서 열리는 칸에 쓰고, 안 쓰고 닫으면 지운다.
 // 음악은 먼저 파일을 고르게 하고, 고르면 파일 이름이 제목이 된다
-async function toolInsert(k, t, at) {
+// spk: 대사의 화자 (화자 트랙에 놓았을 때. "new" 면 새 화자)
+async function toolInsert(k, t, at, spk) {
   closeCard();
   let bgm = "";
   if (k === "music") {
@@ -101,6 +104,7 @@ async function toolInsert(k, t, at) {
     if (r?.error) toast(r.error, true); else if (r?.path) bgm = r.path;
   }
   snap();
+  if (!k && spk === "new") spk = newSpeaker();
   const a = segs(), id = Math.max(-1, ...a.map((x) => x.id)) + 1, kind = k === "stop" ? "music" : k;
   at = Math.min(at, a.length);
   let s;
@@ -108,7 +112,7 @@ async function toolInsert(k, t, at) {
   else {
     const prev = a.slice(0, at).findLast((x) => !x.kind), nx = a.slice(at).find((x) => !x.kind);
     const limit = Math.min(nx ? nx.start - 0.05 : Infinity, video.duration || Infinity);
-    s = { id, start: t, end: +guessEnd(t, limit).toFixed(2), speaker: prev?.speaker || nx?.speaker || spkIds()[0] || "SPEAKER_0", text: "", asr: "", fix: { start: true } };
+    s = { id, start: t, end: +guessEnd(t, limit).toFixed(2), speaker: spk || prev?.speaker || nx?.speaker || spkIds()[0] || "SPEAKER_0", text: "", asr: "", fix: { start: true } };
     S.project.speakers[s.speaker] ??= "화자1";
   }
   a.splice(at, 0, s);
@@ -135,17 +139,29 @@ async function toolInsert(k, t, at) {
 }
 // 감정을 붙일 대사: 대본은 놓은 줄, 타임라인·트랙은 그 시간에 말하는 대사
 function dirTarget(e) {
-  const el = document.elementFromPoint(e.clientX, e.clientY), a = segs();
-  if (el === tlCv || el?.closest("#tracks canvas")) {
+  const el = document.elementFromPoint(e.clientX, e.clientY), a = segs(), tk = el?.closest("#tracks .tk-row");
+  if (tk) {  // 화자 트랙: 놓은 대사 조각 (빈 곳이면 없음)
+    const i = tkHit(tk, e);
+    return i < 0 ? null : { i, t: a[i].start };
+  }
+  if (el === tlCv) {
     const t = tlTime(e), i = a.findIndex((s) => !s.kind && s.start <= t && t <= s.end);
     return i < 0 ? null : { i, t: a[i].start };
   }
   const row = el?.closest("#lines .line:not(.draft)"), i = row ? +row.dataset.i : -1;
   return i >= 0 && !a[i].kind ? { i, t: a[i].start, row } : null;
 }
-// 놓을 자리: 타임라인·화자 트랙이면 그 시간, 대본이면 놓은 줄의 위쪽 반은 앞에 · 아래쪽 반은 뒤에
-function toolDropAt(e) {
+// 놓을 자리: 타임라인이면 그 시간, 대본이면 놓은 줄의 위쪽 반은 앞에 · 아래쪽 반은 뒤에.
+// 화자 트랙: 대사 조각 위면 그 조각 자리 (대사는 바로 뒤에 같은 화자로, 장면·효과 등은 바로 앞에), 빈 곳이면 그 시간에 그 줄 화자로
+function toolDropAt(e, k = "") {
   const el = document.elementFromPoint(e.clientX, e.clientY), a = segs();
+  const tk = el?.closest("#tracks .tk-row");
+  if (tk && tk.tk.kind !== "unsure") {
+    const b = tkHit(tk, e), spk = k ? undefined : tk.tk.kind === "new" ? "new" : tk.tk.spk;
+    if (b >= 0) return k ? { t: a[b].start, at: b, tl: true } : { t: a[b].end, at: b + 1, tl: true, spk };
+    const t = +Math.min(Math.max(tlTime(e), 0), video.duration || Infinity).toFixed(2);
+    return { t, at: draftAt(t), tl: true, spk };
+  }
   if (el === tlCv || el?.closest("#tracks canvas")) {
     const t = +Math.min(Math.max(tlTime(e), 0), video.duration || Infinity).toFixed(2);
     return { t, at: draftAt(t), tl: true };
