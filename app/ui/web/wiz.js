@@ -1,8 +1,8 @@
 "use strict";
 /* 배역 맞추기: 대사 순서대로 한 줄씩 들으며 답한다.
-   - 기계가 나눈 화자(목소리 묶음)를 처음 들으면 "누구인가요?" → 이름 적기 / 이미 정한 인물 / 단역
+   - 기계가 나눈 화자(목소리 묶음)를 처음 들으면 "누구인가요?" → 이름 적기 / 이미 정한 인물
    - 그 뒤 같은 묶음 줄은 "기훈인가요?" → 예(Enter) / 아니요(N) / 인물 버튼을 눌러 바로 다른 인물
-   답한 줄은 s.ok, 묶음 → 인물은 S.project.wiz, 인물 순서(숫자키 1, 2…)는 S.project.order, 단역 묶음은 S.project.minor */
+   답한 줄은 s.ok, 묶음 → 인물은 S.project.wiz, 인물 순서(숫자키 1, 2…)는 S.project.order */
 const WZ = { k: -1, ask: false, n: 0 };
 const wzMap = () => (S.project.wiz ??= {});
 const wzOn = () => !$("wiz").hidden;
@@ -22,7 +22,7 @@ function wizStop() {
   video.pause();
   // 다 옮겨져 빈 목소리 묶음은 지운다
   const sp = S.project.speakers, o = S.project.order || [];
-  for (const id of Object.keys(wzMap())) if (id in sp && !o.includes(id) && id !== S.project.minor && !segs().some((s) => s.speaker === id)) { delete sp[id]; delete S.project.cast?.[id]; }
+  for (const id of Object.keys(wzMap())) if (id in sp && !o.includes(id) && !segs().some((s) => s.speaker === id)) { delete sp[id]; delete S.project.cast?.[id]; }
   rerenderAll();
 }
 
@@ -120,29 +120,21 @@ function wizRender(quiet) {
     b.onclick = () => wizAnswer(id);
     box.append(b);
   });
-  const m = document.createElement("button");
-  m.className = "btn sm ghost";
-  m.textContent = "단역";
-  m.onclick = () => wizAnswer("minor");
-  box.append(m);
   if (quiet) return;  // 대본에서 고치는 중이면 포커스를 뺏지 않는다
   $("wizName").value = "";
   if (WZ.ask) $("wizName").focus(); else document.activeElement?.blur();
 }
 
-// to: 인물 id | "minor" | { name } (새 인물)
+// to: 인물 id | { name } (새 인물). 단역도 따로 몰지 않고 한 사람씩 나눈다
 function wizAnswer(to) {
   const s = segs()[WZ.k];
   if (!s) return;
   snap();
   const sp = S.project.speakers, map = wzMap(), order = S.project.order;
   const first = !(map[s.speaker] in sp);
-  if (to === "minor") {
-    if (!(S.project.minor in sp)) { S.project.minor = newSpeaker(); sp[S.project.minor] = "단역"; }
-    to = S.project.minor;
-  } else if (typeof to === "object") {
+  if (typeof to === "object") {
     // 처음 듣는 묶음이면 그 묶음 자체가 이 인물이 된다 (색·성별 유지), 아니면 새 화자
-    const id = first && !order.includes(s.speaker) && s.speaker !== S.project.minor ? s.speaker : newSpeaker();
+    const id = first && !order.includes(s.speaker) ? s.speaker : newSpeaker();
     sp[id] = to.name;
     order.push(id);
     to = id;
