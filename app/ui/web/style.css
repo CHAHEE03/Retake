@@ -1013,20 +1013,17 @@ kbd + kbd { margin-left: 2px; }
 .tk-head .nm { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--text); font: 560 12px inherit; font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
 .tk-head input.nm:focus { outline: none; background: rgba(0,0,0,.3); }
 .tk-head .nm.muted { color: var(--muted); font-weight: 450; }
-.tk-head .fold { cursor: pointer; color: var(--text-2); }
 .tk-head button:not(.nm) { flex: none; border: 0; background: none; color: var(--muted); font-size: 11px; height: 22px; padding: 0 4px; border-radius: 4px; cursor: pointer; font-family: inherit; }
 .tk-head button:not(.nm):hover { color: var(--text); background: var(--raise); }
 .tk-head .q { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 5px; background: #f5c542; color: #3a2a00; font-size: 12px; }
 .tk-head .cnt { color: var(--muted); font-size: 11px; font-family: var(--mono); }
 .tk-row.unsure .tk-head { border-left-color: #f5c542; }
-.tk-row.sub .tk-head { padding-left: 16px; }
 .tk-row.me .tk-head { background: rgba(245,197,66,.08); }
 .tk-row.new canvas { background: repeating-linear-gradient(90deg, #16161a 0 12px, #1a1a1f 12px 24px); }
 .tk-ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; max-width: 260px; padding: 4px 8px; border-radius: 6px; background: var(--raise); border: 1px solid var(--line-2); color: var(--text); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root { --tk-head: 190px; }
 .tl.tk { position: relative; padding-left: var(--tk-head); background: var(--panel-2); }
 .tl.tk::before { content: "전체"; position: absolute; left: 12px; top: 24px; color: var(--text-2); font-size: 12px; font-weight: 560; }
-.tk-head .find { margin-left: auto; }
 .majors { padding: 4px; max-width: 520px; }
 .mj-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
 .mj-row select { height: 26px; max-width: 140px; }
@@ -1106,3 +1103,18 @@ kbd + kbd { margin-left: 2px; }
 .only-note[hidden] { display: none; }
 .panel-head > .search:focus-within, .panel-head > .search:has(input:not(:placeholder-shown)) { flex-basis: 260px; }
 .panel-head > #lineCount { flex: none; }
+
+/* 화자 트랙: 모든 화자를 넉넉한 줄로. 머리는 색 띠 · 이름 · 성별 · 줄 수, 듣기(🔊)는 올렸을 때만 */
+.tk-row { grid-template-rows: 46px; }
+.tk-row canvas { height: 46px; }
+.tk-row.unsure { grid-template-rows: 40px; }
+.tk-row.unsure canvas { height: 40px; }
+.tk-head { gap: 6px; padding: 0 10px 0 8px; border-left-width: 4px; }
+.tk-head .num { width: 16px; height: 16px; font-size: 10px; cursor: default; opacity: .8; }
+.tk-head .nm { font-size: 13px; font-weight: 600; }
+.tk-head .gender { padding: 0 7px !important; height: 18px !important; border-radius: 9px !important; background: var(--raise) !important; font-size: 11px !important; }
+.tk-head .say { display: none; }
+.tk-head:hover .say { display: inline-block; }
+.tk-head .cnt { margin-left: auto; }
+.tk-row.new { display: none; }
+.tracks.dragging .tk-row.new { display: grid; }

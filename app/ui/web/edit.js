@@ -845,7 +845,7 @@ function newSpeaker(gender) {
   if (gender) castOf(id).gender = gender;
   return id;
 }
-$("btnSpkAdd").onclick = () => {
+function spkAdd() {
   if (!S.project) return;
   snap();
   const id = newSpeaker();
@@ -853,7 +853,7 @@ $("btnSpkAdd").onclick = () => {
   renderSpeakers();
   document.querySelector(`#spkList .spk:last-child input`)?.select();
   toast(`${spkName(id)}를 만들었어요 · 줄의 화자 칸을 눌러 옮겨요`);
-};
+}
 
 // 화자 순서 = 번호(숫자키) 순서: 대사 많은 순, 같으면 먼저 생긴 순
 function spkIds() {
@@ -989,7 +989,8 @@ function mapClusters(old, labels) {
   console.assert(m[1] === "A" && m[0] === "B" && m[2] === undefined, "mapClusters", m);
 }
 
-$("btnRediar").onclick = (e) => {
+// 고친 글은 그대로 두고, 목소리로 화자만 다시 나눈다 (Ctrl+Z로 되돌리기)
+function rediarMenu(anchor) {
   if (!S.project) return;
   const n = Object.keys(S.project.speakers).length;
   const menu = $("spkMenu");
@@ -1008,7 +1009,20 @@ $("btnRediar").onclick = (e) => {
   grid.className = "menu-grid";
   grid.append(...[...menu.querySelectorAll("button")]);
   menu.append(grid);
-  placeMenu(menu, e.currentTarget);
+  placeMenu(menu, anchor);
+}
+// 배역 칸 머리의 "더 보기 ▾": 자주 안 쓰는 화자 일
+$("btnSpkMore").onclick = (e) => {
+  if (!S.project) return;
+  const menu = $("spkMenu"), at = e.currentTarget;
+  menu.textContent = "";
+  for (const [label, fn] of [["+ 화자 추가", spkAdd], ["화자 다시 나누기…", () => rediarMenu(at)], ["비슷한 목소리 찾기…", () => findMajors(at)]]) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = (ev) => { ev.stopPropagation(); menu.hidden = true; fn(); };
+    menu.append(b);
+  }
+  placeMenu(menu, at);
 };
 
 // only: 그 화자의 줄만 다시 나눈다 (가장 큰 묶음이 그 화자로 남고 나머지는 새 화자)

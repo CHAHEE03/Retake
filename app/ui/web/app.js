@@ -788,7 +788,7 @@ function openSpkMenu(i, anchor) {
 
 document.addEventListener("click", (e) => {
   // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
-  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #btnRediar, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
+  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #btnSpkMore, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
 });
 
 /* ── 재생 ── */

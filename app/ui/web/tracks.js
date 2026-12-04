@@ -1,13 +1,13 @@
 "use strict";
 /* 화자 트랙: 배역 칸의 "화자 트랙" 탭. 화자마다 한 줄씩 대사 조각을 그린다 (ElevenLabs 더빙 스튜디오 방식).
-   - 위 고정: ? (화자가 애매한 줄) / 아래 스크롤: 주연 · 단역(가장 많은 화자의 30% 이하 묶음, 펼치기) · 새 화자
+   - 위 고정: ? (화자가 애매한 줄) / 아래 스크롤: 모든 화자 한 줄씩 (접지 않는다) · 새 화자(조각을 끌 때만 보임)
    - 가로 시간은 영상 아래 타임라인("전체")과 똑같이 맞춘다 (TL.left, TL.view 공유)
    - 조각 누르기: 선택 + 화자 목록 / 끌기: 다른 트랙에 놓으면 그 화자로 (고른 줄 전부) / 더블클릭: 재생
    - 전체 타임라인 블록도 위아래로 끌면 여기 트랙에 놓을 수 있다 (timeline.js 가 tkStartDrag 를 부른다)
-   - 트랙 머리: 눌러 그 화자 줄만 보기(↑↓), 🔊 가장 긴 줄 듣기, N줄 ▾ 화자 메뉴
+   - 트랙 머리: 눌러 그 화자 줄만 보기(↑↓), 올리면 🔊 가장 긴 줄 듣기, N줄 · 오른쪽 클릭: 화자 메뉴
    timeline.js 다음에 불러온다. */
-const TK = { on: false, open: false, drag: null };
-// 단역: 대사가 가장 많은 화자의 30% 이하 (적어도 2줄 이하는 단역). diarize.suggest 와 같은 기준
+const TK = { on: false, drag: null };
+// 단역: 대사가 가장 많은 화자의 30% 이하 (적어도 2줄 이하는 단역). diarize.suggest 와 같은 기준 (비슷한 목소리 찾기에서 쓴다)
 const tkMinorMax = () => { const c = {}; for (const s of segs()) if (!s.kind) c[s.speaker] = (c[s.speaker] || 0) + 1; return Math.max(2, Math.max(0, ...Object.values(c)) * 0.3); };
 // 아래 칸 탭: cast 배역 · tracks 화자 트랙 · tools 도구
 try { TK.view = localStorage.getItem("tkView") || (localStorage.getItem("tkOn") === "1" ? "tracks" : "cast"); } catch { TK.view = "cast"; }
@@ -17,15 +17,7 @@ const tkLines = (id) => segs().filter((s) => !s.kind && s.speaker === id);
 
 // 트랙 목록: [{key, label, kind, spk, has(seg)}]
 function tkRows() {
-  const cnt = {};
-  for (const s of segs()) if (!s.kind) cnt[s.speaker] = (cnt[s.speaker] || 0) + 1;
-  const ids = spkIds();
-  const mx = tkMinorMax(), minor = ids.filter((id) => cnt[id] && cnt[id] <= mx);
-  const rows = ids.filter((id) => !minor.includes(id)).map((id) => ({ key: id, kind: "spk", spk: id, has: (s) => s.speaker === id }));
-  if (minor.length) {
-    rows.push({ key: "minor", kind: "minor", has: (s) => minor.includes(s.speaker), n: minor.length });
-    if (TK.open) for (const id of minor) rows.push({ key: id, kind: "spk", spk: id, sub: true, has: (s) => s.speaker === id });
-  }
+  const rows = spkIds().map((id) => ({ key: id, kind: "spk", spk: id, has: (s) => s.speaker === id }));
   rows.push({ key: "new", kind: "new", has: () => false });
   return rows;
 }
@@ -45,7 +37,7 @@ function renderTracks() {
 
 function tkRow(r) {
   const row = document.createElement("div");
-  row.className = `tk-row ${r.kind}` + (r.sub ? " sub" : "") + (r.spk && isMe(r.spk) ? " me" : "");
+  row.className = `tk-row ${r.kind}` + (r.spk && isMe(r.spk) ? " me" : "");
   row.dataset.key = r.key;
   if (r.spk) row.style.setProperty("--c", color(r.spk));
   row.tk = r;
@@ -53,19 +45,7 @@ function tkRow(r) {
   head.className = "tk-head";
   if (r.kind === "spk") tkSpkHead(head, r.spk, row);
   else if (r.kind === "unsure") head.innerHTML = `<b class="q">?</b><span class="nm">확인할 줄</span><span class="cnt">${r.n}줄</span>`;
-  else if (r.kind === "minor") {
-    const b = document.createElement("button");
-    b.className = "nm fold";
-    b.textContent = `${TK.open ? "▾" : "▸"} 단역 ${r.n}명`;
-    b.title = `대사가 가장 많은 화자의 30% 이하인 화자 묶음 · 눌러서 펼치기`;
-    b.onclick = () => { TK.open = !TK.open; renderTracks(); };
-    const f = document.createElement("button");
-    f.className = "find";
-    f.textContent = "주연 찾기";
-    f.title = "단역마다 목소리가 비슷한 주연을 찾아요 · 들어 보고 같은 사람이면 합치기";
-    f.onclick = () => findMajors(f);
-    head.append(b, f);
-  } else head.innerHTML = `<span class="nm muted">+ 새 화자</span>`;
+  else head.innerHTML = `<span class="nm muted">+ 새 화자로</span>`;
   const cv = document.createElement("canvas");
   if (r.kind === "new") cv.title = "조각을 여기에 놓으면 새 화자가 돼요";
   row.append(head, cv);
@@ -109,9 +89,10 @@ function tkSpkHead(head, id, row) {
   say.onclick = () => playLongest(id);
   const cnt = document.createElement("button");
   cnt.className = "cnt";
-  cnt.textContent = `${n}줄 ▾`;
-  cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기";
+  cnt.textContent = `${n}줄`;
+  cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기 (머리 오른쪽 클릭도 돼요)";
   cnt.onclick = () => speakerMenu(id, cnt);
+  head.oncontextmenu = (e) => { e.preventDefault(); speakerMenu(id, cnt); };
   head.append(num, name, g, say, cnt);
   head.dataset.pick = id;
   if (S.selSpk === id) head.classList.add("picked");
@@ -196,27 +177,31 @@ function tkDraw() {
       if (s.kind || !r.has(s) || s.end < TL.left || s.start > TL.left + TL.view + 1) return;
       const X0 = x(s.start), X1 = Math.max(x(s.end), X0 + 3), c = color(s.speaker), sel = S.sel.has(i);
       const lift = TK.drag?.moved && TK.drag.ks.includes(i);
-      g.globalAlpha = lift ? 0.15 : r.kind === "unsure" ? 0.22 : sel ? 0.6 : i === S.active ? 0.5 : 0.36;
+      // 조각: 옅은 바탕 + 화자 색 테두리, 위에 화자 이름 · 아래 대사
+      g.globalAlpha = lift ? 0.1 : sel ? 0.45 : i === S.active ? 0.36 : 0.22;
       g.fillStyle = c;
-      g.fillRect(X0, 3, X1 - X0, h - 6);
+      g.beginPath();
+      g.roundRect(X0, 3, X1 - X0, h - 6, 4);
+      g.fill();
+      g.globalAlpha = lift ? 0.3 : 1;
+      g.strokeStyle = sel ? "#fff" : s.unsure && r.kind !== "unsure" ? "#f5c542" : c;
+      g.lineWidth = sel ? 1.5 : 1;
+      g.beginPath();
+      g.roundRect(X0 + 0.5, 3.5, X1 - X0 - 1, h - 7, 4);
+      g.stroke();
       g.globalAlpha = 1;
-      g.fillRect(X0, 3, 2, h - 6);
-      if (s.unsure && r.kind !== "unsure") { g.strokeStyle = "#f5c542"; g.lineWidth = 1; g.strokeRect(X0 + 0.5, 3.5, X1 - X0 - 1, h - 7); }
-      if (sel || i === S.active) { g.strokeStyle = sel ? "#fff" : c; g.lineWidth = sel ? 1.5 : 1; g.strokeRect(X0 + 0.5, 3.5, X1 - X0 - 1, h - 7); }
       if (X1 - X0 > 26) {
         g.save();
         g.beginPath();
-        g.rect(X0 + 4, 0, X1 - X0 - 8, h);
+        g.rect(X0 + 5, 0, X1 - X0 - 10, h);
         g.clip();
-        let tx = Math.max(X0, 0) + 6;
-        if (r.kind !== "spk") {  // 여러 화자가 섞인 트랙은 이름을 먼저
-          const nm = spkName(s.speaker) + (r.kind === "unsure" ? "?" : "");
-          g.fillStyle = color(s.speaker);
-          g.fillText(nm, tx, h / 2);
-          tx += g.measureText(nm).width + 6;
-        }
+        const tx = Math.max(X0, 0) + 7;
+        g.font = "bold 11px 'Malgun Gothic', sans-serif";
+        g.fillStyle = c;
+        g.fillText(spkName(s.speaker) + (r.kind === "unsure" ? "?" : ""), tx, h / 2 - 8);
+        g.font = "12px 'Malgun Gothic', sans-serif";
         g.fillStyle = "#ececef";
-        g.fillText(s.text, tx, h / 2);
+        g.fillText(s.text, tx, h / 2 + 8);
         g.restore();
       }
     });
@@ -292,6 +277,7 @@ addEventListener("pointermove", (e) => {
   if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
   if (!d.moved) {
     d.moved = true;
+    $("tracks").classList.add("dragging");  // 끄는 동안만 "새 화자로" 줄이 보인다
     const gh = $("tkGhost");
     gh.textContent = d.ks.length > 1 ? `${d.ks.length}줄` : segs()[d.i].text || spkName(segs()[d.i].speaker);
     gh.hidden = false;
@@ -305,9 +291,10 @@ addEventListener("pointerup", (e) => {
   const d = TK.drag;
   if (!d) return;
   TK.drag = null;
+  $("tracks").classList.remove("dragging");
   if (d.range) return;
   $("tkGhost").hidden = true;
-  if (d.moved) return d.over && tkDrop(d.ks, d.over.tk, e);
+  if (d.moved) return d.over && tkDrop(d.ks, d.over.tk);
   // 누르기: 그 줄 고르고 재생 위치를 옮긴 뒤 화자 목록 (Ctrl·Shift: 더 고르기만)
   if (d.add) return toggleSel(d.i);
   if (!S.sel.has(d.i) || S.sel.size === 1) { S.sel.clear(); toggleSel(d.i); }
@@ -317,19 +304,9 @@ addEventListener("pointerup", (e) => {
   openSpkMenu(d.i, { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
 });
 
-function tkDrop(ks, r, e) {
+function tkDrop(ks, r) {
   if (r.kind === "spk") return tkAssign(ks, r.spk);
   if (r.kind === "new") { snap(); return tkAssign(ks, newSpeaker(), true); }
-  if (r.kind === "minor") {  // 단역 묶음: 누구로 할지 고르기
-    const mx = tkMinorMax(), minor = spkIds().filter((id) => { const n = tkLines(id).length; return n && n <= mx; });
-    const at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) };
-    TK.menuAt = Date.now();
-    openMenu(at, [
-      { label: "+ 새 단역", fn: () => { snap(); tkAssign(ks, newSpeaker(), true); } },
-      "hr",
-      ...minor.map((id) => ({ label: spkName(id), fn: () => tkAssign(ks, id) })),
-    ]);
-  }
 }
 
 // ks 줄들을 id 화자로 (Ctrl+Z 로 되돌리기). snapped: 이미 snap() 했으면 true
