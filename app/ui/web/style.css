@@ -1095,37 +1095,28 @@ kbd + kbd { margin-left: 2px; }
 /* 다시 인식 고르기 */
 .redo-hint { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); z-index: 31; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--accent); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 13px; white-space: nowrap; }
 
-/* 아래 칸 "도구" 탭: 넣기(끌어 놓기) · 도구 */
-.tools { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 12px; }
+/* ── 넣기 탭 ──
+   기본: 종류 타일(아이콘 · 이름 · 짧은 설명)이 칸을 채우고 아래에 회색 안내 한 줄.
+   쓰는 칸(줄 카드 · 감정 · 새 화자)이 열리면 타일은 낮은 버튼 한 줄로 줄고 안내는 숨는다 */
+.tools { flex: 1; min-height: 0; overflow: hidden auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .tools[hidden] { display: none; }
-.tool-sec { display: flex; flex-direction: column; gap: 8px; }
-.tool-lbl { color: var(--muted); font-size: 12px; }
-.tool-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.tool-add { display: grid; grid-template-columns: 32px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left;
-  padding: 9px 12px 9px 9px; border: 1px solid var(--line-2); border-left: 3px solid var(--c); border-radius: 8px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 70%), var(--panel);
-  color: var(--text); font: inherit; cursor: grab; user-select: none; touch-action: none; transition: transform .12s, border-color .12s, background-color .12s; }
-.tool-add:hover { border-color: var(--c); transform: translateY(-1px); }
-.tool-add:active { cursor: grabbing; transform: none; }
-.tool-add .ic { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); font-weight: 700; font-size: 16px; }
-.tool-add .nm { font-size: 13px; font-weight: 600; }
-.tool-add .ds { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 넣기 탭: 낮은 버튼 7개를 한 줄로 */
-.tools { gap: 10px; padding: 12px 14px; }
-.tool-items { display: flex; flex-wrap: wrap; gap: 6px; }  /* 넓으면 7개 한 줄, 좁으면 두 줄 — 줄마다 좌우 꽉 */
-#tools .tool-add { flex: 1 1 88px; grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: auto; column-gap: 6px; padding: 4px 8px 4px 5px; min-width: 0; }  /* 기본·쓰는 중 같은 낮은 버튼, 7칸으로 좌우 꽉 */
-#tools .tool-add .ic { grid-row: auto; width: 22px; height: 22px; }
-#tools .tool-add .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 기본 상태: 버튼 밑에 같은 폭의 설명 줄 + 맨 아래 넣는 법 한 줄. 쓰는 칸이 열리면 숨김 */
-.tool-desc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
-.tool-desc > div { flex: 1 1 88px; min-width: 0; padding: 0 6px; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tool-how { margin: auto 0; color: var(--muted); font-size: 12px; line-height: 1.9; }
-#tools { overflow-x: hidden; }
-#tools:has(> .card, > .dir-pop:not([hidden])) :is(.tool-desc, .tool-how) { display: none; }
+.tool-sec { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tool-items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; gap: 8px; }
+.tool-add { flex: 1 1 104px; min-width: 0; height: min(100%, 132px); min-height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 10px 8px; text-align: center;
+  border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; cursor: grab; user-select: none; touch-action: none; transition: border-color .12s, background-color .12s; }
+.tool-add:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 8%, var(--panel-2)); }
+.tool-add:active { cursor: grabbing; }
+.tool-add .ic { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 2px; border-radius: 9px; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); font-weight: 700; font-size: 16px; }
+.tool-add .nm { max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-add .ds { max-width: 100%; font-size: 11.5px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tool-how { flex: none; color: var(--muted); font-size: 12px; text-align: center; }
+#tools:has(> .card, > .dir-pop:not([hidden])) .tool-sec { flex: none; }
+#tools:has(> .card, > .dir-pop:not([hidden])) .tool-items { flex: none; gap: 6px; }
+#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add { flex: 1 1 88px; height: auto; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 4px 8px 4px 5px; border-radius: 8px; }
+#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add .ic { width: 22px; height: 22px; margin: 0; font-size: 13px; border-radius: 6px; }
+#tools:has(> .card, > .dir-pop:not([hidden])) :is(.tool-add .ds, .tool-how) { display: none; }
 #spkNew { margin: 0; } #spkNew:hover { transform: none; box-shadow: none; }
 #spkList #spkNew { margin: 4px 0 8px; }
-.tool-add .ic { grid-row: auto; width: 24px; height: 24px; font-size: 13px; border-radius: 6px; }
-.tool-add .ds { display: none; }
 #lines.me-only .line:not(.me):not(.active) { opacity: .35; }
 .tk-ghost.kind { border-color: var(--c); box-shadow: 0 4px 14px rgba(0,0,0,.4); font-weight: 600; }
 /* 대본에 놓을 자리 */
