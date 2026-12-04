@@ -1,0 +1,131 @@
+"use strict";
+/* 배역 맞추기: 대사 순서대로 한 줄씩 들으며 답한다.
+   - 기계가 나눈 화자(목소리 묶음)를 처음 들으면 "누구인가요?" → 이름 적기 / 이미 정한 인물 / 단역
+   - 그 뒤 같은 묶음 줄은 "기훈인가요?" → 예(Enter) / 아니요(N) / 숫자키로 바로 다른 인물
+   답한 줄은 s.ok, 묶음 → 인물은 S.project.wiz, 인물 순서(숫자키 1, 2…)는 S.project.order, 단역 묶음은 S.project.minor */
+const WZ = { k: -1, ask: false, n: 0 };
+const wzMap = () => (S.project.wiz ??= {});
+const wzOn = () => !$("wiz").hidden;
+
+function wizStart() {
+  if (!segs().some((s) => !s.kind)) return toast("대사 줄이 없어요");
+  S.project.order ??= [];
+  WZ.n = 0;
+  $("wiz").hidden = false;
+  wizShow();
+}
+
+function wizStop() {
+  $("wiz").hidden = true;
+  video.pause();
+  // 다 옮겨져 빈 목소리 묶음은 지운다
+  const sp = S.project.speakers, o = S.project.order || [];
+  for (const id of Object.keys(wzMap())) if (id in sp && !o.includes(id) && id !== S.project.minor && !segs().some((s) => s.speaker === id)) { delete sp[id]; delete S.project.cast?.[id]; }
+  rerenderAll();
+}
+
+function wizShow() {
+  const k = segs().findIndex((s) => !s.kind && !s.ok);
+  if (k < 0) { wizStop(); return toast("모든 줄의 배역을 맞췄어요"); }
+  WZ.k = k;
+  const s = segs()[k], to = wzMap()[s.speaker], all = segs().filter((x) => !x.kind);
+  $("wizProg").textContent = `${all.filter((x) => x.ok).length + 1} / ${all.length}`;
+  $("wizLine").textContent = s.text;
+  WZ.ask = !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
+  $("wizQ").textContent = WZ.ask ? "처음 듣는 목소리예요. 누구인가요?" : `${spkName(to)}인가요?`;
+  wizRender();
+  playOnce(k);
+  document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function wizRender() {
+  $("wizYN").hidden = WZ.ask;
+  $("wizAsk").hidden = !WZ.ask;
+  const box = $("wizPick");
+  box.textContent = "";
+  (S.project.order || []).filter((id) => id in S.project.speakers).forEach((id, i) => {
+    const b = document.createElement("button");
+    b.className = "btn sm";
+    b.style.setProperty("--c", color(id));
+    b.innerHTML = `<kbd>${i < 9 ? i + 1 : ""}</kbd>`;
+    b.append(spkName(id));
+    b.onclick = () => wizAnswer(id);
+    box.append(b);
+  });
+  const m = document.createElement("button");
+  m.className = "btn sm ghost";
+  m.innerHTML = "<kbd>0</kbd>단역";
+  m.onclick = () => wizAnswer("minor");
+  box.append(m);
+  $("wizName").value = "";
+  if (WZ.ask) $("wizName").focus(); else document.activeElement?.blur();
+}
+
+// to: 인물 id | "minor" | { name } (새 인물)
+function wizAnswer(to) {
+  const s = segs()[WZ.k];
+  if (!s) return;
+  snap();
+  const sp = S.project.speakers, map = wzMap(), order = S.project.order;
+  const first = !(map[s.speaker] in sp);
+  if (to === "minor") {
+    if (!(S.project.minor in sp)) { S.project.minor = newSpeaker(); sp[S.project.minor] = "단역"; }
+    to = S.project.minor;
+  } else if (typeof to === "object") {
+    // 처음 듣는 묶음이면 그 묶음 자체가 이 인물이 된다 (색·성별 유지), 아니면 새 화자
+    const id = first && !order.includes(s.speaker) && s.speaker !== S.project.minor ? s.speaker : newSpeaker();
+    sp[id] = to.name;
+    order.push(id);
+    to = id;
+  }
+  if (first) map[s.speaker] = to;
+  s.speaker = to;
+  s.ok = 1;
+  delete s.unsure;
+  WZ.n++;
+  rerenderAll();
+  setDirty(true);
+  wizShow();
+}
+
+function wizNo() {
+  WZ.ask = true;
+  $("wizQ").textContent = "그럼 누구인가요?";
+  wizRender();
+}
+
+function wizBack() {
+  if (!WZ.n) return toast("이번에 답한 줄이 없어요");
+  WZ.n--;
+  undo();
+  wizShow();
+}
+
+$("btnWiz").onclick = wizStart;
+$("wizClose").onclick = wizStop;
+$("wizYes").onclick = () => wizAnswer(wzMap()[segs()[WZ.k].speaker]);
+$("wizNo").onclick = wizNo;
+$("wizAgain").onclick = () => playOnce(WZ.k);
+$("wizBack").onclick = wizBack;
+
+// 떠 있는 동안 키는 여기서 먼저 받는다 (뒤 화면의 숫자키·Enter 와 겹치지 않게)
+addEventListener("keydown", (e) => {
+  if (!wzOn() || document.querySelector(".modal:not([hidden])")) return;
+  const inp = e.target === $("wizName"), typed = inp && $("wizName").value.trim();
+  let f = null;
+  if (e.key === "Escape") f = wizStop;
+  else if (e.key === "Enter" && typed) f = () => wizAnswer({ name: typed });
+  else if (typed || (e.target.matches?.("input, textarea, [contenteditable]") && !inp)) return;  // 이름 적는 중
+  else if (e.key === "Enter" && !WZ.ask) f = $("wizYes").onclick;
+  else if (e.code === "KeyN" && !WZ.ask) f = wizNo;
+  else if (/^Digit[0-9]$/.test(e.code) || /^Numpad[0-9]$/.test(e.code)) {
+    const n = +e.code.slice(-1), id = (S.project.order || []).filter((x) => x in S.project.speakers)[n - 1];
+    if (!n) f = () => wizAnswer("minor");
+    else if (id) f = () => wizAnswer(id);
+  } else if (e.code === "Space") f = $("wizAgain").onclick;
+  else if (e.key === "ArrowLeft" || (e.key === "Backspace" && inp)) f = wizBack;
+  if (!f) return;
+  e.preventDefault();
+  e.stopPropagation();
+  f();
+}, true);

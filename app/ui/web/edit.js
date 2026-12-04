@@ -791,7 +791,9 @@ $("btnSpkAdd").onclick = () => {
 function spkIds() {
   const n = {};
   for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
-  return Object.keys(S.project.speakers).sort((a, b) => (n[b] || 0) - (n[a] || 0) || spkNum(a) - spkNum(b));
+  // 배역 맞추기로 정한 인물은 정한 순서대로 앞에 (숫자키가 안 바뀌게), 나머지는 대사 많은 순
+  const o = (S.project.order || []).filter((id) => id in S.project.speakers);
+  return [...o, ...Object.keys(S.project.speakers).filter((id) => !o.includes(id)).sort((a, b) => (n[b] || 0) - (n[a] || 0) || spkNum(a) - spkNum(b))];
 }
 
 // id 화자를 to 에게 합친다 (줄을 넘기고 id 는 지운다). to 가 없으면 줄 없는 화자 지우기
