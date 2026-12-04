@@ -3,10 +3,8 @@
    목록 보기는 대사만 빠르게 (화자 + 대사 한 줄). 카드는 한 번에 한 장, 완료(Enter)를 눌러야 줄에 들어간다.
    edit.js(draftAt · draftKind · guessEnd), scenes.js 의 것(SCENE_* · DIR_PRESET · stopBgm · isDocView)은 함수 안에서만 쓴다 (edit.js 다음에 불러온다) */
 const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 줄이면 -1)
-// 카드는 늘 대본의 그 줄 바로 아래에 열린다 (타임라인·트랙에서 넣거나 고쳐도). 카드 밖을 누르면: 쓴 게 있으면 넣고(완료), 없으면 닫는다
+// 카드는 늘 대본의 그 줄 바로 아래에 열린다 (타임라인·트랙에서 넣거나 고쳐도). 카드 밖을 누르면: 쓴 게 있으면 넣고(완료), 없으면 닫는다 (넣기로 막 만든 줄은 그대로 둔다)
 addEventListener("pointerdown", (e) => { if (CARD.el && !CARD.el.contains(e.target) && !e.target.closest?.(".popover")) CARD.out?.(); }, true);
-// 넣기로 막 만든 줄을 비워 둔 채 재생하면(Space 등) 그 줄은 없던 일로
-video.addEventListener("play", () => { if (CARD.fresh && !CARD.fresh.text.trim() && !CARD.el?.querySelector(".cd-main")?.value.trim()) closeCard(); });
 // 음악 끝(■)은 따로 넣지 않는다: 음악을 넣으면 끝도 같이 생기고 타임라인 막대 끝을 끌어 옮긴다 (맨 앞에 ■ 를 쳐서 넣을 수는 있다)
 const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["memo", "메모"]];
 const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
@@ -152,6 +150,7 @@ async function toolInsert(k, t, at, spk) {
   document.querySelector(`.line[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
   openCard(i);  // 대사든 장면이든 대본의 그 줄 아래 카드에 쓴다 (대사는 화자도 거기서)
   CARD.fresh = s;
+  CARD.freshSnap = S.undo.at(-1);
 }
 // 감정을 붙일 대사: 대본은 놓은 줄, 타임라인·트랙은 그 시간에 말하는 대사
 function dirTarget(e) {
@@ -205,16 +204,20 @@ function closeCard() {
   // 넣기로 막 만든 줄을 글 없이 닫으면 없던 일로 (만들 때 남긴 되돌리기도 뺀다)
   const f = CARD.fresh;
   CARD.fresh = null;
-  if (f && segs().includes(f)) {  // 완료 없이 닫으면 (Esc · 취소) 넣기 전으로
-    S.project = JSON.parse(S.undo.pop());  // 넣기 전으로 (같이 만든 음악 끝 ■ · 새 화자도 없어진다)
+  if (f && segs().includes(f)) {  // 완료 없이 닫으면 (Esc · 취소 · 다른 줄 열기) 넣기 전으로
+    if (S.undo.at(-1) === CARD.freshSnap) S.project = JSON.parse(S.undo.pop());  // 넣기 전으로 (같이 만든 새 화자도 없어진다)
+    else segs().splice(segs().indexOf(f), 1);  // 그 사이 다른 걸 고쳤으면 (박스 끌기 등) 그건 두고 이 줄만 뺀다
     renderUndo();
     rerenderAll();
+    toast("완료하지 않아서 넣은 줄을 뺐어요");
   }
 }
 // 줄들을 다시 그려도 카드는 제자리에 (새 줄은 그 시간의 앞뒤 사이, 고치는 줄은 그 줄 바로 아래)
 function placeCard() {
   if (!CARD.el) return;
   const box = $("lines");
+  if (CARD.fresh) CARD.i = segs().indexOf(CARD.fresh);  // 열어 둔 채 박스를 끌면 순서가 바뀔 수 있다 (없어졌으면 -1 → 닫기)
+  if (CARD.fresh && CARD.i < 0) return closeCard();
   if (CARD.i < 0) return box.insertBefore(CARD.el, box.querySelector(`.line[data-i="${Math.min(CARD.at, segs().length)}"]`));
   const row = box.querySelector(`.line[data-i="${CARD.i}"]`);
   if (row) row.after(CARD.el); else closeCard();
@@ -329,7 +332,7 @@ function openCard(i, t = 0, o = {}) {
     if (!seg || CARD.fresh !== seg) return;
     seg.text = v.text;
     if (!seg.kind) seg.speaker = v.speaker;
-    const row = document.querySelector(`#lines .line[data-i="${i}"]`), body = rowBody(i);
+    const k = segs().indexOf(seg), row = document.querySelector(`#lines .line[data-i="${k}"]`), body = rowBody(k);
     if (body) fillBody(body, seg);
     const ch = row?.querySelector(".chip");
     if (ch && !seg.kind) setChip(ch, seg.speaker);
@@ -413,7 +416,7 @@ function openCard(i, t = 0, o = {}) {
       }
       a2.splice(idx, 0, s);
     } else {
-      idx = CARD.i;
+      idx = CARD.fresh && CARD.fresh === seg ? segs().indexOf(seg) : CARD.i;
       s = segs()[idx];
       if (!s.kind && text !== s.text && s.asr === undefined) s.asr = s.text;  // 처음 인식된 글을 남겨 둔다 (다시 인식 때 구분)
       s.text = text;
@@ -453,7 +456,8 @@ function openCard(i, t = 0, o = {}) {
   CARD.i = i;
   CARD.t = isNew ? t : seg.start;
   CARD.at = at;
-  CARD.out = () => (v.kind === "stop" || v.text.trim() ? commit() : closeCard());
+  // 넣기로 막 만든 줄은 비어 있어도 밖을 누르거나 재생해도 그대로 (박스를 끌어 맞춘 뒤 쓸 수 있게). 빼기는 Esc · 취소
+  CARD.out = () => (v.kind === "stop" || v.text.trim() ? commit() : CARD.fresh === seg && seg ? null : closeCard());
   draw();
   placeCard();
   card.scrollIntoView({ block: "nearest" });

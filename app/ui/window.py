@@ -231,10 +231,46 @@ def _hide_windows():
     u.EnumWindows(each, None)
 
 
+class _WP(ctypes.Structure):  # WINDOWPLACEMENT
+    _fields_ = [("length", ctypes.c_uint), ("flags", ctypes.c_uint), ("showCmd", ctypes.c_uint),
+                ("minPos", ctypes.c_long * 2), ("maxPos", ctypes.c_long * 2), ("normal", ctypes.c_long * 4)]
+
+
+def _place_file():
+    return app_dir() / "window.json"
+
+
+def _save_placement():
+    """끌 때 창 위치·크기 (최대화면 최대화 전 크기도) 를 남긴다"""
+    try:
+        hwnd = _find_app_window()
+        wp = _WP(length=ctypes.sizeof(_WP))
+        if not hwnd or not ctypes.windll.user32.GetWindowPlacement(hwnd, ctypes.byref(wp)):
+            return
+        _place_file().write_text(json.dumps({"rect": list(wp.normal), "max": wp.showCmd == 3}), encoding="utf-8")
+    except Exception:
+        traceback.print_exc()
+
+
+def _restore_placement(hwnd):
+    """켤 때 지난번 위치·크기로. 화면 밖이면 Windows 가 보이는 곳으로 옮겨 준다 (모니터를 뺐을 때)"""
+    try:
+        d = json.loads(_place_file().read_text(encoding="utf-8"))
+        x0, y0, x1, y1 = (int(v) for v in d["rect"])
+        if x1 - x0 < 400 or y1 - y0 < 300:
+            return
+        wp = _WP(length=ctypes.sizeof(_WP), showCmd=3 if d.get("max") else 1)
+        wp.normal[:] = [x0, y0, x1, y1]
+        ctypes.windll.user32.SetWindowPlacement(hwnd, ctypes.byref(wp))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+
 def _quit():
     """남김없이 끝낸다: 자식(WebView2 등)을 먼저 끝까지 끄고 나간다.
     WebView2 가 뒤에 남으면 저장 폴더가 잠겨 다음 실행이 시작 화면에서 멈춘다.
     '닫는 중' 안내는 WebView2 안에 있어서, WebView2 는 맨 나중에 끄고 그 직전에 창을 숨긴다 (안내가 창과 함께 마지막에 사라지게)"""
+    _save_placement()
     kids = _child_pids()
     web = [p for p, exe in kids if exe.startswith("msedgewebview2")]
     for pid in [p for p, _ in kids if p not in web] + [None] + web:
@@ -996,6 +1032,7 @@ def _bind(window):
     window.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
     # 창 이벤트(shown 등) 안에서 창을 건드리면 화면 스레드와 서로 기다리다 멈춘다. 준비가 끝난 여기서 한다
     if hwnd := _find_app_window():
+        _restore_placement(hwnd)
         try:
             _style_title_bar(hwnd)
         except Exception:
