@@ -118,6 +118,7 @@ async function deleteProjects(paths) {
   if (open) {
     S.projectPath = null;
     setDirty(false);
+    S.project = null;  // 지운 작업이 홈의 '이어서 하기'에 남지 않게
     showView("home");
   }
   for (const p of paths) PJ.sel.delete(p);

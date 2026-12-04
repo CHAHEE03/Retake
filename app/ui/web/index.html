@@ -36,8 +36,7 @@
 <!-- 앱 이름과 아이콘은 Windows 제목 표시줄에 있으니 여기서는 작업 도구만 (대본 화면에서만 보임) -->
 <header class="topbar" id="topbar" hidden>
   <nav class="actions">
-    <button class="btn ghost" id="btnHome"><svg class="ico"><use href="#i-home"/></svg>홈</button>
-    <button class="ib" id="btnSettings" title="설정 (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
+    <button class="btn ghost" id="btnHome" title="홈 (작업은 열린 채로 두고 홈 화면만 봐요)"><svg class="ico"><use href="#i-home"/></svg>홈</button>
     <nav class="mbar" id="mbar"><button data-m="file">파일</button><button data-m="edit">편집</button><button data-m="play">재생</button><button data-m="help">도움말</button></nav>
   </nav>
   <div class="doc" id="docTitle"></div>
@@ -405,12 +404,12 @@
 
 <div class="modal" id="closeDlg" hidden>
   <section class="close-card" role="dialog" aria-labelledby="closeTitle">
-    <h2 id="closeTitle">저장하고 닫을까요?</h2>
-    <p>저장하지 않은 변경 내용이 있어요.</p>
+    <h2 id="closeTitle">변경 내용을 저장할까요?</h2>
+    <p>저장하지 않으면 마지막 저장 뒤에 고친 내용이 사라져요.</p>
     <div class="close-btns">
       <button class="btn ghost" id="closeCancel">취소</button>
       <button class="btn" id="closeDiscard">저장 안 함</button>
-      <button class="btn primary" id="closeSave">저장하고 닫기</button>
+      <button class="btn primary" id="closeSave">저장</button>
     </div>
   </section>
 </div>

@@ -39,7 +39,7 @@ function showPrefsPage(p) {
 $("setNav").onclick = (e) => { const p = e.target.closest("button")?.dataset.p; if (p) showPrefsPage(p); };
 $("setClose").onclick = closeSettings;
 $("setDlg").onclick = (e) => { if (e.target === $("setDlg")) closeSettings(); };
-$("btnSettings").onclick = $("homeSettings").onclick = () => openSettings();
+$("homeSettings").onclick = () => openSettings();  // 대본 화면에선 편집 → 설정… (Ctrl+,)
 for (const el of $("setDlg").querySelectorAll("[data-key]")) {
   if (el.tagName === "SELECT") el.onchange = () => saveSetting(el.dataset.key, el.value);
   else if (el.tagName === "TEXTAREA") { el.onchange = () => saveSetting(el.dataset.key, el.value.trim()); el.onkeydown = (e) => e.stopPropagation(); }

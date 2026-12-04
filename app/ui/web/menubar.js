@@ -32,7 +32,6 @@ function menuItems(name) {
     { label: `빠른 내보내기 (${EXP_NAME[SET.exportKind] || "인쇄용"})`, key: "Ctrl+E", fn: quickExport, disabled: np },
     { label: "내보내기…", key: "Ctrl+Shift+E", fn: openExport, disabled: np },
     "hr",
-    { label: "설정…", key: "Ctrl+,", fn: () => openSettings() },
     { label: "홈으로", fn: () => $("btnHome").click(), disabled: np },
   ];
   if (name === "edit") return [
@@ -47,6 +46,8 @@ function menuItems(name) {
     { label: S.sel.size ? `다시 인식 (고른 ${S.sel.size}줄)` : "다시 인식…", fn: redoStart, disabled: np },
     { label: "배역 나누기…", fn: openCast, disabled: np },
     { label: "장면 자동 캡처", fn: () => $("btnAutoShot").click(), disabled: np },
+    "hr",
+    { label: "설정…", key: "Ctrl+,", fn: () => openSettings() },
   ];
   if (name === "play") return [
     { label: "재생 / 멈춤", key: "Space", fn: togglePlay, disabled: np },

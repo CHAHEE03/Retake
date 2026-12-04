@@ -71,7 +71,7 @@ function setChip(el, id) {
   el.dataset.spk = id;
 }
 
-// 자동 저장은 하지 않는다: 저장은 Ctrl+S, 나가거나 닫을 때 askSave 가 묻는다
+// 자동 저장은 하지 않는다: 저장은 Ctrl+S, 작업이 닫힐 때(닫기 · 다른 작업 · 새로 만들기) askSave 가 묻는다
 // 대신 강제 종료·오류 대비 복구 사본만 따로 (원본 작업 파일은 그대로): 고친 게 있으면 2분 30초마다 + 큰 작업 끝난 뒤 (withProgress)
 const recKey = () => S.projectPath || "media:" + (S.project?.media_path || "");
 function recoverNow() { if (S.project && S.dirty && SET.recover !== "off") api.recover_put(recKey(), S.project); }
@@ -103,11 +103,11 @@ function renderTitle() {
   }
 }
 
-// 저장 안 한 변경이 있으면 저장하고 / 저장 안 함 / 취소 를 묻는다. 넘어가도 되면 true
-function askSave(go = "넘어가기") {
-  if (!S.dirty) return Promise.resolve(true);
-  $("closeTitle").textContent = go === "닫기" ? "저장하고 닫을까요?" : "저장하고 넘어갈까요?";
-  $("closeSave").textContent = `저장하고 ${go}`;
+// 지금 작업이 닫힐 때만 (닫기 · 다른 작업 열기 · 새로 만들기) 묻는다. 홈 화면은 작업을 열어 둔 채라 묻지 않는다.
+// Windows 표준: 저장 / 저장 안 함 / 취소. 넘어가도 되면 true
+function askSave() {
+  if (!S.dirty || !S.project) return Promise.resolve(true);
+  $("closeTitle").textContent = `"${docName()}"의 변경 내용을 저장할까요?`;
   $("closeDlg").hidden = false;
   $("closeSave").focus();
   return new Promise((res) => {
@@ -185,6 +185,17 @@ async function loadRecent() {
     $("resumeMeta").textContent = `${ago(top.updated)} · 대사 ${top.lines}줄 · 화자 ${top.speakers}명`;
     $("resumeBtn").onclick = () => openProjectPath(top.path);
   }
+  if (S.project) {  // 홈에 와도 작업은 열린 채: 그 작업으로 돌아가기 (저장 안 했으면 알린다)
+    $("resume").hidden = false;
+    $("first").hidden = $("steps").hidden = true;
+    const th = thumbEl(top?.path === S.projectPath ? top : {}, "resume-thumb");
+    $("resumeThumb").replaceWith(th);
+    th.id = "resumeThumb";
+    $("resumeName").textContent = docName();
+    $("resumeMeta").textContent = `${S.dirty ? "저장 안 됨 · " : "열려 있음 · "}대사 ${segs().filter((x) => !x.kind).length}줄 · 화자 ${Object.keys(S.project.speakers).length}명`;
+    $("resumeMeta").classList.toggle("unsaved", S.dirty);
+    $("resumeBtn").onclick = () => showView("editor");
+  } else $("resumeMeta").classList.remove("unsaved");
   for (const r of items) {
     const card = document.createElement("div");
     card.className = "card" + (r.exists ? "" : " missing");
@@ -238,6 +249,7 @@ window.onProgress = (stage, f) => {
 
 $("btnConvert").onclick = async () => {
   if (!S.file) return;
+  if (!(await askSave())) return;  // 지금 작업이 닫힌다
   closeNew();
   $("pcFile").textContent = baseName(S.file);
   onProgress("준비 중", 0);
@@ -279,11 +291,10 @@ window.onDropFiles = (paths) => {
 };
 
 /* ── 작업 열기 / 저장 / 내보내기 ── */
-$("btnHome").onclick = async () => {
-  if (await askSave()) showView("home");
-};
+$("btnHome").onclick = () => showView("home");
 
 async function openProjectPath(path) {
+  if (S.project && path === S.projectPath) return showView("editor");  // 열려 있는 작업이면 그대로 돌아간다 (고친 내용 유지)
   const r = await api.load_project(path);
   if (r.error) return toast(r.error, true);
   if (!(await askSave())) return;
@@ -1208,7 +1219,7 @@ $("setupRetry").onclick = runSetup;
 // 창을 닫을 때 (window.py close_flow): 자식 프로세스까지 다 끌 때까지 보여 준다
 // 닫을 때 저장 안 한 변경이 있으면 (window.py close_flow 가 부른다)
 async function askClose() {
-  if (!(await askSave("닫기"))) return;
+  if (!(await askSave())) return;
   showClosing();
   api.close_now();
 }
