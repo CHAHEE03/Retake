@@ -662,6 +662,19 @@ function renderSpeakers() {
   box.textContent = "";
   const ids = spkIds();
   syncSpkNames(ids);
+  // 내 배역만 강조: 다른 화자 대사를 흐리게 (연습용, 작업 파일에 남지 않는다)
+  const hasMe = (S.project.me || []).length > 0;
+  if (!hasMe) S.meOnly = false;
+  $("lines").classList.toggle("me-only", !!S.meOnly);
+  const mo = document.createElement("label");
+  mo.className = "me-only-row" + (hasMe ? "" : " off");
+  mo.title = hasMe ? "내 배역 대사만 또렷하게, 나머지는 흐리게" : "화자 앞 ☆ 을 눌러 내 배역부터 정해요";
+  mo.innerHTML = `<input type="checkbox"> <span>★ 내 배역만 강조</span>`;
+  const cb = mo.querySelector("input");
+  cb.checked = !!S.meOnly;
+  cb.disabled = !hasMe;
+  cb.onchange = () => { S.meOnly = cb.checked; $("lines").classList.toggle("me-only", S.meOnly); };
+  box.append(mo);
   for (const id of ids) {
     const n = segs().filter((s) => !s.kind && s.speaker === id).length;
     const c = castOf(id);
@@ -726,6 +739,7 @@ function renderSpeakers() {
   }
   renderStatus();
   renderTracks();
+  renderToolSpk();
 }
 
 function renderScrubSegs() {
@@ -880,7 +894,7 @@ function openSpkMenu(i, anchor) {
 
 document.addEventListener("click", (e) => {
   // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
-  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #btnSpkMore, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
+  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #bulkSpk, #mbar")) $("spkMenu").hidden = true;
 });
 
 /* ── 재생 ── */

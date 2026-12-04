@@ -1094,7 +1094,6 @@ function mapClusters(old, labels) {
   console.assert(m[1] === "A" && m[0] === "B" && m[2] === undefined, "mapClusters", m);
 }
 
-$("btnSpkMore").onclick = () => S.project && spkAdd();
 
 // 고친 글은 그대로 두고, 목소리로 화자만 다시 나눈다 (Ctrl+Z로 되돌리기)
 

@@ -43,12 +43,77 @@ $("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
   b.querySelector(".ds").textContent = ds;
   return b;
 }));
+// 누가 말하나요: 화자 칩 (누르면 재생 위치에 그 화자 대사, 끌면 그 자리에) · 새 화자 · 줄 없는 화자 지우기
+let toolSpkMore = false;
+function renderToolSpk() {
+  const box = $("toolSpk");
+  if (!box || !S.project) return;
+  box.textContent = "";
+  const ids = spkIds(), n = {};
+  for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
+  const chip = (cls, text, title) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tool-chip " + cls;
+    b.textContent = text;
+    b.title = title;
+    box.append(b);
+    return b;
+  };
+  ids.forEach((id, k) => {
+    if (!toolSpkMore && k >= 9) return;
+    const b = chip("spk" + (isMe(id) ? " me" : ""), "", `${spkName(id)}의 대사 · 누르면 재생 위치에, 끌어 놓으면 그 자리에`);
+    b.dataset.k = "";
+    b.dataset.spk = id;
+    b.style.setProperty("--c", color(id));
+    b.innerHTML = `<i></i><b></b><span></span><em></em>`;
+    b.querySelector("b").textContent = k < 9 ? k + 1 : "·";
+    b.querySelector("span").textContent = spkName(id);
+    b.querySelector("em").textContent = n[id] || 0;
+  });
+  if (ids.length > 9) chip("more", toolSpkMore ? "접기" : `+ ${ids.length - 9}명 더`, "").onclick = () => { toolSpkMore = !toolSpkMore; renderToolSpk(); };
+  chip("add", "+ 새 화자", "새 화자 하나 더 만들기 · 이 칩을 끌어 대사에 쓰면 돼요").onclick = spkAdd;
+  const empty = ids.filter((id) => !n[id]);
+  if (empty.length) chip("add", `줄 없는 화자 지우기 (${empty.length})`, empty.map(spkName).join(", ")).onclick = () => {
+    snap();
+    for (const id of empty) { delete S.project.speakers[id]; delete S.project.cast?.[id]; }
+    if (S.project.me) S.project.me = S.project.me.filter((x) => !empty.includes(x));
+    setDirty(true);
+    rerenderAll();
+    toast(`${empty.length}명 지웠어요 · Ctrl+Z로 되돌리기`);
+  };
+}
+// 자주 넣는 것: 소리(그 화자 대사 "(기침)") · 효과(그 글의 효과 줄) · 감정(대사에 붙인다)
+let quickTab = "sound";
+function renderQuick() {
+  const box = $("toolQuick");
+  box.textContent = "";
+  $("quickTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.q === quickTab));
+  const add = (k, label, data, title) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tool-chip q";
+    b.style.setProperty("--c", KIND_LOOK[k][0]);
+    b.dataset.k = k;
+    Object.assign(b.dataset, data);
+    b.textContent = label;
+    b.title = title;
+    box.append(b);
+  };
+  if (quickTab === "sound") for (const x of SOUND_LINES) add("", `(${x})`, { text: `(${x})` }, "사람 소리 대사 · 끌어 놓은 화자 트랙이나 앞 대사의 화자로");
+  if (quickTab === "effect") for (const [, list] of EFFECT_GROUPS) for (const x of list) add("effect", x, { text: x }, "효과 줄 · 누르면 재생 위치에, 끌어 놓으면 그 자리에");
+  if (quickTab === "dir") for (const [, list] of DIR_GROUPS) for (const x of list.slice(0, DIR_SHOW)) add("dir", `(${x})`, { dir: x }, (DIR_TIP[x] ? DIR_TIP[x] + " · " : "") + "대사에 놓으면 붙어요 · 누르면 지금 대사에");
+}
+$("quickTabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { quickTab = b.dataset.q; renderQuick(); } };
+addEventListener("DOMContentLoaded", renderQuick);  // 목록(scenes.js)이 뒤에 읽힌다
 let toolDrag = null;
-$("toolAdd").addEventListener("pointerdown", (e) => {
-  const b = e.button === 0 && e.target.closest(".tool-add");
+// 칩은 값을 싣는다: data-spk (그 화자 대사) · data-text (그 글로 바로) · data-dir (그 감정을 붙인다)
+$("tools").addEventListener("pointerdown", (e) => {
+  const b = e.button === 0 && e.target.closest(".tool-add, .tool-chip[data-k]");
   if (!b || !S.project) return;
   e.preventDefault();
-  toolDrag = { k: b.dataset.k, label: `${KIND_LOOK[b.dataset.k][1]} ${CARD_TITLE[b.dataset.k]}`, x0: e.clientX, y0: e.clientY, moved: false, drop: null };
+  const { k, spk, text, dir } = b.dataset;
+  toolDrag = { k, spk, text, dir, label: spk ? `“ ${spkName(spk)}` : text || (dir ? `(${dir})` : `${KIND_LOOK[k][1]} ${CARD_TITLE[k]}`), x0: e.clientX, y0: e.clientY, moved: false, drop: null };
 });
 addEventListener("pointermove", (e) => {
   const d = toolDrag;
@@ -89,16 +154,23 @@ addEventListener("pointerup", (e) => {
     const i = d.moved ? p?.i ?? -1 : a[S.active] && !a[S.active].kind ? S.active : a.findIndex((s) => !s.kind && s.end >= t);
     if (i < 0) return toast("대사 위에 놓아 주세요");
     setActive(i);
-    return dirPick(i);
+    if (!d.dir) return dirPick(i);
+    const seg = a[i], v = toggleDir(seg.dir, d.dir);
+    snap();
+    if (v) seg.dir = v; else delete seg.dir;
+    setDirty(true);
+    rerenderAll();
+    if (typeof wizRefresh === "function") wizRefresh();
+    return toast(dirParts(v).includes(d.dir) ? `(${d.dir}) 붙였어요 · 다시 놓으면 빠져요` : `(${d.dir}) 뺐어요`);
   }
-  if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t)); }
+  if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t), d.spk, d.text); }
   if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
-  toolInsert(d.k, p.t, p.at, p.spk);
+  toolInsert(d.k, p.t, p.at, d.spk || p.spk, d.text);
 });
 // 놓자마자 그 자리에 줄을 만든다 (타임라인·트랙에 바로 보인다). 글은 이어서 열리는 칸에 쓰고, 안 쓰고 닫으면 지운다.
 // 음악은 먼저 파일을 고르게 하고, 고르면 파일 이름이 제목이 된다
-// spk: 대사의 화자 (화자 트랙에 놓았을 때. "new" 면 새 화자)
-async function toolInsert(k, t, at, spk) {
+// spk: 대사의 화자 (화자 칩이나 화자 트랙. "new" 면 새 화자) · text: 이 글로 바로 넣는다 (자주 넣는 것)
+async function toolInsert(k, t, at, spk, text) {
   closeCard();
   let bgm = "";
   if (k === "music") {
@@ -117,6 +189,7 @@ async function toolInsert(k, t, at, spk) {
     s = { id, start: t, end: +guessEnd(t, limit).toFixed(2), speaker: spk || prev?.speaker || nx?.speaker || spkIds()[0] || "SPEAKER_0", text: "", asr: "", fix: { start: true } };
     S.project.speakers[s.speaker] ??= "화자1";
   }
+  if (text) s.text = text;
   a.splice(at, 0, s);
   if (k === "music") {  // 음악 구간: 끝(■)도 같이. 다음 장면·음악 앞, 없으면 맨 끝
     const j = a.findIndex((x, n) => n > at && (x.kind === "scene" || x.kind === "music"));
@@ -128,7 +201,7 @@ async function toolInsert(k, t, at, spk) {
   setDirty(true);
   const i = segs().indexOf(s);
   if (kind) holdKind(i);  // 넣은 줄이 지금 줄이 되게 (Delete 가 옆 대사를 지우지 않게)
-  if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${CARD_TITLE[k]}을(를) 넣었어요 · Ctrl+Z 되돌리기`); }
+  if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${text ? text + " " : CARD_TITLE[k] + "을(를) "}넣었어요 · Ctrl+Z 되돌리기`); }
   if (!kind) setActive(i);
   document.querySelector(`.line[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
   openCard(i);  // 대사든 장면이든 대본의 그 줄 아래 카드에 쓴다 (대사는 화자도 거기서)
