@@ -1113,20 +1113,15 @@ kbd + kbd { margin-left: 2px; }
 /* 넣기 탭 기본: 설명이 붙은 카드 + 쓰는 칸이 열릴 자리 안내. 쓰는 칸이 열리면 카드는 낮은 알약으로 */
 .tools { gap: 10px; padding: 10px 12px; }
 .tool-items { display: flex; flex-wrap: wrap; gap: 6px; }  /* 넓으면 7개 한 줄, 좁으면 두 줄 — 줄마다 좌우 꽉 */
-#tools .tool-add { flex: 1 1 104px; }
-#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add { flex-basis: 88px; }
-.tool-add { grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; padding: 7px 8px 7px 7px; min-width: 0; }
-#tools .tool-add .ic { grid-row: span 2; width: 28px; height: 28px; }
+#tools .tool-add { flex: 1 1 88px; grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: auto; column-gap: 6px; padding: 4px 8px 4px 5px; min-width: 0; }  /* 기본·쓰는 중 같은 낮은 버튼, 7칸으로 좌우 꽉 */
+#tools .tool-add .ic { grid-row: auto; width: 22px; height: 22px; }
 #tools .tool-add .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#tools .tool-add .ds { display: block; }
-.tool-idle { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 6px; padding: 12px 16px; border: 1px dashed var(--line-2); border-radius: 10px; color: var(--muted); font-size: 12.5px; overflow: hidden; }
-.tool-idle b { color: var(--text-2); font-size: 13px; margin-bottom: 2px; }
-.tool-idle kbd { display: inline-block; min-width: 64px; margin-right: 8px; padding: 1px 6px; border-radius: 5px; background: var(--raise, #2a2a30); color: var(--text-2); font: 600 11px inherit; font-family: inherit; text-align: center; }
-.tool-idle span kbd + kbd, .tool-idle span > kbd:not(:first-child) { min-width: 0; margin: 0 2px; }
+/* 아무것도 안 쓸 때 오른쪽 아래 빈 곳에 넣는 법 */
+.tool-idle { margin-top: auto; align-self: flex-end; display: grid; grid-template-columns: auto auto; gap: 5px 8px; align-items: center; color: var(--muted); font-size: 12px; text-align: left; }
+.tool-idle b { grid-column: 1 / -1; color: var(--text-2); font-size: 12.5px; }
+.tool-idle kbd { justify-self: end; padding: 1px 7px; border-radius: 5px; background: var(--raise, #2a2a30); color: var(--text-2); font: 600 11px inherit; font-family: inherit; }
+.tool-idle i { font-style: normal; }
 #tools:has(> .card, > .dir-pop:not([hidden])) .tool-idle { display: none; }
-#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add { grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: auto; column-gap: 6px; padding: 4px 8px 4px 5px; }  /* 작아져도 7칸으로 좌우를 꽉 채운다 */
-#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add .ic { grid-row: auto; width: 22px; height: 22px; }
-#tools:has(> .card, > .dir-pop:not([hidden])) .tool-add .ds { display: none; }
 #spkNew { margin: 0; } #spkNew:hover { transform: none; box-shadow: none; }
 #spkList #spkNew { margin: 4px 0 8px; }
 .tool-add .ic { grid-row: auto; width: 24px; height: 24px; font-size: 13px; border-radius: 6px; }
