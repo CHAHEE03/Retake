@@ -320,6 +320,32 @@ function tlDraw() {
     }
   });
 
+  // 장면·효과·음악·메모: 넣기 탭과 같은 종류 색. 그 시간에 옅은 세로줄 + 아래쪽 표시 딱지,
+  // 장면은 다음 장면까지 · 음악은 다음 음악(또는 ■ 음악 끝)까지 아래쪽에 막대
+  const a = segs(), endT = tlDur(), tags = {};
+  g.font = "bold 10px 'Malgun Gothic', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  a.forEach((s, i) => {
+    if (!s.kind) return;
+    const k = s.kind === "music" && s.text.trim() === "■" ? "stop" : s.kind, [c, ic] = KIND_LOOK[k] || KIND_LOOK.memo;
+    const t1 = k === "scene" || k === "music" ? a.slice(i + 1).find((n) => n.kind === s.kind)?.start ?? endT : s.start;
+    if (t1 < TL.left || s.start > TL.left + TL.view) return;
+    const X0 = Math.round(x(s.start)), X1 = Math.round(x(t1));
+    g.fillStyle = c;
+    if (X1 > X0) { g.globalAlpha = 0.6; g.fillRect(X0, k === "scene" ? h - 4 : h - 9, X1 - X0, 3); }
+    g.globalAlpha = 0.45;
+    g.fillRect(X0, TL_RULER, 1, h - TL_RULER);
+    g.globalAlpha = 1;
+    const n = (tags[X0] = (tags[X0] || 0) + 1) - 1, ty = h - 26 - n * 16;  // 같은 자리 여럿이면 위로 쌓는다
+    g.beginPath();
+    g.roundRect(X0 + 1, ty, 14, 14, 3);
+    g.fill();
+    g.fillStyle = "#16161a";
+    g.fillText(ic, X0 + 8, ty + 7.5);
+  });
+  g.textAlign = "left";
+
   // 끄는 중: 붙은 자리 표시 + 시간
   const d = TL.drag;
   if (d && d.moved && (d.edge || d.body || d.seek)) {
