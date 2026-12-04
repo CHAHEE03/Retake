@@ -39,8 +39,6 @@ console.assert(toggleDir("", "한숨") === "한숨" && toggleDir("웃으며, 한
 /* ── 대본 보기 [목록 | 대본]: 같은 줄들을 인쇄용 모양으로 (CSS .p-script.doc). 고치기·단축키는 목록과 같다 ── */
 function setLinesView(v) {
   closeCard();
-  $("btnAddLine").textContent = v === "doc" ? "+ 추가" : "+ 대사";
-  $("btnAddLine").title = v === "doc" ? "재생 위치에 대사 · 장면 · 효과 · 음악 · 메모 넣기 (N)" : "재생 위치의 앞뒤 대사 사이에 대사 넣기 (N)";
   clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
   $("viewSeg").closest(".panel").classList.toggle("doc", v === "doc");
   for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);

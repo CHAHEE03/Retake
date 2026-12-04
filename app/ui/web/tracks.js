@@ -9,7 +9,9 @@
 const TK = { on: false, open: false, drag: null };
 // 단역: 대사가 가장 많은 화자의 30% 이하 (적어도 2줄 이하는 단역). diarize.suggest 와 같은 기준
 const tkMinorMax = () => { const c = {}; for (const s of segs()) if (!s.kind) c[s.speaker] = (c[s.speaker] || 0) + 1; return Math.max(2, Math.max(0, ...Object.values(c)) * 0.3); };
-try { TK.on = localStorage.getItem("tkOn") === "1"; } catch {}
+// 아래 칸 탭: cast 배역 · tracks 화자 트랙 · tools 도구
+try { TK.view = localStorage.getItem("tkView") || (localStorage.getItem("tkOn") === "1" ? "tracks" : "cast"); } catch { TK.view = "cast"; }
+TK.on = TK.view === "tracks";
 
 const tkLines = (id) => segs().filter((s) => !s.kind && s.speaker === id);
 
@@ -31,8 +33,9 @@ function tkRows() {
 function renderTracks() {
   $("pSpk").classList.toggle("tk", TK.on);
   $("tl").classList.toggle("tk", TK.on);
-  for (const b of $("spkTabs").children) b.classList.toggle("on", (b.dataset.v === "tracks") === TK.on);
-  $("spkList").hidden = TK.on;
+  for (const b of $("spkTabs").children) b.classList.toggle("on", b.dataset.v === TK.view);
+  $("spkList").hidden = TK.view !== "cast";
+  $("tools").hidden = TK.view !== "tools";
   $("tracks").hidden = !TK.on;
   if (!TK.on || !S.project) return;
   const nq = segs().filter((s) => s.unsure && !s.kind).length;
@@ -386,8 +389,9 @@ function nextUnsure() {
 $("spkTabs").onclick = (e) => {
   const v = e.target.dataset?.v;
   if (!v) return;
+  TK.view = v;
   TK.on = v === "tracks";
-  try { localStorage.setItem("tkOn", TK.on ? "1" : "0"); } catch {}
+  try { localStorage.setItem("tkView", v); } catch {}
   renderTracks();
 };
 $("tkGrip").addEventListener("pointerdown", (e) => {

@@ -196,7 +196,6 @@ function toggleReturn() {
 $("btnReturn").onclick = toggleReturn;
 $("btnReturn").classList.toggle("on", !!S.returnOn);
 $("btnCaption").classList.toggle("on", captionOn);
-$("btnAddLine").onclick = () => addLineHere();  // card.js 에 있다
 function updateCaption(t) {
   const s = segs()[S.active];
   const show = captionOn && s && !s.kind && s.text && t >= s.start - 0.05 && t <= s.end + 0.3;
@@ -378,6 +377,8 @@ function redoEnd() {
   $("redoHint").hidden = true;
 }
 $("redoCancel").onclick = () => { redoEnd(); clearSel(); };
+$("toolRedo").onclick = redoStart;
+$("toolShot").onclick = () => $("btnAutoShot").click();
 $("redoGo").onclick = () => $("bulkRedo").click();
 // 고르기 모드에선 대본 줄을 누르면 재생 대신 고르기
 $("lines").addEventListener("click", (e) => {

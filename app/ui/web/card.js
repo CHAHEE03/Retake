@@ -4,10 +4,11 @@
    edit.js(draftAt · draftKind · guessEnd), scenes.js 의 것(SCENE_* · DIR_PRESET · stopBgm · isDocView)은 함수 안에서만 쓴다 (edit.js 다음에 불러온다) */
 const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 줄이면 -1)
 const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["stop", "■ 음악 끝"], ["memo", "메모"]];
-const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모" };
+const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
 const CARD_TITLE = { "": "대사", scene: "장면", effect: "효과", music: "음악", stop: "음악 끝", memo: "메모" };
 
-function addLineHere() {
+// kind: 도구 탭에서 누른 종류 (N 키 등에서 오면 이벤트라 무시하고 대사)
+function addLineHere(kind) {
   if (!S.project) return;
   video.pause();
   const t = +video.currentTime.toFixed(2);
@@ -20,8 +21,59 @@ function addLineHere() {
     CARD.el.scrollIntoView({ block: "nearest" });
     return CARD.el.querySelector(".cd-main")?.focus();
   }
-  openCard(-1, t);
+  openCard(-1, t, { kind: typeof kind === "string" ? kind : "" });
 }
+/* ── 도구 탭 "넣기": 종류를 타임라인·화자 트랙·대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 ── */
+$("toolAdd").append(...CARD_KINDS.map(([k, label]) => {
+  const b = document.createElement("button");
+  b.className = "btn sm tool-add";
+  b.dataset.k = k;
+  b.textContent = label;
+  return b;
+}));
+let toolDrag = null;
+$("toolAdd").addEventListener("pointerdown", (e) => {
+  const b = e.button === 0 && e.target.closest(".tool-add");
+  if (!b || !S.project) return;
+  e.preventDefault();
+  toolDrag = { k: b.dataset.k, label: b.textContent, x0: e.clientX, y0: e.clientY, moved: false };
+});
+addEventListener("pointermove", (e) => {
+  const d = toolDrag;
+  if (!d || (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6)) return;
+  d.moved = true;
+  const gh = $("tkGhost");
+  gh.textContent = d.label;
+  gh.hidden = false;
+  gh.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 10}px)`;
+  document.body.style.cursor = toolDropAt(e) ? "copy" : "no-drop";
+});
+addEventListener("pointerup", (e) => {
+  const d = toolDrag;
+  if (!d) return;
+  toolDrag = null;
+  $("tkGhost").hidden = true;
+  document.body.style.cursor = "";
+  if (!d.moved) return addLineHere(d.k);
+  const p = toolDropAt(e);
+  if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
+  video.pause();
+  openCard(-1, p.t, { kind: d.k, at: p.at });
+});
+// 놓을 자리: 타임라인·화자 트랙이면 그 시간, 대본이면 놓은 줄의 위쪽 반은 앞에 · 아래쪽 반은 뒤에
+function toolDropAt(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY), a = segs();
+  if (el === tlCv || el?.closest("#tracks canvas")) {
+    const t = +Math.min(Math.max(tlTime(e), 0), video.duration || Infinity).toFixed(2);
+    return { t, at: draftAt(t) };
+  }
+  const row = el?.closest("#lines .line:not(.draft)");
+  if (!row) return el?.closest("#lines") ? { t: a.at(-1)?.end ?? 0, at: a.length } : null;
+  const j = +row.dataset.i, r = row.getBoundingClientRect();
+  if (e.clientY > r.top + r.height / 2) return { t: a[j].end, at: j + 1 };
+  return { t: Math.min(a[j].start, a[j - 1]?.end ?? a[j].start), at: j };
+}
+
 // 줄의 "고치기": 같은 줄을 다시 누르면 닫는다
 function editLine(i) {
   if (CARD.el && CARD.i === i) return closeCard();
@@ -42,15 +94,16 @@ function placeCard() {
   if (row) row.after(CARD.el); else closeCard();
 }
 
-function openCard(i, t = 0) {
+// o: 새 줄일 때 { kind: 종류, at: 넣을 자리 (없으면 시간 순서대로) }
+function openCard(i, t = 0, o = {}) {
   closeCard();
   const isNew = i < 0, a = segs(), seg = a[i], doc = isDocView();
-  const at = isNew ? draftAt(t) : i;
+  const at = isNew ? o.at ?? draftAt(t) : i;
   const prev = a.slice(0, at).findLast((s) => !s.kind), next = a.slice(isNew ? at : at + 1).find((s) => !s.kind);
   const ids = Object.keys(S.project.speakers).sort((x, y) => spkNum(x) - spkNum(y));
   // 고치는 값들. 완료를 눌러야 줄에 들어간다
   const v = isNew
-    ? { kind: "", text: "", speaker: prev?.speaker || next?.speaker || ids[0] || "SPEAKER_0", dir: "", when: "", mood: [], desc: "", bgm: "" }
+    ? { kind: o.kind || "", text: "", speaker: prev?.speaker || next?.speaker || ids[0] || "SPEAKER_0", dir: "", when: "", mood: [], desc: "", bgm: "" }
     : { kind: seg.kind === "music" && seg.text.trim() === "■" ? "stop" : seg.kind || "", text: seg.text, speaker: seg.speaker, dir: seg.dir || "",
         when: seg.when || "", mood: [...(seg.mood || [])], desc: seg.desc || "", bgm: seg.bgm || "" };
   let moreMood = false;
@@ -77,7 +130,8 @@ function openCard(i, t = 0) {
       for (const [k, label] of CARD_KINDS) tabs.append(chip(label, v.kind === k, () => { v.kind = k; }));
       head.append(tabs);
     } else if (doc) head.append(mk("span", "cd-title", CARD_TITLE[v.kind] + " 고치기"));
-    if (!doc) head.append(speakerSel());
+    if (!doc && !v.kind) head.append(speakerSel());
+    else if (!doc) head.append(mk("span", "cd-title", CARD_TITLE[v.kind]));
     if (!doc) head.append(mainInput());
     head.append(mk("span", "grow"), btn("×", closeCard, "cd-x"));
     card.append(head);
@@ -137,7 +191,7 @@ function openCard(i, t = 0) {
   function mainInput() {
     const inp = mk("input", "cd-main");
     inp.spellcheck = false;
-    inp.placeholder = (doc ? CARD_HINT[v.kind] : "대사 입력…") + " · Enter";
+    inp.placeholder = (doc || v.kind ? CARD_HINT[v.kind] : "대사 입력…") + " · Enter";
     inp.value = v.text;
     inp.oninput = (e) => {
       v.text = inp.value;
