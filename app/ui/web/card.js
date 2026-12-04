@@ -228,6 +228,7 @@ function openCard(i, t = 0) {
     renderScrubSegs();
     setActive(idx, isNew);
     setDirty(true);
+    if (isNew && !kind && wzOn()) return wizShow(idx);  // 배역 맞추기 중이면 넣은 줄이 누구인지 바로 묻는다
     if (isNew && !kind) toast(`${fmt(CARD.t)}에 대사를 넣었어요 · 끝 시간은 타임라인에서 맞출 수 있어요`);
   }
 

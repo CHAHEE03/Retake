@@ -333,7 +333,7 @@ function renderLines() {
   let n = 0, prev = null;  // prev: 바로 앞 대사의 화자 (대본 보기에서 이어지는 줄은 이름을 안 쓴다)
   segs().forEach((seg, i) => {
     const row = document.createElement("div");
-    row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isEdited(seg) ? " edited" : "");
+    row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isEdited(seg) ? " edited" : "") + (seg.ok ? " ok" : "");  // ok: 배역 맞추기에서 확인한 줄
     row.dataset.i = i;
     const idx = document.createElement("span");
     idx.className = "idx";

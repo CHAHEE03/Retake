@@ -26,8 +26,9 @@ function wizStop() {
   rerenderAll();
 }
 
-function wizShow() {
-  const k = segs().findIndex((s) => !s.kind && !s.ok);
+// t: 이 줄을 묻는다 (방금 넣은 줄). 없으면 아직 안 답한 첫 줄
+function wizShow(t) {
+  const k = t ?? segs().findIndex((s) => !s.kind && !s.ok);
   if (k < 0) { wizStop(); return toast("모든 줄의 배역을 맞췄어요"); }
   WZ.k = k;
   const s = segs()[k], to = wzMap()[s.speaker], all = segs().filter((x) => !x.kind);
@@ -48,8 +49,8 @@ function wizShow() {
     li.append(c, t);
     ctx.append(li);
   }
-  WZ.ask = !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
-  $("wizQ").textContent = WZ.ask ? "처음 듣는 목소리예요. 누구인가요?" : `${spkName(to)}인가요?`;
+  WZ.ask = t != null || !(to in S.project.speakers);  // 처음 듣는 목소리면 바로 "누구인가요?"
+  $("wizQ").textContent = t != null ? "넣은 대사예요. 누구인가요?" : WZ.ask ? "처음 듣는 목소리예요. 누구인가요?" : `${spkName(to)}인가요?`;
   wizRender();
   playOnce(k);
   document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
