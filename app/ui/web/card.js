@@ -76,12 +76,41 @@ addEventListener("pointerup", (e) => {
   $("tkGhost").hidden = true;
   $("tkGhost").classList.remove("kind");
   document.body.style.cursor = "";
-  if (!d.moved) return addLineHere(d.k);
+  video.pause();
+  if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t)); }
   const p = toolDropAt(e);
   if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
-  video.pause();
-  openCard(-1, p.t, { kind: d.k, at: p.at });
+  toolInsert(d.k, p.t, p.at);
 });
+// 놓자마자 그 자리에 줄을 만든다 (타임라인·트랙에 바로 보인다). 글은 이어서 열리는 칸에 쓰고, 안 쓰고 닫으면 지운다.
+// 음악은 먼저 파일을 고르게 하고, 고르면 파일 이름이 제목이 된다
+async function toolInsert(k, t, at) {
+  closeCard();
+  let bgm = "";
+  if (k === "music") {
+    const r = await api.pick_audio();
+    if (r?.error) toast(r.error, true); else if (r?.path) bgm = r.path;
+  }
+  snap();
+  const a = segs(), id = Math.max(-1, ...a.map((x) => x.id)) + 1, kind = k === "stop" ? "music" : k;
+  at = Math.min(at, a.length);
+  let s;
+  if (kind) s = { id, kind, start: t, end: t, text: k === "stop" ? "■" : baseName(bgm).replace(/\.[^.]+$/, ""), ...(bgm ? { bgm } : {}) };
+  else {
+    const prev = a.slice(0, at).findLast((x) => !x.kind), nx = a.slice(at).find((x) => !x.kind);
+    const limit = Math.min(nx ? nx.start - 0.05 : Infinity, video.duration || Infinity);
+    s = { id, start: t, end: +guessEnd(t, limit).toFixed(2), speaker: prev?.speaker || nx?.speaker || spkIds()[0] || "SPEAKER_0", text: "", asr: "", fix: { start: true } };
+    S.project.speakers[s.speaker] ??= "화자1";
+  }
+  a.splice(at, 0, s);
+  sortSegs();
+  rerenderAll();
+  setDirty(true);
+  const i = segs().indexOf(s);
+  if (s.text) { setActive(i); return toast(`${CARD_TITLE[k]}을(를) 넣었어요 · 눌러서 고치기 · Ctrl+Z 되돌리기`); }
+  openCard(i);
+  CARD.fresh = s;
+}
 // 놓을 자리: 타임라인·화자 트랙이면 그 시간, 대본이면 놓은 줄의 위쪽 반은 앞에 · 아래쪽 반은 뒤에
 function toolDropAt(e) {
   const el = document.elementFromPoint(e.clientX, e.clientY), a = segs();
@@ -109,6 +138,15 @@ function closeCard() {
   CARD.el?.remove();
   CARD.el = null;
   CARD.i = -1;
+  // 넣기로 막 만든 줄을 글 없이 닫으면 없던 일로 (만들 때 남긴 되돌리기도 뺀다)
+  const f = CARD.fresh;
+  CARD.fresh = null;
+  if (f && !f.text.trim() && segs().includes(f)) {
+    S.project.segments = segs().filter((x) => x !== f);
+    S.undo.pop();
+    renderUndo();
+    rerenderAll();
+  }
 }
 // 줄들을 다시 그려도 카드는 제자리에 (새 줄은 그 시간의 앞뒤 사이, 고치는 줄은 그 줄 바로 아래)
 function placeCard() {
