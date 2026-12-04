@@ -6,6 +6,9 @@ const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 
 const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["stop", "■ 음악 끝"], ["memo", "메모"]];
 const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
 const CARD_TITLE = { "": "대사", scene: "장면", effect: "효과", music: "음악", stop: "음악 끝", memo: "메모" };
+// 종류마다 색 · 표시 글자 · 한 줄 설명 (넣기 탭 카드, 끌 때 표시, 타임라인 막대가 같이 쓴다)
+const KIND_LOOK = { "": ["#4b8bff", "“", "말하는 대사"], scene: ["#e0b341", "#", "장소 · 시간이 바뀌는 곳"], effect: ["#3fbf9b", "E", "효과음 · 상황"],
+  music: ["#a78bfa", "♪", "배경 음악 시작"], stop: ["#a78bfa", "■", "배경 음악 끝"], memo: ["#ff8a8a", "✎", "나만 보는 메모"] };
 
 // kind: 도구 탭에서 누른 종류 (N 키 등에서 오면 이벤트라 무시하고 대사)
 function addLineHere(kind) {
@@ -24,11 +27,16 @@ function addLineHere(kind) {
   openCard(-1, t, { kind: typeof kind === "string" ? kind : "" });
 }
 /* ── 도구 탭 "넣기": 종류를 타임라인·화자 트랙·대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 ── */
-$("toolAdd").append(...CARD_KINDS.map(([k, label]) => {
-  const b = document.createElement("button");
-  b.className = "btn sm tool-add";
+$("toolAdd").append(...CARD_KINDS.map(([k]) => {
+  const b = document.createElement("button"), [c, ic, ds] = KIND_LOOK[k];
+  b.className = "tool-add";
   b.dataset.k = k;
-  b.textContent = label;
+  b.style.setProperty("--c", c);
+  b.title = `${CARD_TITLE[k]} · 잡아서 끌어 놓거나 눌러서 재생 위치에`;
+  b.innerHTML = `<span class="ic"></span><span class="nm"></span><span class="ds"></span>`;
+  b.querySelector(".ic").textContent = ic;
+  b.querySelector(".nm").textContent = CARD_TITLE[k];
+  b.querySelector(".ds").textContent = ds;
   return b;
 }));
 let toolDrag = null;
@@ -36,23 +44,37 @@ $("toolAdd").addEventListener("pointerdown", (e) => {
   const b = e.button === 0 && e.target.closest(".tool-add");
   if (!b || !S.project) return;
   e.preventDefault();
-  toolDrag = { k: b.dataset.k, label: b.textContent, x0: e.clientX, y0: e.clientY, moved: false };
+  toolDrag = { k: b.dataset.k, label: `${KIND_LOOK[b.dataset.k][1]} ${CARD_TITLE[b.dataset.k]}`, x0: e.clientX, y0: e.clientY, moved: false, drop: null };
 });
 addEventListener("pointermove", (e) => {
   const d = toolDrag;
   if (!d || (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6)) return;
   d.moved = true;
+  d.drop = toolDropAt(e);
   const gh = $("tkGhost");
-  gh.textContent = d.label;
+  gh.textContent = d.drop ? `${d.label} · ${fmt(d.drop.t)}` : d.label;
   gh.hidden = false;
+  gh.style.setProperty("--c", KIND_LOOK[d.k][0]);
+  gh.classList.add("kind");
   gh.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 10}px)`;
-  document.body.style.cursor = toolDropAt(e) ? "copy" : "no-drop";
+  document.body.style.cursor = d.drop ? "copy" : "no-drop";
+  toolMark(d);
 });
+// 대본에 놓을 자리: 그 줄 위나 아래에 종류 색 줄 (타임라인·트랙은 tlDraw · tkDraw 가 toolDrag.drop 을 그린다)
+function toolMark(d) {
+  document.querySelectorAll(".line.drop-before, .line.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  const p = d?.drop;
+  if (!p?.row) return;
+  $("lines").style.setProperty("--dc", KIND_LOOK[d.k][0]);
+  p.row.classList.add(p.below ? "drop-after" : "drop-before");
+}
 addEventListener("pointerup", (e) => {
   const d = toolDrag;
   if (!d) return;
   toolDrag = null;
+  toolMark(null);
   $("tkGhost").hidden = true;
+  $("tkGhost").classList.remove("kind");
   document.body.style.cursor = "";
   if (!d.moved) return addLineHere(d.k);
   const p = toolDropAt(e);
@@ -65,13 +87,16 @@ function toolDropAt(e) {
   const el = document.elementFromPoint(e.clientX, e.clientY), a = segs();
   if (el === tlCv || el?.closest("#tracks canvas")) {
     const t = +Math.min(Math.max(tlTime(e), 0), video.duration || Infinity).toFixed(2);
-    return { t, at: draftAt(t) };
+    return { t, at: draftAt(t), tl: true };
   }
   const row = el?.closest("#lines .line:not(.draft)");
-  if (!row) return el?.closest("#lines") ? { t: a.at(-1)?.end ?? 0, at: a.length } : null;
+  if (!row) {
+    const last = el?.closest("#lines") && [...$("lines").querySelectorAll(".line:not(.draft)")].filter((r) => r.offsetParent).at(-1);
+    return last ? { t: a.at(-1)?.end ?? 0, at: a.length, row: last, below: true } : null;
+  }
   const j = +row.dataset.i, r = row.getBoundingClientRect();
-  if (e.clientY > r.top + r.height / 2) return { t: a[j].end, at: j + 1 };
-  return { t: Math.min(a[j].start, a[j - 1]?.end ?? a[j].start), at: j };
+  if (e.clientY > r.top + r.height / 2) return { t: a[j].end, at: j + 1, row, below: true };
+  return { t: Math.min(a[j].start, a[j - 1]?.end ?? a[j].start), at: j, row };
 }
 
 // 줄의 "고치기": 같은 줄을 다시 누르면 닫는다

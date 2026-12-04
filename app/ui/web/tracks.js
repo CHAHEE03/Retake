@@ -228,6 +228,11 @@ function tkDraw() {
       g.fillRect(a, 0, 1, h);
       g.fillRect(b, 0, 1, h);
     }
+    if (toolDrag?.drop?.tl) {  // 넣기 탭에서 끄는 중: 놓을 시간에 종류 색 세로줄 (시간은 따라다니는 표시에)
+      const X = Math.round(x(toolDrag.drop.t)), c = KIND_LOOK[toolDrag.k][0];
+      g.fillStyle = c;
+      g.fillRect(X - 1, 0, 2, h);
+    }
     const P = Math.round(x(now)) + 0.5;
     g.fillStyle = "#4b8bff";
     g.fillRect(P - 1, 0, 2, h);

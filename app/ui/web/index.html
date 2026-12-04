@@ -306,13 +306,13 @@
       <button class="btn ghost sm head-btn" id="btnRediar" title="고친 글은 그대로 두고, 목소리로 화자만 다시 나눠요 (Ctrl+Z로 되돌리기)">화자 다시 나누기</button></header>
     <div class="spk-list" id="spkList"></div>
     <div class="tools" id="tools" hidden>
-      <div class="tool-sec"><span class="tool-lbl">타임라인이나 대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 (N)</span><div class="tool-items" id="toolAdd"></div></div>
+      <div class="tool-sec"><span class="tool-lbl">잡아서 타임라인·화자 트랙·대본에 놓으면 그 자리에 · 누르면 재생 위치에 (N)</span><div class="tool-items" id="toolAdd"></div></div>
     </div>
     <div class="tracks" id="tracks" hidden><div class="tk-fixed" id="tkFixed"></div><div class="tk-scroll" id="tkScroll"></div></div>
   </section>
 
   <section class="panel p-script">
-    <header class="panel-head"><span>대본</span><span class="head-meta" id="lineCount"></span><span class="only-note" id="onlyNote" hidden></span><style id="spkOnlyCss"></style>
+    <header class="panel-head"><span>대본</span><span class="head-meta" id="lineCount"></span><style id="spkOnlyCss"></style>
       <div class="seg mini" id="viewSeg" title="목록: 시간·화자 칸으로 / 대본: 인쇄용과 같은 모양으로 보면서 고치기">
         <button data-v="list">목록</button><button data-v="doc">대본</button></div>
       <button class="btn ghost sm" id="btnUnsure" hidden title="화자가 애매한 줄로 가서 들려줘요. 맞으면 그 화자 번호를, 틀리면 맞는 번호를 누르세요">?</button>
@@ -325,6 +325,7 @@
       </label>
       <button class="btn ghost sm" id="btnAsr" title="고른 줄이 있으면 바로, 없으면 고르기: 대본에서 줄 누르기 · 타임라인·화자 트랙에서 끌기">다시 인식</button>
       <button class="btn ghost sm" id="btnAutoShot" title="장면이 바뀌는 곳마다 사진을 자동으로 넣어요">장면 자동 캡처</button></header>
+    <div class="only-note" id="onlyNote" hidden></div>
     <div class="bulkbar" id="bulkBar" hidden>
       <b id="bulkCnt"></b>
       <button class="btn sm" id="bulkSpk">화자 바꾸기</button>

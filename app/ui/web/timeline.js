@@ -342,6 +342,11 @@ function tlDraw() {
     g.fillRect(a, TL_RULER, 1, h - TL_RULER);
     g.fillRect(b, TL_RULER, 1, h - TL_RULER);
   }
+  if (toolDrag?.drop?.tl) {  // 넣기 탭에서 끄는 중: 놓을 시간에 종류 색 세로줄 (시간은 따라다니는 표시에)
+    const X = Math.round(x(toolDrag.drop.t)), c = KIND_LOOK[toolDrag.k][0];
+    g.fillStyle = c;
+    g.fillRect(X - 1, TL_RULER, 2, h - TL_RULER);
+  }
   // 재생 위치: 눈금 줄에 잡을 수 있는 머리 (잡을 때·올렸을 때 밝게)
   const P = Math.round(x(now)) + 0.5, hot = TL.hoverHead || d?.seek;
   g.fillStyle = hot ? "#8fb6ff" : "#4b8bff";

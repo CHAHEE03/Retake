@@ -1082,11 +1082,27 @@ kbd + kbd { margin-left: 2px; }
 /* 아래 칸 "도구" 탭: 넣기(끌어 놓기) · 도구 */
 .tools { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 12px; }
 .tools[hidden] { display: none; }
-.tool-sec { display: flex; flex-direction: column; gap: 6px; }
+.tool-sec { display: flex; flex-direction: column; gap: 8px; }
 .tool-lbl { color: var(--muted); font-size: 12px; }
-.tool-items { display: flex; flex-wrap: wrap; gap: 6px; }
-.tool-add { cursor: grab; user-select: none; touch-action: none; }
+.tool-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tool-add { display: grid; grid-template-columns: 32px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left;
+  padding: 9px 12px 9px 9px; border: 1px solid var(--line-2); border-left: 3px solid var(--c); border-radius: 8px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 70%), var(--panel);
+  color: var(--text); font: inherit; cursor: grab; user-select: none; touch-action: none; transition: transform .12s, border-color .12s, background-color .12s; }
+.tool-add:hover { border-color: var(--c); transform: translateY(-1px); }
+.tool-add:active { cursor: grabbing; transform: none; }
+.tool-add .ic { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); font-weight: 700; font-size: 16px; }
+.tool-add .nm { font-size: 13px; font-weight: 600; }
+.tool-add .ds { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-ghost.kind { border-color: var(--c); box-shadow: 0 4px 14px rgba(0,0,0,.4); font-weight: 600; }
+/* 대본에 놓을 자리 */
+#lines .line.drop-before { box-shadow: inset 0 3px 0 var(--dc); }
+#lines .line.drop-after { box-shadow: inset 0 -3px 0 var(--dc); }
 
 /* 화자를 골라 그 화자 줄만 보는 중 */
-.only-note { padding: 2px 8px; border-radius: 10px; background: var(--raise); color: var(--text); font-size: 12px; white-space: nowrap; }
+.only-note { padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--accent-bg); color: var(--text); font-size: 12px; }
+/* 대본 머리: 좁아지면 검색 칸부터 줄어든다 */
+.panel-head > .search { flex: 0 1 150px; min-width: 72px; }
 .only-note[hidden] { display: none; }
+.panel-head > .search:focus-within, .panel-head > .search:has(input:not(:placeholder-shown)) { flex-basis: 260px; }
+.panel-head > #lineCount { flex: none; }
