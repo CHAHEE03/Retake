@@ -95,6 +95,12 @@ function tkSpkHead(head, id, row) {
     setDirty(true);
   };
   name.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") name.blur(); };
+  // 한 번 누르면 화자 고르기, 두 번 누르면 이름 고치기
+  name.readOnly = true;
+  name.title = "두 번 눌러 이름 고치기";
+  name.onmousedown = (e) => { if (name.readOnly) e.preventDefault(); };
+  name.ondblclick = () => { name.readOnly = false; name.focus(); name.select(); };
+  name.onblur = () => { name.readOnly = true; };
   name.onchange = () => renderSpeakers();
   const g = document.createElement("button");
   g.className = "gender";
@@ -113,6 +119,10 @@ function tkSpkHead(head, id, row) {
   cnt.title = "이 화자만 듣기 · 둘로 나누기 · 합치기 · 지우기";
   cnt.onclick = () => speakerMenu(id, cnt);
   head.append(num, name, g, say, cnt);
+  head.dataset.pick = id;
+  if (S.selSpk === id) head.classList.add("picked");
+  head.title = "눌러서 고르기 · Delete: 화자 지우기";
+  head.onclick = (e) => { if (!e.target.closest("button, select") && !(e.target === name && !name.readOnly)) pickSpeaker(id); };
 }
 
 function playLongest(id) {
@@ -342,6 +352,7 @@ $("tracks").addEventListener("contextmenu", (e) => {
 
 /* ── ? 줄 처리: Enter 는 짐작이 맞음, 숫자키는 그 화자로. 그다음 ? 줄로 넘어간다 ── */
 function confirmGuess() {
+  if (S.selSpk && !S.sel.size) return spkStep(1);  // 화자 확인 중: Enter 는 맞음 → 다음 줄
   const ks = (S.sel.size ? selList() : S.active >= 0 ? [S.active] : []).filter((k) => segs()[k]?.unsure);
   if (!ks.length) return;
   snap();
@@ -382,3 +393,18 @@ $("tkGrip").addEventListener("pointerdown", (e) => {
   $("tkGrip").addEventListener("pointerup", up, { once: true });
 });
 try { const h = localStorage.getItem("tkH"); if (h) $("pSpk").style.setProperty("--tk-h", h); } catch {}
+
+// 고른 화자는 다른 곳을 누르면 풀린다 (그 뒤 Delete 가 줄 지우기로 돌아가게)
+document.addEventListener("pointerdown", (e) => { if (S.selSpk && !e.target.closest("[data-pick], #spkMenu")) unpickSpeaker(); });
+
+// 화자를 고른 상태에서 ↑↓: 그 화자 줄만 하나씩 들려준다. 숫자키로 옮기거나 Enter(맞음)면 다음 줄로
+function spkStep(d) {
+  const id = S.selSpk, ks = segs().map((s, k) => (!s.kind && s.speaker === id ? k : -1)).filter((k) => k >= 0);
+  if (!ks.length) return toast(`${spkName(id)} 대사가 없어요`);
+  const cur = S.active;
+  const k = d > 0 ? ks.find((k) => k > cur) : [...ks].reverse().find((k) => k < cur);
+  if (k == null) return toast(d > 0 ? `${spkName(id)} 마지막 줄이에요` : `${spkName(id)} 첫 줄이에요`);
+  playOnce(k);
+  document.querySelector(`.line[data-i="${k}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  toast(`${spkName(id)} ${ks.indexOf(k) + 1}/${ks.length} · Enter 맞음 · 숫자키 옮기기 · S 자르기 · Esc 끝`);
+}

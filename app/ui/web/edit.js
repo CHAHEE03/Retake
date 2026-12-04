@@ -318,7 +318,41 @@ function deleteRows(idx) {
 
 /* ── 여러 줄 선택 → 일괄 수정 ── */
 let selAnchor = -1;
+// 화자 고르기: 트랙 머리나 배역 카드를 누르면 고르고 Delete 로 지운다. 줄을 고르면 풀린다
+function pickSpeaker(id) {
+  S.selSpk = S.selSpk === id ? null : id;
+  clearSel();
+  document.querySelectorAll(".picked").forEach((el) => el.classList.remove("picked"));
+  if (S.selSpk) document.querySelectorAll(`[data-pick="${id}"]`).forEach((el) => el.classList.add("picked"));
+}
+function unpickSpeaker() {
+  S.selSpk = null;
+  document.querySelectorAll(".picked").forEach((el) => el.classList.remove("picked"));
+}
+// 화자를 지운다. 대사가 있으면 그 대사도 같이 지운다 (확인 후, Ctrl+Z 로 되돌리기)
+function deleteSpeaker(id) {
+  const n = segs().filter((s) => !s.kind && s.speaker === id).length;
+  if (n && !confirm(`${spkName(id)} 화자와 대사 ${n}줄을 지울까요?
+
+대사를 남기려면 취소하고 "${n}줄 ▾ → 다른 화자에 합치기"를 쓰세요.
+(Ctrl+Z로 되돌릴 수 있어요)`)) return;
+  const name = spkName(id);
+  snap();
+  S.project.segments = segs().filter((s) => s.kind || s.speaker !== id);
+  delete S.project.speakers[id];
+  delete S.project.cast?.[id];
+  if (S.project.me) S.project.me = S.project.me.filter((x) => x !== id);
+  S.selSpk = null;
+  S.sel.clear();
+  $("spkMenu").hidden = true;
+  rerenderAll();
+  renderBulk();
+  setDirty(true);
+  toast(`${name}${n ? `와(과) 대사 ${n}줄을` : "을(를)"} 지웠어요 · Ctrl+Z로 되돌리기`);
+}
+
 function toggleSel(i, range) {
+  unpickSpeaker();
   if (range && selAnchor >= 0) {
     const [a, b] = [Math.min(selAnchor, i), Math.max(selAnchor, i)];
     for (let k = a; k <= b; k++) S.sel.add(k);
@@ -825,7 +859,8 @@ function speakerMenu(id, anchor) {
       menu.append(b);
     }
   }
-  if (!n) item("이 화자 지우기", () => mergeSpeaker(id, null), "danger");
+  menu.append(document.createElement("hr"));
+  item(n ? `이 화자 지우기 (대사 ${n}줄도)` : "이 화자 지우기", () => deleteSpeaker(id), "danger");
   placeMenu(menu, anchor);
 }
 
@@ -842,7 +877,8 @@ function speakerKey(n) {
   rerenderAll();
   setDirty(true);
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
-  if (wasUnsure && TK.on) nextUnsure();  // 화자 트랙에서 ? 줄을 처리 중이면 다음 ? 줄로
+  if (S.selSpk && !S.sel.size) spkStep(1);  // 화자를 골라 하나씩 확인 중이면 그 화자 다음 줄로
+  else if (wasUnsure && TK.on) nextUnsure();  // 화자 트랙에서 ? 줄을 처리 중이면 다음 ? 줄로
 }
 
 // 그 화자 줄만 이어서 재생 (tick 이 줄 끝에서 다음 같은 화자 줄로 건너뛴다). 다른 줄을 누르면 풀린다

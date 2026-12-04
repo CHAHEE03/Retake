@@ -301,7 +301,7 @@ function openProject(p, path) {
   S.projectPath = path;
   S.active = -1;
   S.loopIdx = -1;
-  S.only = null;
+  S.only = S.selSpk = null;
   S.undo = [];
   S.redo = [];
   renderUndo();
@@ -616,6 +616,10 @@ function renderSpeakers() {
     info.textContent = "소개";
     info.onclick = () => openCastInfo(id, info);
     row.append(cnt, info);
+    row.dataset.pick = id;
+    if (S.selSpk === id) row.classList.add("picked");
+    row.title = "눌러서 고르기 · Delete: 화자 지우기";
+    row.onclick = (e) => { if (!e.target.closest("input, button, select")) pickSpeaker(id); };
     box.append(row);
   }
   renderStatus();
@@ -959,7 +963,7 @@ requestAnimationFrame(tick);
 document.addEventListener("keydown", (e) => {
   if (!$("overlay").hidden) return;  // 변환 중에는 뒤 화면을 건드리지 않게
   if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); save(); return; }
-  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeCard(); S.only = null; }
+  if (e.key === "Escape") { $("spkMenu").hidden = true; closeNew(); clearSel(); closeCard(); S.only = null; if (S.selSpk) unpickSpeaker(); }
   if (document.querySelector(".modal:not([hidden])")) return;  // 대화상자가 떠 있으면 뒤 화면 단축키는 쉰다
   const editing = S.project && !$("editor").hidden;
   if (e.ctrlKey && e.code === "KeyZ" && !busy() && editing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -975,13 +979,14 @@ document.addEventListener("keydown", (e) => {
   }
   const dig = /^(Digit|Numpad)([0-9])$/.exec(e.code);
   if (dig && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); return speakerKey(+dig[2]); }
-  if (e.code === "Delete") {  // 고른 줄들, 없으면 지금 줄 (Ctrl+Z로 되돌림)
+  if (e.code === "Delete") {  // 고른 화자, 아니면 고른 줄들, 없으면 지금 줄 (Ctrl+Z로 되돌림)
     e.preventDefault();
+    if (S.selSpk) return deleteSpeaker(S.selSpk);
     return deleteRows(S.sel.size ? selList() : S.active >= 0 ? [S.active] : []);
   }
   const fine = e.shiftKey ? 1 : 0.1;  // ←→ 0.1초, Shift+←→ 1초
   const k = {
-    Space: togglePlay, ArrowUp: () => step(-1), ArrowDown: () => step(1), KeyL: toggleLoop, KeyM: toggleMute,
+    Space: togglePlay, ArrowUp: () => (S.selSpk ? spkStep(-1) : step(-1)), ArrowDown: () => (S.selSpk ? spkStep(1) : step(1)), KeyL: toggleLoop, KeyM: toggleMute,
     ArrowLeft: () => nudge(-fine), ArrowRight: () => nudge(fine),
     KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyS: cutAtPlayhead, Enter: confirmGuess, NumpadEnter: confirmGuess, KeyR: toggleReturn, KeyV: toggleVoiceOff,
   }[e.code];

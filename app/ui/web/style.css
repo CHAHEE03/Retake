@@ -1037,3 +1037,5 @@ kbd + kbd { margin-left: 2px; }
 .mj-row .like { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .mj-row .btn { height: 26px; padding: 0 10px; }
 .popover .mj-row button { width: auto; }
+.spk.picked, .tk-head.picked { box-shadow: inset 0 0 0 2px var(--accent); }
+.tk-head { cursor: pointer; }
