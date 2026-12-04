@@ -359,8 +359,7 @@ function tlDraw() {
       g.clip();
       g.fillStyle = c;
       g.fillText(spkName(s.speaker), Math.max(X0, 0) + 6, top + 4);
-      g.fillStyle = "#ececef";
-      g.fillText(s.text, Math.max(X0, 0) + 6, top + 19);
+      segText(g, s, Math.max(X0, 0) + 6, top + 19);
       g.restore();
     }
   });
@@ -439,6 +438,18 @@ function tlDraw() {
   g.beginPath();
   g.moveTo(P - 6, 0); g.lineTo(P + 6, 0); g.lineTo(P + 6, TL_RULER - 6); g.lineTo(P, TL_RULER); g.lineTo(P - 6, TL_RULER - 6);
   g.fill();
+}
+
+// 조각 안의 글: 감정·지문이 있으면 (웃으며) 를 대본과 같은 색으로 앞에 (화자 트랙도 쓴다)
+function segText(g, s, x, y) {
+  if (s.dir) {
+    const d = `(${s.dir}) `;
+    g.fillStyle = "#c9a86a";
+    g.fillText(d, x, y);
+    x += g.measureText(d).width;
+  }
+  g.fillStyle = "#ececef";
+  g.fillText(s.text, x, y);
 }
 
 (function loop() {

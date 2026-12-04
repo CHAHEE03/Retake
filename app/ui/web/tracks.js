@@ -169,8 +169,7 @@ function tkDraw() {
         g.fillStyle = c;
         g.fillText(spkName(s.speaker) + (r.kind === "unsure" ? "?" : ""), tx, h / 2 - 8);
         g.font = "12px 'Malgun Gothic', sans-serif";
-        g.fillStyle = "#ececef";
-        g.fillText(s.text, tx, h / 2 + 8);
+        segText(g, s, tx, h / 2 + 8);
         g.restore();
       }
     });
