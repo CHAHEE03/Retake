@@ -394,6 +394,7 @@ function fillBody(body, seg) {
   acts.className = "acts";
   // 대본 보기는 "고치기" 하나 (사진 · GIF · 지우기는 카드 안), 목록 보기는 사진 · GIF · 지우기
   acts.innerHTML = '<button data-act="edit" title="이 줄 고치기 (대사 · 감정 · 장면 정보 · 음악 · 사진)">고치기</button>'
+    + (seg.kind ? "" : '<button data-act="dir" title="감정·지문 붙이기">감정</button>')
     + '<button data-act="jpg" title="지금 장면을 사진으로">사진</button>'
     + (seg.kind ? "" : '<button data-act="gif" title="이 대사 구간을 움직이는 GIF로">GIF</button>')
     + '<button data-act="del" title="이 줄 지우기 (Del)">지우기</button>';
@@ -432,7 +433,7 @@ function bgmMeta(seg) {
 function dirEl(seg) {
   const d = document.createElement("span");
   d.className = "dir";
-  d.title = "눌러서 고치기";
+  d.title = "눌러서 감정 고르기";
   d.textContent = `(${seg.dir})`;
   return d;
 }
@@ -455,36 +456,52 @@ function rowBody(i) {
   return document.querySelector(`.line[data-i="${i}"] .body`);
 }
 
-function editDir(i) {
-  const seg = segs()[i];
-  const body = rowBody(i);
-  const input = document.createElement("input");
-  input.className = "dirin";
-  input.setAttribute("list", "dirList");
-  input.placeholder = "예: 웃으며, 한숨";
-  input.value = seg.dir || "";
-  const old = body.querySelector(".dir");
-  if (old) old.replaceWith(input); else body.prepend(input);
-  input.focus();
-  let done = false;
-  const finish = (keep) => {
-    if (done) return;
-    done = true;
-    const v = input.value.replace(/^\(|\)$/g, "").trim();
-    if (keep && v !== (seg.dir || "")) {
-      snap();
-      if (v) seg.dir = v; else delete seg.dir;
-      setDirty(true);
+// 감정·지문 고르기 창: 누르면 바로 붙고 다시 누르면 빠진다. 줄의 (지문) · "감정" 버튼 · 넣기 탭 감정이 같이 쓴다
+const DIR_MORE = ["멀리서", "작게", "동시에", "회상", "N", "E", "F", "OL"];
+function dirPick(i, x, y) {
+  const seg = segs()[i], pop = $("dirPop");
+  if (!seg || seg.kind) return;
+  const set = (v) => {
+    snap();
+    if (v) seg.dir = v; else delete seg.dir;
+    setDirty(true);
+    const b = rowBody(segs().indexOf(seg));
+    if (b) fillBody(b, seg);
+    if (typeof wizRefresh === "function") wizRefresh();
+    draw();
+  };
+  const draw = () => {
+    pop.textContent = "";
+    const on = dirParts(seg.dir);
+    for (const d of new Set([...DIR_PRESET, ...DIR_MORE, ...on])) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = d;
+      b.classList.toggle("on", on.includes(d));
+      b.onclick = () => set(toggleDir(seg.dir, d));
+      pop.append(b);
     }
-    fillBody(body, seg);
+    const inp = document.createElement("input");
+    inp.placeholder = "+ 직접 쓰기 (Enter)";
+    inp.spellcheck = false;
+    inp.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") pop.hidden = true;
+      if (e.key !== "Enter" || e.isComposing) return;
+      const v = inp.value.replace(/^\(|\)$/g, "").trim();
+      if (v && !dirParts(seg.dir).includes(v)) set(toggleDir(seg.dir, v));
+      pop.querySelector("input").focus();
+    };
+    pop.append(inp);
   };
-  input.onblur = () => finish(true);
-  input.onkeydown = (e) => {
-    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); finish(true); }
-    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
-    e.stopPropagation();
-  };
+  draw();
+  pop.hidden = false;
+  const r = pop.getBoundingClientRect();
+  pop.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + "px";
+  pop.style.top = (y + r.height > innerHeight - 4 ? Math.max(4, y - r.height - 28) : y) + "px";
 }
+addEventListener("pointerdown", (e) => { if (!$("dirPop").hidden && !$("dirPop").contains(e.target)) $("dirPop").hidden = true; }, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dirPop").hidden) { $("dirPop").hidden = true; e.stopPropagation(); } }, true);
 
 const MAX_SHOTS = 3;
 // 사진을 찍을 구간: 대사는 그 대사, 장면·효과 줄(길이 0)은 다음 줄이 시작할 때까지
@@ -662,15 +679,16 @@ $("lines").addEventListener("click", (e) => {
   const act = e.target.closest(".acts button");
   if (act) {
     if (act.dataset.act === "del") return deleteRows([i]);
-    if (act.dataset.act === "edit") return editLine(i);
+    if (act.dataset.act === "edit") return segs()[i].kind ? editLine(i) : startEdit(rowBody(i).querySelector(".txt"), i);  // 대사는 줄 안에서 바로
+    if (act.dataset.act === "dir") { const r = act.getBoundingClientRect(); return dirPick(i, r.left, r.bottom + 4); }
     act.disabled = true;
     shoot(i, act.dataset.act).finally(() => (act.disabled = false));
     return;
   }
-  if (e.target.closest(".dir")) return editDir(i);
+  const dirEl = e.target.closest(".dir");
+  if (dirEl) { const r = dirEl.getBoundingClientRect(); return dirPick(i, r.left, r.bottom + 4); }
   const sm = e.target.closest(".scn-meta");
   if (sm) return isDocView() ? editLine(i) : undefined;
-  if (e.target.closest(".dirin")) return;
   const sx = e.target.closest(".shot .x");
   if (sx) {
     snap();
@@ -706,6 +724,7 @@ $("lines").addEventListener("wheel", () => (S.userScrollAt = Date.now()), { pass
 
 function startEdit(p, i) {
   if (p.isContentEditable) return;
+  const fresh = S.freshSeg === segs()[i];
   p.textContent = segs()[i].text;
   p.contentEditable = "true";
   p.focus();
@@ -720,11 +739,12 @@ function startEdit(p, i) {
     p.contentEditable = "false";
     const seg = segs()[i];
     const t = p.textContent.replace(/\s+/g, " ").trim();
-    if (!t && !seg.text && !seg.kind) {  // 새로 넣고 아무것도 안 쓴 줄은 없앤다
+    if (seg === S.freshSeg) S.freshSeg = null;
+    if (fresh && !seg.text && (!t || !keep)) {  // 넣기로 막 만든 대사를 안 쓰고 끝내면 없던 일로 (만들 때 남긴 되돌리기도 뺀다)
       S.undo.pop();
+      renderUndo();
       segs().splice(i, 1);
-      renderLines();
-      renderScrubSegs();
+      rerenderAll();
       return;
     }
     if (keep && t && t !== seg.text) {

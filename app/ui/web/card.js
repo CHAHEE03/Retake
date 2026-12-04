@@ -6,10 +6,11 @@ const CARD = { el: null, i: -1, t: 0, at: 0 };  // i: 고치는 줄 번호 (새 
 // 음악 끝(■)은 따로 넣지 않는다: 음악을 넣으면 끝도 같이 생기고 타임라인 막대 끝을 끌어 옮긴다 (맨 앞에 ■ 를 쳐서 넣을 수는 있다)
 const CARD_KINDS = [["", "대사"], ["scene", "# 장면"], ["effect", "E. 효과"], ["music", "M. 음악"], ["memo", "메모"]];
 const CARD_HINT = { "": "대사 입력…", scene: "장소 (예: 학교 옥상)", effect: "효과음이나 상황 (예: 문 닫히는 소리)", music: "음악 제목", memo: "메모", stop: "Enter 로 넣기" };
-const CARD_TITLE = { "": "대사", scene: "장면", effect: "효과", music: "음악", stop: "음악 끝", memo: "메모" };
+const CARD_TITLE = { "": "대사", scene: "장면", effect: "효과", music: "음악", stop: "음악 끝", memo: "메모", dir: "감정" };
 // 종류마다 색 · 표시 글자 · 한 줄 설명 (넣기 탭 카드, 끌 때 표시, 타임라인 막대가 같이 쓴다)
 const KIND_LOOK = { "": ["#4b8bff", "“", "말하는 대사"], scene: ["#e0b341", "#", "장소 · 시간이 바뀌는 곳"], effect: ["#3fbf9b", "E", "효과음 · 상황"],
-  music: ["#a78bfa", "♪", "배경 음악 · 끝은 막대를 끌어"], stop: ["#a78bfa", "■", "배경 음악 끝"], memo: ["#ff8a8a", "✎", "나만 보는 메모"] };
+  music: ["#a78bfa", "♪", "배경 음악 · 끝은 막대를 끌어"], stop: ["#a78bfa", "■", "배경 음악 끝"], memo: ["#ff8a8a", "✎", "나만 보는 메모"],
+  dir: ["#c9a86a", "( )", "대사 위에 놓아 감정·지문"] };
 
 // kind: 도구 탭에서 누른 종류 (N 키 등에서 오면 이벤트라 무시하고 대사)
 function addLineHere(kind) {
@@ -28,7 +29,7 @@ function addLineHere(kind) {
   openCard(-1, t, { kind: typeof kind === "string" ? kind : "" });
 }
 /* ── 도구 탭 "넣기": 종류를 타임라인·화자 트랙·대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 ── */
-$("toolAdd").append(...CARD_KINDS.map(([k]) => {
+$("toolAdd").append(...[...CARD_KINDS, ["dir"]].map(([k]) => {
   const b = document.createElement("button"), [c, ic, ds] = KIND_LOOK[k];
   b.className = "tool-add";
   b.dataset.k = k;
@@ -51,7 +52,7 @@ addEventListener("pointermove", (e) => {
   const d = toolDrag;
   if (!d || (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6)) return;
   d.moved = true;
-  d.drop = toolDropAt(e);
+  d.drop = d.k === "dir" ? dirTarget(e) : toolDropAt(e);
   const gh = $("tkGhost");
   gh.textContent = d.drop ? `${d.label} · ${fmt(d.drop.t)}` : d.label;
   gh.hidden = false;
@@ -63,11 +64,11 @@ addEventListener("pointermove", (e) => {
 });
 // 대본에 놓을 자리: 그 줄 위나 아래에 종류 색 줄 (타임라인·트랙은 tlDraw · tkDraw 가 toolDrag.drop 을 그린다)
 function toolMark(d) {
-  document.querySelectorAll(".line.drop-before, .line.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  document.querySelectorAll(".line.drop-before, .line.drop-after, .line.drop-on").forEach((r) => r.classList.remove("drop-before", "drop-after", "drop-on"));
   const p = d?.drop;
   if (!p?.row) return;
   $("lines").style.setProperty("--dc", KIND_LOOK[d.k][0]);
-  p.row.classList.add(p.below ? "drop-after" : "drop-before");
+  p.row.classList.add(d.k === "dir" ? "drop-on" : p.below ? "drop-after" : "drop-before");
 }
 addEventListener("pointerup", (e) => {
   const d = toolDrag;
@@ -78,6 +79,13 @@ addEventListener("pointerup", (e) => {
   $("tkGhost").classList.remove("kind");
   document.body.style.cursor = "";
   video.pause();
+  if (d.k === "dir") {  // 감정은 줄을 만들지 않고 그 대사에 붙인다: 놓은 대사 (누르기만 했으면 지금 대사)
+    const a = segs(), t = video.currentTime;
+    const i = d.moved ? dirTarget(e)?.i ?? -1 : a[S.active] && !a[S.active].kind ? S.active : a.findIndex((s) => !s.kind && s.end >= t);
+    if (i < 0) return toast("대사 위에 놓아 주세요");
+    setActive(i);
+    return dirPick(i, e.clientX, e.clientY + 8);
+  }
   if (!d.moved) { const t = +video.currentTime.toFixed(2); return toolInsert(d.k, t, draftAt(t)); }
   const p = toolDropAt(e);
   if (!p) return toast("타임라인이나 대본 위에 놓아 주세요");
@@ -115,8 +123,25 @@ async function toolInsert(k, t, at) {
   const i = segs().indexOf(s);
   if (kind) holdKind(i);  // 넣은 줄이 지금 줄이 되게 (Delete 가 옆 대사를 지우지 않게)
   if (s.text) { setActive(i); return toast(k === "music" ? "음악을 넣었어요 · 끝은 타임라인 아래 보라 막대 끝을 끌어 맞춰요" : `${CARD_TITLE[k]}을(를) 넣었어요 · 눌러서 고치기 · Ctrl+Z 되돌리기`); }
+  if (!kind) {  // 대사는 그 줄 안에서 바로 쓴다
+    setActive(i);
+    S.freshSeg = s;
+    const p = rowBody(i)?.querySelector(".txt");
+    p?.scrollIntoView({ block: "nearest" });
+    if (p) return startEdit(p, i);
+  }
   openCard(i);
   CARD.fresh = s;
+}
+// 감정을 붙일 대사: 대본은 놓은 줄, 타임라인·트랙은 그 시간에 말하는 대사
+function dirTarget(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY), a = segs();
+  if (el === tlCv || el?.closest("#tracks canvas")) {
+    const t = tlTime(e), i = a.findIndex((s) => !s.kind && s.start <= t && t <= s.end);
+    return i < 0 ? null : { i, t: a[i].start };
+  }
+  const row = el?.closest("#lines .line:not(.draft)"), i = row ? +row.dataset.i : -1;
+  return i >= 0 && !a[i].kind ? { i, t: a[i].start, row } : null;
 }
 // 놓을 자리: 타임라인·화자 트랙이면 그 시간, 대본이면 놓은 줄의 위쪽 반은 앞에 · 아래쪽 반은 뒤에
 function toolDropAt(e) {
@@ -210,12 +235,7 @@ function openCard(i, t = 0, o = {}) {
     // 종류마다 필요한 칸
     const row = (...kids) => { const r = mk("div", "cd-row"); r.append(...kids); card.append(r); return r; };
     if (v.kind === "") {
-      row(speakerSel(), mainInput());
-      const c = mk("div", "chips cd-chips");
-      c.append(mk("span", "cd-label", "감정·지문"));
-      for (const d of new Set([...DIR_PRESET, ...dirParts(v.dir)])) c.append(chip(d, dirParts(v.dir).includes(d), () => { v.dir = toggleDir(v.dir, d); }));
-      c.append(addInput("+ 직접 (Enter)", (x) => { if (!dirParts(v.dir).includes(x)) v.dir = toggleDir(v.dir, x); }));
-      card.append(c);
+      row(speakerSel(), mainInput());  // 감정은 넣은 뒤 줄의 "감정"이나 넣기 탭 감정으로
     } else if (v.kind === "scene") {
       row(mainInput());
       const desc = mk("input", "cd-desc");
