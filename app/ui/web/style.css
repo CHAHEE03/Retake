@@ -48,7 +48,7 @@ button { cursor: pointer; }
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
-  height: 46px;
+  height: 36px;
   padding: 0 10px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
@@ -249,7 +249,7 @@ select:hover { border-color: #44444b; }
 .p-script { grid-area: script; }
 .panel-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  height: 32px; padding: 0 12px; flex: none;
+  height: 28px; padding: 0 12px; flex: none;
   border-bottom: 1px solid var(--line);
   font-size: 11.5px; font-weight: 640; letter-spacing: .04em; color: var(--text-2);
 }
@@ -274,7 +274,7 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; position
 
 .transport {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  height: 50px; padding: 0 12px; flex: none;
+  height: 40px; padding: 0 12px; flex: none;
   border-top: 1px solid var(--line);
 }
 .tc { font: 500 12.5px var(--mono); color: var(--text-2); letter-spacing: .02em; }
@@ -289,18 +289,18 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; position
 }
 .ib svg { width: 18px; height: 18px; }
 .ib:hover { background: var(--raise); color: var(--text); }
-.ib.play { width: 38px; height: 38px; border-radius: 50%; background: var(--text); color: #111; }
+.ib.play { width: 32px; height: 32px; border-radius: 50%; background: var(--text); color: #111; }
 .ib.play:hover { background: #fff; color: #000; }
 .ib.play svg { width: 18px; height: 18px; }
 .ib.toggle.on { color: var(--accent-2); background: var(--accent-bg); }
 
 .now {
   flex: none; display: flex; align-items: flex-start; gap: 10px;
-  min-height: 64px; padding: 12px 14px 14px;
+  min-height: 44px; padding: 8px 14px;
   border-top: 1px solid var(--line);
   background: linear-gradient(var(--panel-2), var(--panel));
 }
-.now-text { margin: 0; font-size: 17px; line-height: 1.5; font-weight: 520; letter-spacing: -.01em; color: var(--text); user-select: text; }
+.now-text { margin: 0; font-size: 16px; line-height: 1.5; font-weight: 520; letter-spacing: -.01em; color: var(--text); user-select: text; }
 .now-text:empty::before { content: "재생하면 지금 대사가 여기에 크게 보여요"; color: var(--muted); font-size: 13px; font-weight: 450; }
 .now .chip:empty { display: none; }
 
@@ -999,7 +999,9 @@ kbd + kbd { margin-left: 2px; }
 .spk-tabs button { border: 0; background: none; color: var(--muted); font: inherit; padding: 4px 8px; border-radius: 5px; cursor: pointer; }
 .spk-tabs button.on { color: var(--text); background: var(--raise); }
 .p-speakers { position: relative; }
-.p-speakers.tk { max-height: none; height: var(--tk-h, 300px); }
+.p-speakers.tk { max-height: none; height: var(--tk-h, 46vh); }
+/* 파일 이름은 상단 바에도 있어서 미리보기 머리줄은 빼고 영상·트랙에 자리를 준다 */
+.p-player > .panel-head { display: none; }
 .tk-grip { position: absolute; left: 0; right: 0; top: -3px; height: 7px; cursor: ns-resize; z-index: 2; display: none; }
 .p-speakers.tk .tk-grip { display: block; }
 .tracks { flex: 1; min-height: 0; display: flex; flex-direction: column; }
