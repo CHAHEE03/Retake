@@ -981,6 +981,9 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .card input { background: #fff; color: #1b1b1f; border-color: #d4d4da; }
 .p-script.doc .card input:focus { border-color: var(--accent); }
 .p-script.doc .card .cd-spk { color: #1b1b1f; }
+/* 펼친 화자 목록: 대본 보기(흰 화면)에서 어두운 목록에 어두운 글씨가 되어 안 보이던 것 */
+.card .cd-spk option { background: #242428; color: #ececef; }
+.p-script.doc .card .cd-spk option { background: #fff; color: #1b1b1f; }
 .p-script.doc .cd-label, .p-script.doc .cd-file { color: #7a7a85; }
 .p-script.doc .card .chips button { color: #555; border-color: #ccc; }
 .p-script.doc .card .chips button.on { color: #fff; border-color: var(--accent); }
