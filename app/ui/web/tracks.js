@@ -173,6 +173,15 @@ function tkDraw() {
     if (TK.drag?.over === row) { g.fillStyle = "rgba(75,139,255,.18)"; g.fillRect(0, 0, w, h); }
     g.font = "11px 'Malgun Gothic', sans-serif";
     g.textBaseline = "middle";
+    for (const s of segs()) {  // 장면·효과·음악·메모: 트랙마다 옅은 세로줄 (빈 곳에서 잡아 끌기 · 누르면 그 줄로)
+      if (!s.kind) continue;
+      const X = Math.round(x(kindT(s)));
+      if (X < 0 || X > w) continue;
+      g.globalAlpha = KD?.s === s ? 0.9 : 0.35;
+      g.fillStyle = KIND_LOOK[isStop(s) ? "stop" : s.kind]?.[0] || "#888";
+      g.fillRect(X, 0, KD?.s === s ? 2 : 1, h);
+    }
+    g.globalAlpha = 1;
     segs().forEach((s, i) => {
       if (s.kind || !r.has(s) || s.end < TL.left || s.start > TL.left + TL.view + 1) return;
       const X0 = x(s.start), X1 = Math.max(x(s.end), X0 + 3), c = color(s.speaker), sel = S.sel.has(i);
@@ -256,7 +265,11 @@ $("tracks").addEventListener("pointerdown", (e) => {
     return selectTime(TK.drag.t0, TK.drag.t0);
   }
   const row = e.target.parentElement, i = tkHit(row, e);
-  if (i < 0) return;
+  if (i < 0) {  // 빈 곳: 장면·효과·음악·메모 세로줄 가까이면 그 줄을 잡는다
+    const t = tlTime(e), tol = 5 / tlPx(), ks = segs().filter((s) => s.kind && Math.abs(s.start - t) <= tol).sort((p, q) => Math.abs(p.start - t) - Math.abs(q.start - t))[0];
+    if (ks) { e.target.setPointerCapture(e.pointerId); kindGrab(ks, e); }
+    return;
+  }
   e.target.setPointerCapture(e.pointerId);
   tkStartDrag(i, e);
   TK.drag.add = e.ctrlKey || e.shiftKey;

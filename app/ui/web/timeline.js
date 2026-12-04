@@ -73,26 +73,54 @@ function musicEndOf(i) {
   for (let k = i + 1; k < a.length; k++) if (a[k].kind === "music") return isStop(a[k]) ? k : -1;
   return -1;
 }
-function tlMusicEndAt(e) {
-  if (e.offsetY < tlCv.clientHeight - 16) return null;
-  const t = tlTime(e), tol = 6 / tlPx();
-  return segs().find((s) => isStop(s) && Math.abs(s.start - t) <= tol) || null;
+// 장면·효과·음악·메모 딱지 (tlDraw 가 그린 자리) · ■ 음악 끝 손잡이
+function tlKindAt(e) {
+  const r = (TL.tagRects || []).findLast((q) => e.offsetX >= q.x0 - 2 && e.offsetX <= q.x1 + 2 && e.offsetY >= q.y0 && e.offsetY <= q.y1);  // 위아래는 딱 그 칸만 (■ 손잡이와 위 딱지가 붙어 있다)
+  return r && segs().includes(r.s) ? r.s : null;
 }
-function moveMusicEnd(stop, t) {
-  const all = segs(), m = all.slice(0, all.indexOf(stop)).findLast((s) => s.kind === "music" && !isStop(s));
+// 딱지(타임라인)나 세로줄(화자 트랙)을 끄는 중: { s, t, x0, moved }. 놓으면 moveKind, 누르기만 하면 그 줄로
+let KD = null;
+const kindT = (s) => (KD?.s === s && KD.moved ? KD.t : s.start);
+function kindGrab(s, e) { KD = { s, t: s.start, x0: e.clientX, moved: false }; }
+addEventListener("pointermove", (e) => {
+  if (!KD || (!KD.moved && Math.abs(e.clientX - KD.x0) < 4)) return;
+  KD.moved = true;
+  KD.t = +Math.min(Math.max(tlTime(e), 0), tlDur() || Infinity).toFixed(2);
+  document.body.style.cursor = "grabbing";
+});
+addEventListener("pointerup", () => {
+  const d = KD;
+  if (!d) return;
+  KD = null;
+  document.body.style.cursor = "";
+  if (d.moved) return moveKind(d.s, d.t);
+  const i = segs().indexOf(d.s);
+  holdKind(i);
+  document.querySelector(`.line[data-i="${i}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+// 장면은 그 시간 뒤 첫 대사 앞으로 (대사에 붙는다), 효과·음악·메모는 그 시간 그대로.
+// 음악과 그 끝(■)은 앞뒤 음악을 넘지 않게 (넘으면 짝이 바뀐다)
+function moveKind(s, t) {
   snap();
-  const a = all.filter((s) => s !== stop);
-  let at = a.findIndex((s) => !s.kind && s.start >= t - 0.01);
-  if (at < 0) at = a.length;
-  else while (a[at - 1]?.kind && a[at - 1] !== m) at--;  // 그 대사 앞 장면·효과 줄들보다 앞에
-  if (m && at <= a.indexOf(m)) at = a.indexOf(m) + 1;
-  stop.start = stop.end = +t.toFixed(2);  // 맨 끝이면 이 시간 그대로, 대사 앞이면 sortSegs 가 그 대사 시간으로
-  a.splice(at, 0, stop);
-  S.project.segments = a;
+  let a = segs();
+  if (s.kind === "scene") {
+    a = a.filter((x) => x !== s);
+    const at = a.findIndex((x) => !x.kind && x.start >= t - 0.01);
+    a.splice(at < 0 ? a.length : at, 0, s);
+    S.project.segments = a;
+  } else {
+    if (s.kind === "music") {
+      const ms = a.filter((x) => x.kind === "music"), k = ms.indexOf(s);
+      if (ms[k - 1]) t = Math.max(t, ms[k - 1].start + 0.05);
+      if (ms[k + 1]) t = Math.min(t, ms[k + 1].start - 0.05);
+    }
+    s.start = s.end = +t.toFixed(2);
+  }
   sortSegs();
   rerenderAll();
   setDirty(true);
-  toast(`음악이 ${fmt(stop.start)}에서 끝나요 · Ctrl+Z로 되돌리기`);
+  holdKind(segs().indexOf(s));
+  toast(`${isStop(s) ? "음악 끝" : CARD_TITLE[s.kind]}을(를) ${fmt(s.start)}(으)로 옮겼어요 · Ctrl+Z로 되돌리기`);
 }
 
 tlCv.addEventListener("pointerdown", (e) => {
@@ -104,8 +132,8 @@ tlCv.addEventListener("pointerdown", (e) => {
     TL.drag = { pan: true, x0: e.clientX, left0: TL.left, moved: false };
     return;
   }
-  const mEnd = !REDO.on && tlMusicEndAt(e);
-  if (mEnd) { TL.drag = { mEnd, t: mEnd.start, moved: false }; return; }
+  const ks = !REDO.on && tlKindAt(e);
+  if (ks) return kindGrab(ks, e);
   if (REDO.on) {  // 다시 인식 고르기: 클립 위든 빈 곳이든 끌어 구간 고르기
     TL.drag = { range: true, t0: tlTime(e), moved: false };
     return selectTime(TL.drag.t0, TL.drag.t0);
@@ -140,14 +168,13 @@ tlCv.addEventListener("pointermove", (e) => {
     if (!S.project) return;
     const edge = e.offsetY > TL_RULER && tlEdgeAt(e);
     TL.hoverHead = !edge && tlOnHead(e);
-    tlCv.style.cursor = TL.hoverHead || tlMusicEndAt(e) ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
+    tlCv.style.cursor = tlKindAt(e) ? "grab" : TL.hoverHead ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
       : edge ? (!e.shiftKey && tlPartner(edge.s, edge.which) ? "col-resize" : "ew-resize")
       : tlBlockAt(e) >= 0 ? "grab" : "default";
     return;
   }
   if (d.seek) { d.x = e.clientX; d.alt = e.altKey; d.moved = true; return tlSeek(e); }
   if (d.range) { d.moved = true; d.t1 = tlTime(e); return selectTime(d.t0, d.t1); }
-  if (d.mEnd) { d.moved = true; d.t = Math.max(0, tlTime(e)); return; }
   if (d.pan) {
     const dx = e.clientX - d.x0;
     if (Math.abs(dx) > 3) { d.moved = true; tlCv.style.cursor = "grabbing"; }
@@ -196,7 +223,6 @@ tlCv.addEventListener("pointerup", (e) => {
   if (!d) return;
   if (d.seek) { if (d.playing) video.play(); return; }
   if (d.range) return;
-  if (d.mEnd) return d.moved && moveMusicEnd(d.mEnd, d.t);
   if (d.pan) { tlCv.style.cursor = "grab"; if (!d.moved) tlSeek(e); return; }
   if (d.body && !d.moved) {  // 블록 클릭: 그 줄 선택 + 누른 자리로 재생 위치 (Ctrl·Shift로 더 고를 때는 그대로)
     if (!d.add) { S.sel.clear(); tlSeek(e); }
@@ -219,6 +245,8 @@ function tlSeek(e) {
 }
 
 tlCv.addEventListener("dblclick", (e) => {
+  const ks = tlKindAt(e);
+  if (ks) return editLine(segs().indexOf(ks));  // 딱지 두 번: 그 줄 고치기
   const i = e.offsetY > TL_RULER ? tlBlockAt(e) : -1;
   if (i >= 0) playOnce(i);
 });
@@ -360,7 +388,8 @@ function tlDraw() {
   g.font = "bold 10px 'Malgun Gothic', sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  const kt = (s) => (TL.drag?.mEnd === s && TL.drag.moved ? TL.drag.t : s.start);  // 끝 손잡이를 끄는 중이면 그 시간
+  const kt = kindT;  // 끄는 중이면 그 시간
+  TL.tagRects = [];  // 누르기·끌기용 딱지 자리 (tlKindAt)
   a.forEach((s, i) => {
     if (!s.kind) return;
     const k = isStop(s) ? "stop" : s.kind, [c, ic] = KIND_LOOK[k] || KIND_LOOK.memo;
@@ -369,7 +398,7 @@ function tlDraw() {
     if (t1 < TL.left || kt(s) > TL.left + TL.view) return;
     const X0 = Math.round(x(kt(s))), X1 = Math.round(x(t1));
     g.fillStyle = c;
-    if (k === "stop") { g.fillRect(X0 - 2, h - 15, 4, 13); return; }  // 음악 끝 손잡이
+    if (k === "stop") { g.fillRect(X0 - 2, h - 15, 4, 13); TL.tagRects.push({ s, x0: X0 - 4, x1: X0 + 4, y0: h - 11, y1: h }); return; }  // 음악 끝 손잡이
     if (X1 > X0) { g.globalAlpha = 0.6; g.fillRect(X0, k === "scene" ? h - 4 : h - 9, X1 - X0, 3); }
     g.globalAlpha = 0.45;
     g.fillRect(X0, TL_RULER, 1, h - TL_RULER);
@@ -378,10 +407,20 @@ function tlDraw() {
     g.beginPath();
     g.roundRect(X0 + 1, ty, 14, 14, 3);
     g.fill();
+    TL.tagRects.push({ s, x0: X0 + 1, x1: X0 + 15, y0: ty, y1: ty + 14 });
     g.fillStyle = "#16161a";
     g.fillText(ic, X0 + 8, ty + 7.5);
   });
   g.textAlign = "left";
+  if (KD?.moved) {  // 딱지를 끄는 중: 놓을 시간
+    const label = fmt(KD.t), lx = Math.min(Math.max(x(KD.t) + 18, 2), w - 60);
+    g.font = "11px Consolas, monospace";
+    g.fillStyle = "rgba(0,0,0,.8)";
+    g.fillRect(lx - 4, TL_RULER + 2, g.measureText(label).width + 8, 16);
+    g.fillStyle = "#fff";
+    g.textBaseline = "middle";
+    g.fillText(label, lx, TL_RULER + 10);
+  }
 
   // 끄는 중: 붙은 자리 표시 + 시간
   const d = TL.drag;

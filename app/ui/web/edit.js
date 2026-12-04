@@ -217,19 +217,22 @@ function rerenderAll() {
 
 /* ── 시간 순서 유지 ──
    재생 위치 → 줄 찾기는 줄들이 시작 시간 순이어야 맞다. 시간을 고친 뒤에는 다시 줄 세운다.
-   장면·효과·음악·메모 줄은 바로 뒤 대사에 붙어서 같이 움직인다. */
+   장면 줄은 바로 뒤 대사에 붙어서 같이 움직이고, 효과·음악·메모(■ 음악 끝 포함)는 자기 시간대로 그 사이에 낀다 */
 function sortSegs() {
-  const groups = [];
-  let pending = [];
+  const units = [];
+  let pending = [];  // 아직 대사를 못 만난 장면 줄
   for (const s of segs()) {
-    pending.push(s);
-    if (!s.kind) { groups.push({ t: s.start, rows: pending }); pending = []; }
+    if (s.kind === "scene") pending.push(s);
+    else if (s.kind) units.push({ t: s.start, rows: [s] });
+    else {
+      for (const r of pending) r.start = r.end = s.start;
+      units.push({ t: s.start, rows: [...pending, s] });
+      pending = [];
+    }
   }
-  for (const g of groups) for (const r of g.rows) if (r.kind) r.start = r.end = g.t;
-  const moved = groups.some((g, k) => k && g.t < groups[k - 1].t);
-  if (!moved) return false;
-  groups.sort((a, b) => a.t - b.t);  // 같은 시간이면 원래 순서 유지 (안정 정렬)
-  S.project.segments = [...groups.flatMap((g) => g.rows), ...pending];
+  if (!units.some((u, k) => k && u.t < units[k - 1].t)) return false;
+  units.sort((a, b) => a.t - b.t);  // 같은 시간이면 원래 순서 유지 (안정 정렬)
+  S.project.segments = [...units.flatMap((u) => u.rows), ...pending];
   return true;
 }
 
@@ -848,11 +851,11 @@ async function redoRun(old, start, end, edge = []) {
   const keep = S.project;
   S.project = { segments: [
     { kind: "scene", start: 0, end: 0 }, { id: "a", start: 0, end: 2 },
-    { kind: "effect", start: 5, end: 5 }, { id: "b", start: 1, end: 6 }, { id: "c", start: 7, end: 8 }] };
+    { kind: "effect", start: 5, end: 5 }, { id: "b", start: 1, end: 6 }, { kind: "scene", start: 9, end: 9 }, { id: "c", start: 7, end: 8 }] };
   sortSegs();
   const order = S.project.segments.map((s) => s.id || s.kind).join(",");
-  console.assert(order === "scene,a,effect,b,c", "sortSegs", order);
-  console.assert(S.project.segments[2].start === 1, "sortSegs kind time");
+  console.assert(order === "scene,a,b,effect,scene,c", "sortSegs", order);  // 효과는 자기 시간(5)대로, 장면은 c 에 붙어서
+  console.assert(S.project.segments[3].start === 5 && S.project.segments[4].start === 7, "sortSegs kind time");
   S.project = keep;
 })();
 

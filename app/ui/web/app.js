@@ -304,6 +304,11 @@ function openProject(p, path) {
   migrateCast(p);
   if (p.tips == null && SET.tips) p.tips = SET.tips;  // Tip을 안 적은 작업은 설정의 기본 Tip으로
   for (const x of p.segments) if (x.shot) { x.shots = [x.shot]; delete x.shot; }  // 예전 파일: 사진 한 장 → 여러 장
+  if (!p.kindFree) {  // 예전 파일: 효과·음악·메모는 바로 뒤 대사 시간에 붙어 있었다 → 그 시간을 자기 시간으로 (보이는 건 그대로)
+    let pend = [];
+    for (const x of p.segments) if (x.kind) pend.push(x); else { for (const r of pend) r.start = r.end = x.start; pend = []; }
+    p.kindFree = 1;
+  }
   for (const s of p.segments) if (!s.kind && s.speaker != null && !(s.speaker in p.speakers)) p.speakers[s.speaker] = "";
   for (const [k, v] of Object.entries(p.speakers)) if (!v || v === k) p.speakers[k] = spkDefault(k, p.speakers);  // 이름 없는 화자
   S.project = p;
