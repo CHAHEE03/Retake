@@ -131,6 +131,7 @@ function splitLine(i, t) {
   tail.fix = { start: true, ...(s.fix?.end ? { end: true } : {}) };  // 나눈 자리는 사람이 고른 시간, 끝은 원래 줄 것을 물려받는다
   pin(s, "end");  // 고친 줄을 나누면 둘 다 고친 줄
   if (s.dir) tail.dir = s.dir;
+  if (s.orig != null) tail.orig = "";  // shortcut: 원문은 어디서 자를지 몰라 앞줄에 통째로 둔다. 불편하면 단어 시간으로 원문도 나누기
   segs().splice(i + 1, 0, tail);
   rerenderAll();
   setDirty(true);
@@ -497,6 +498,7 @@ $("bulkMerge").onclick = () => {
   const first = a[ks[0]];
   for (const k of ks.slice(1)) {
     if (isEdited(first) || isEdited(a[k])) first.asr = `${first.asr ?? first.text} ${a[k].asr ?? a[k].text}`.trim();
+    if (first.orig != null || a[k].orig != null) first.orig = `${first.orig ?? first.text} ${a[k].orig ?? a[k].text}`.trim();
     first.text = `${first.text} ${a[k].text}`.trim();
     if (a[k].end >= first.end) { first.end = a[k].end; first.fix = { ...first.fix, end: a[k].fix?.end }; }
   }
@@ -824,6 +826,47 @@ async function withProgress(title, stage, job) {
   }
 }
 
+/* ── 번역 (app/core/translate.py): 원문은 orig 에 남기고 text 를 한국어로.
+   고른 줄이 있으면 그 줄을 (번역한 줄도 원문에서 다시), 없으면 아직 번역 안 한 줄만 (고친 번역을 덮지 않게) ── */
+async function translateRun() {
+  const lang = S.project.language || "ko";
+  if (lang === "ko") return toast("이미 한국어 대본이에요");
+  const a = segs();
+  const ks = (S.sel.size ? selList() : a.map((_, k) => k).filter((k) => a[k].orig == null))
+    .filter((k) => !a[k].kind && (a[k].orig ?? a[k].text).trim());
+  if (!ks.length) return toast(S.sel.size ? "고른 줄에 대사가 없어요" : "번역할 대사가 없어요 (모두 번역했어요)");
+  const st = await api.translate_ready();
+  if (!st.ready && !(await ask("번역 모델을 받을까요?", { text: `처음 한 번만 ${st.size}를 받아요. 받은 뒤에는 인터넷 없이 번역해요.`, ok: "받고 번역" }))) return;
+  const src = ks.map((k) => a[k].orig ?? a[k].text);
+  const r = await withProgress(`대사 ${ks.length}줄`, "번역 중", () => api.translate(src, lang));
+  if (r.error) return toast(r.error, true);
+  snap();
+  ks.forEach((k, j) => { a[k].orig = src[j]; if (r.texts[j]) a[k].text = r.texts[j]; });
+  if (localStorage.getItem("origOn") === null) localStorage.setItem("origOn", "1");  // 처음엔 원문을 같이 보여 준다
+  rerenderAll();
+  setDirty(true);
+  toast(`${ks.length}줄을 번역했어요 · 원문은 [원문]으로 같이 봐요 · Ctrl+Z로 되돌리기`);
+}
+// 번역을 버리고 원문으로 (고른 줄, 없으면 모두). 원문을 고친 뒤 다시 번역할 때
+function revertOrig() {
+  const a = segs(), ks = (S.sel.size ? selList() : a.map((_, k) => k)).filter((k) => a[k].orig != null);
+  if (!ks.length) return toast("번역한 줄이 없어요");
+  snap();
+  for (const k of ks) { if (a[k].orig) a[k].text = a[k].orig; delete a[k].orig; }
+  rerenderAll();
+  setDirty(true);
+  toast(`${ks.length}줄을 원문으로 되돌렸어요 · Ctrl+Z로 되돌리기`);
+}
+function renderOrigBtns() {
+  const has = segs().some((s) => s.orig != null), on = has && localStorage.getItem("origOn") === "1";
+  $("btnOrig").hidden = !has;
+  $("btnOrig").classList.toggle("on", on);
+  $("btnOrig").closest(".panel").classList.toggle("show-orig", on);
+  $("btnTrans").hidden = (S.project.language || "ko") === "ko";
+}
+$("btnTrans").onclick = translateRun;
+$("btnOrig").onclick = () => { localStorage.setItem("origOn", localStorage.getItem("origOn") === "1" ? "0" : "1"); renderOrigBtns(); };
+
 // 고른 줄 다시 인식. 원칙: 사람이 한 것은 절대 덮어쓰지 않는다.
 //  - 고친 글: 글은 그대로, 소리에서 그 글이 나오는 곳을 찾아 시간만 맞춘다
 //  - 손으로 맞춘 시간(fix): 그 끝은 그대로. 글을 안 고쳤으면 그 시간 안의 말소리로 글만 새로
@@ -844,7 +887,7 @@ function redoRange([t0, t1]) {
   redoRun(inside, t0, t1, hit.filter((s) => !inside.includes(s)));
 }
 async function redoRun(old, start, end, edge = []) {
-  const lines = old.map((s) => ({ text: s.text, edited: isEdited(s), start: s.start, end: s.end, fix: s.fix || {} }));
+  const lines = old.map((s) => ({ text: s.orig ?? s.text, edited: isEdited(s) || s.orig != null, start: s.start, end: s.end, fix: s.fix || {} }));
   const nEd = lines.filter((l) => l.edited).length;
   const r = await withProgress(`${fmt(start)} ~ ${fmt(end)}`, old.length && nEd === old.length ? "고친 대사에 맞춰 시간 맞추는 중" : "다시 인식 중",
     () => api.redo(S.project.media_path, start, end, lines, S.project.language || "ko"));

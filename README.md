@@ -5,6 +5,7 @@
 - 영상이나 음성 파일을 넣으면 대사와 말한 사람을 나눠 `시간 | 화자 | 대사` 대본을 만들어요.
 - 대사를 누르면 그 장면부터 재생, 한 줄 반복, 멈추면 제자리로 돌아가기
 - 파형 타임라인에서 대사 시간 맞추기, 고친 대사에 맞춰 다시 인식
+- 일본어·영어 등 외국어 대본을 한국어로 번역 (원문은 따로 남아서 같이 볼 수 있어요)
 - 배역 맞추기(대사를 듣고 누구인지 고르기), 배역 나누기 (예: 2남 1녀 `ㄱ ㄴ ㄷ`, 3남 1녀 `a) b) c) d)`)
 - 목소리 빼기(MR): 내 배역 대사만 목소리를 빼고 들으며 연습
 - 내보내기: 인쇄용(PDF), 워드(DOCX), 웹페이지 대본(HTML), 마크다운(MD), 자막 넣은 영상(MP4 · 편집용 MOV · 무손실 MKV), 자막(SRT), 텍스트(TXT)
@@ -29,6 +30,6 @@ uv run python -m app.main
 
 ## 오픈소스 · 면책
 
-음성 인식은 [faster-whisper](https://github.com/SYSTRAN/faster-whisper), 화자 구분은 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), 영상 처리는 [FFmpeg](https://ffmpeg.org)(GPLv3, 별도 프로그램으로 실행)를 써요. 전체 목록과 라이선스 전문은 프로그램의 **설정 › 정보**에 있어요.
+음성 인식은 [faster-whisper](https://github.com/SYSTRAN/faster-whisper), 화자 구분은 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), 영상 처리는 [FFmpeg](https://ffmpeg.org)(GPLv3, 별도 프로그램으로 실행), 번역은 Meta의 [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-1.3B)(CC-BY-NC 4.0, **비상업 용도만**)을 써요. 전체 목록과 라이선스 전문은 프로그램의 **설정 › 정보**에 있어요.
 
 이 프로그램은 있는 그대로 제공되며 어떤 보증도 하지 않아요. 불러온 영상과 만든 대본·자막의 저작권은 원래 권리자에게 있으니, 개인 연습 용도로 쓰고 공개·배포할 때는 권리자의 허락을 받으세요.

@@ -784,6 +784,27 @@ class Api:
         finally:
             _state["busy"] = None
 
+    def translate_ready(self):
+        """번역 모델을 받아 뒀는지, 크기 (처음이면 받기 전에 사용자에게 묻는다)"""
+        from app.core.models import NLLB_SIZE, nllb_local
+        return {"ready": nllb_local() is not None, "size": NLLB_SIZE}
+
+    def translate(self, texts, language):
+        """대사들을 한국어로. {"texts": [...]} 또는 {"error"}"""
+        from app.core.translate import translate
+        _state["busy"] = "번역하는 중이에요"
+        try:
+            return {"texts": translate(texts, language or "ko",
+                                       lambda f: self._window.evaluate_js(f"onProgress('번역 중', {f:.4f})"),
+                                       lambda f: self._window.evaluate_js(f"onProgress('번역 모델 받는 중 (처음 한 번만)', {f:.4f})"))}
+        except RuntimeError as e:
+            return {"error": str(e)}
+        except Exception:
+            traceback.print_exc()
+            return {"error": "번역하지 못했어요."}
+        finally:
+            _state["busy"] = None
+
     def rediarize(self, media, spans, speakers):
         """화자 다시 나누기: 글은 그대로 두고 줄마다 목소리로 화자만 새로 묶는다.
         spans: [[start, end]] 대사 줄들. {"labels": [묶음 번호], "genders": {"번호": "남"/"여"}, "unsure": [애매한지]} 또는 {"error"}"""

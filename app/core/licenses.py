@@ -25,6 +25,8 @@ EXTRA = [
      "note": "© AfriSpeech. 화자의 성별 짐작에 써요. 처음 실행 때 onnx 파일을 받아요."},
     {"name": "Spleeter 목소리 분리 모델 (Deezer)", "license": "MIT", "url": "https://github.com/deezer/spleeter",
      "note": "목소리 빼기(MR)를 처음 켤 때 sherpa-onnx가 배포하는 onnx 파일을 받아요."},
+    {"name": "NLLB-200 번역 모델 (Meta)", "license": "CC-BY-NC-4.0", "url": "https://huggingface.co/facebook/nllb-200-distilled-1.3B",
+     "note": "© Meta. 대본 번역에 써요. 비상업 용도로만 쓸 수 있어요. 처음 번역할 때 OpenNMT가 CTranslate2용으로 바꾼 파일을 받아요."},
     {"name": "Pretendard 글꼴", "license": "OFL-1.1", "url": "https://github.com/orioncactus/pretendard",
      "note": "화면에 쓰는 글꼴", "file": "../ui/web/fonts/OFL.txt"},
     {"name": "uv", "license": "MIT OR Apache-2.0", "url": "https://github.com/astral-sh/uv", "note": "설치와 실행 도구"},

@@ -74,7 +74,7 @@ function spkDefault(id, sp = S.project.speakers) {
   while (used.has(`화자${n}`)) n++;
   return `화자${n}`;
 }
-const isEdited = (s) => !s.kind && s.asr !== undefined && s.text !== s.asr;  // 사용자가 대사를 고친 줄
+const isEdited = (s) => !s.kind && s.asr !== undefined && (s.orig ?? s.text) !== s.asr;  // 사용자가 대사를 고친 줄 (번역한 줄은 원문으로 본다)
 const busy = () => {
   const el = document.activeElement;
   return el && (el.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
@@ -455,6 +455,7 @@ function renderLines() {
   placeDirPop();
   renderUnsure();
   $("lineCount").textContent = `${n}줄`;
+  renderOrigBtns();
   markFind();
   renderBulk();
   renderStatus();
@@ -485,6 +486,12 @@ function fillBody(body, seg) {
   body.append(txt);
   if (seg.kind === "music" && seg.bgm) body.append(bgmMeta(seg));
   body.append(acts);
+  if (seg.orig && !seg.kind) {  // 번역한 줄의 원문
+    const o = document.createElement("p");
+    o.className = "orig";
+    o.textContent = seg.orig;
+    body.append(o);
+  }
   if (seg.kind === "scene") body.append(sceneMeta(seg));
   if (seg.shots?.length && S.projectPath) {  // 한 줄에 3장까지 가로로 (대본 문서와 같게)
     const row = document.createElement("div");

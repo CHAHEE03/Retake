@@ -100,27 +100,36 @@ def _repo(quality):
     return f"Systran/faster-whisper-{WHISPER_MODELS[quality]}"
 
 
-def whisper_local(quality):
-    """이미 받아 둔 모델 폴더, 없으면 None"""
+# 번역 (원문 → 한국어): NLLB-200 1.3B distilled, CTranslate2 int8 (약 1.4GB). CC-BY-NC-4.0 (비상업)
+NLLB_REPO = "OpenNMT/nllb-200-distilled-1.3B-ct2-int8"
+NLLB_REV = "70f572adafa4794890ce7826156a4209717855af"  # 받는 파일이 바뀌지 않게 버전 고정
+NLLB_FILES = ["config.json", "model.bin", "shared_vocabulary.json", "tokenizer.json"]
+NLLB_SIZE = "약 1.4GB"
+
+
+def _nllb_dir() -> str:
+    d = models_dir() / "nllb"
+    d.mkdir(exist_ok=True)
+    return str(d)
+
+
+def _hf_local(repo, cache, files, rev=None):
+    """이미 받아 둔 모델 폴더, 없으면 None. 꼭 필요한 파일이 다 있고 비어 있지 않아야 쓸 수 있는 것으로 본다"""
     from huggingface_hub import snapshot_download
     try:
-        path = snapshot_download(_repo(quality), cache_dir=whisper_dir(), allow_patterns=WHISPER_FILES,
-                                 local_files_only=True)
+        path = snapshot_download(repo, revision=rev, cache_dir=cache, allow_patterns=files, local_files_only=True)
     except Exception:
         return None
-    # 꼭 필요한 파일이 다 있고 비어 있지 않아야 쓸 수 있는 것으로 본다
-    need = ["model.bin", "config.json", "tokenizer.json"]
-    ok = all((Path(path) / n).is_file() and (Path(path) / n).stat().st_size > 0 for n in need)
-    return path if ok else None
+    need = [f for f in ("model.bin", "config.json", "tokenizer.json") if f in files]
+    return path if all(_ok(Path(path) / n) for n in need) else None
 
 
-def whisper_model(quality, progress=None) -> str:
-    """모델 폴더 경로. 없으면 받으면서 progress(0~1)."""
-    if path := whisper_local(quality):
+def _hf_get(repo, cache, files, what, progress=None, rev=None) -> str:
+    """모델 폴더 경로. 없으면 받으면서 progress(0~1). what: 오류 문구에 쓸 이름"""
+    if path := _hf_local(repo, cache, files, rev):
         return path
     from huggingface_hub import HfApi, snapshot_download
-    repo = _repo(quality)
-    blobs = Path(whisper_dir()) / f"models--{repo.replace('/', '--')}" / "blobs"
+    blobs = Path(cache) / f"models--{repo.replace('/', '--')}" / "blobs"
     done = threading.Event()
 
     def poll(total):
@@ -131,19 +140,35 @@ def whisper_model(quality, progress=None) -> str:
 
     try:
         if progress:
-            info = HfApi().model_info(repo, files_metadata=True)
+            info = HfApi().model_info(repo, revision=rev, files_metadata=True)
             total = sum(s.size or 0 for s in info.siblings
-                        if any(fnmatch.fnmatch(s.rfilename, p) for p in WHISPER_FILES))
+                        if any(fnmatch.fnmatch(s.rfilename, p) for p in files))
             threading.Thread(target=poll, args=(max(total, 1),), daemon=True).start()
-        path = snapshot_download(repo, cache_dir=whisper_dir(), allow_patterns=WHISPER_FILES)
+        path = snapshot_download(repo, revision=rev, cache_dir=cache, allow_patterns=files)
     except Exception as e:
-        raise RuntimeError("음성 인식 모델을 내려받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요. "
+        raise RuntimeError(f"{what} 모델을 내려받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요. "
                            "받던 부분은 이어서 받아요.") from e
     finally:
         done.set()
     if progress:
         progress(1.0)
     return path
+
+
+def whisper_local(quality):
+    return _hf_local(_repo(quality), whisper_dir(), WHISPER_FILES)
+
+
+def whisper_model(quality, progress=None) -> str:
+    return _hf_get(_repo(quality), whisper_dir(), WHISPER_FILES, "음성 인식", progress)
+
+
+def nllb_local():
+    return _hf_local(NLLB_REPO, _nllb_dir(), NLLB_FILES, NLLB_REV)
+
+
+def nllb_model(progress=None) -> str:
+    return _hf_get(NLLB_REPO, _nllb_dir(), NLLB_FILES, "번역", progress, NLLB_REV)
 
 
 # 처음 실행 때 한 번에 받는 목록 (화면 표시용 이름, 대략 크기)

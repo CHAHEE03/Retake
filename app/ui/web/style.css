@@ -1207,3 +1207,9 @@ kbd + kbd { margin-left: 2px; }
 .close-btns :is(#closeCancel, #recNo) { margin-right: auto; }
 /* 넣기 탭에선 배역 일 버튼을 숨겨 넣기만 보이게 */
 #pSpk.tools-on .head-btn { display: none; }
+
+/* 번역한 줄의 원문 (대본 머리 [원문] 을 켜면) */
+.line .orig { display: none; margin: 2px 0 0; font-size: 12.5px; line-height: 19px; color: var(--text-2); }
+.show-orig .line .orig { display: block; flex-basis: 100%; }
+.p-script.doc .line .orig { color: #6b6b75; }
+#btnOrig.on { color: var(--accent); border-color: var(--accent); }
