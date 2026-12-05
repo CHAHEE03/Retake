@@ -742,6 +742,7 @@ kbd + kbd { margin-left: 2px; }
 .exp .sec .row .seg { width: auto; flex: 1; }
 .exp .sec .row .note { margin-left: 4px; }
 .exp .sec .chk { font-size: 13px; }
+.exp .sub-lbl { padding: 6px 0 4px 14px; color: var(--muted); font-size: 11.5px; }
 .exp .chk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 2px 0 4px 14px; }
 .exp-foot input { width: 260px; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; outline: none; }
 .exp-foot input:focus { border-color: var(--accent); }
@@ -972,7 +973,7 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc.doc-no-br .line .br::after { content: " "; font-size: var(--doc-fs, 15px); }
 .p-script.doc.doc-no-hl .line.me { background: none; }
 /* 내보내기에서 뺀 줄 종류: 고칠 수 있게 숨기지 않고 흐리게 */
-.p-script.doc.doc-talk .line[class*=" k-"]:not(.k-memo), .p-script.doc.doc-no-memo .line.k-memo { opacity: .35; }
+.p-script.doc.doc-talk .line[class*=" k-"]:not(.k-memo) { opacity: .35; }  /* 메모는 늘 그대로 (작업에서만 보이고 출력물엔 안 나간다) */
 /* 줄 번호: 대사 줄만 센다 (export 와 같게 전체 대본 기준) */
 .p-script.doc #lines { counter-reset: no; }
 .p-script.doc .line:not([class*=" k-"]):not(.draft) { counter-increment: no; }

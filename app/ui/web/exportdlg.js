@@ -2,7 +2,7 @@
    옵션은 형식 묶음(doc=pdf·html, video, srt, txt)마다 settings.json 의 exportOpts 에 남는다.
    newdlg.js(scrubby, esc), edit.js(withProgress), settings.js(SET) 다음에 불러온다. */
 const EXP_DEFAULT = {
-  doc: { lines: "all", memo: false,  // lines: all 전체 대본 / talk 대사만 (장면·지문·효과·음악 빼고). dir 은 대사 앞 감정
+  doc: { lines: "all",  // lines: all 전체 대본 / talk 대사만 (장면·지문·효과·음악 빼고). dir 은 대사 앞 감정
          cast: true, dir: true, shots: true, times: false, num: false, highlight: true, breath: true,
          size: 15, spacing: 1.75, paper: "A4", margin: 16, range: "all" },
   video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all", audio: "orig" },
@@ -20,10 +20,11 @@ const EXP_UI = {
   doc: [
     ["sec", "내용"],
     ["seg", "lines", "", [["all", "전체 대본"], ["talk", "대사만"]]],
-    ["chk", "dir", "감정 (웃으며)"], ["chk", "shots", "장면 사진", null, "pdf docx html"],
-    ["chk", "cast", "등장인물표"], ["chk", "times", "대사 앞 시간"],
-    ["chk", "breath", "호흡 표시 /"], ["chk", "num", "줄 번호"],
-    ["chk", "highlight", "내 대사 색칠", null, "pdf docx html"], ["chk", "memo", "내 메모"],
+    ["sec", "넣기"],
+    ["sub", "대사 앞"], ["chk", "num", "줄 번호"], ["chk", "times", "시간"],
+    ["sub", "대사 안"], ["chk", "dir", "감정 (웃으며)"], ["chk", "breath", "호흡 표시 /"],
+    ["sub", "대본에", null, null, "pdf docx html md"], ["chk", "cast", "등장인물표"], ["chk", "shots", "장면 사진", null, "pdf docx html"],
+    ["chk", "highlight", "내 대사 색칠", null, "pdf docx html"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
@@ -73,8 +74,8 @@ function expSegs(range) {
   a.forEach((s, i) => { if (s.kind === "scene") scene = i; else if (keep.has(i) && scene >= 0) keep.add(scene); });
   return a.filter((_, i) => keep.has(i));
 }
-// 넣을 줄: 대사만이면 장면·지문·효과·음악을 빼고, 메모는 '내 메모'를 켰을 때만 (옵션 없는 TXT 등도 메모는 뺀다)
-const keepKind = (s, o) => !s.kind || (s.kind === "memo" ? !!o.memo : o.lines !== "talk");
+// 넣을 줄: 대사만이면 장면·지문·효과·음악을 뺀다. 메모는 작업에서만 보이고 어떤 출력물에도 안 나간다
+const keepKind = (s, o) => !s.kind || (s.kind !== "memo" && o.lines !== "talk");
 // 파이썬에 보낼 작업과 옵션
 function expJob(kind = EXP.kind, o = expO()) {
   // 줄 번호(no): 전체 대본에서 대사만 1, 2, 3 … (범위를 골라도 같은 번호)
@@ -133,6 +134,10 @@ function renderExpOpts() {
       continue;
     }
     if (type === "bgmbox") { sec.append(expBgmBox()); continue; }
+    if (type === "sub") {  // 묶음 안 작은 제목 (다음 체크들은 새 격자로)
+      sec.insertAdjacentHTML("beforeend", `<div class="sub-lbl">${key}</div>`);
+      continue;
+    }
     if (type === "chk") {  // 켜고 끄는 칸은 두 칸 격자로 모은다
       if (key === "highlight" && !(S.project.me || []).length) continue;  // 내 배역이 없으면 칠할 게 없다
       let grid = sec.lastElementChild;
@@ -231,7 +236,6 @@ async function renderDocParts() {
   panel.classList.toggle("doc-no-hl", !o.highlight);
   panel.classList.toggle("doc-times", !!o.times);
   panel.classList.toggle("doc-talk", o.lines === "talk");  // 안 나가는 줄은 흐리게
-  panel.classList.toggle("doc-no-memo", !o.memo);
   panel.classList.toggle("doc-num", !!o.num);
   if (!S.project || !isDocView() || !$("docHead")) return;
   const seq = ++docSeq, r = await api.doc_parts(S.project, o);
