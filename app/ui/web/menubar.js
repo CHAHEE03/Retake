@@ -49,8 +49,6 @@ function menuItems(name) {
     { label: "배역 나누기…", fn: openCast, disabled: np },
     { label: "등장인물…", fn: () => $("btnRoles").click(), disabled: np },
     { label: S.sel.size ? `장면 캡처 (고른 ${S.sel.size}줄)` : "장면 캡처…", fn: () => $("btnAutoShot").click(), disabled: np },
-    "hr",
-    { label: "설정…", key: "Ctrl+,", fn: () => openSettings() },
   ];
   if (name === "play") return [
     { label: "재생 / 멈춤", key: "Space", fn: togglePlay, disabled: np },
@@ -86,12 +84,13 @@ $("mbar").onclick = (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   e.stopPropagation();
+  if (b.dataset.m === "settings") { $("spkMenu").hidden = true; return openSettings(); }  // 설정은 메뉴 없이 바로
   if (MB.open === b.dataset.m && !$("spkMenu").hidden) { $("spkMenu").hidden = true; return closeMbar(); }
   openMbar(b);
 };
 $("mbar").onmouseover = (e) => {
   const b = e.target.closest("button");
-  if (b && MB.open && MB.open !== b.dataset.m && !$("spkMenu").hidden) openMbar(b);
+  if (b && b.dataset.m !== "settings" && MB.open && MB.open !== b.dataset.m && !$("spkMenu").hidden) openMbar(b);
 };
 // 메뉴가 닫히면(항목 클릭·바깥 클릭·Esc) 막대 강조도 끈다
 new MutationObserver(() => { if ($("spkMenu").hidden && MB.open) closeMbar(); })
@@ -108,5 +107,5 @@ document.addEventListener("keydown", (e) => {
 function renderKeys() {
   const rows = ["file", "edit", "play"].flatMap((m) => menuItems(m)).filter((it) => it.key);
   $("keysList").innerHTML = rows.map((it) => `<li><span>${esc(it.label.replace(/^✓ /, "").replace("…", ""))}</span><kbd>${esc(it.key)}</kbd></li>`).join("")
-    + "<li><span>대사 시작 / 끝 0.05초 조정</span><kbd>Alt / Ctrl + ← →</kbd></li><li><span>1초 뒤로 / 앞으로</span><kbd>Shift + ← →</kbd></li>";
+    + "<li><span>설정</span><kbd>Ctrl+,</kbd></li><li><span>대사 시작 / 끝 0.05초 조정</span><kbd>Alt / Ctrl + ← →</kbd></li><li><span>1초 뒤로 / 앞으로</span><kbd>Shift + ← →</kbd></li>";
 }
