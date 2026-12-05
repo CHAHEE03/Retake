@@ -12,7 +12,7 @@ if __name__ == "__main__":
     if log.exists() and log.stat().st_size > 1_000_000:  # 매번 실행마다 쌓이니 1MB 넘으면 새로
         log.unlink()
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
-    print(time.strftime("%Y-%m-%d %H:%M:%S"), "시작", os.getpid(), flush=True)
+    print(time.strftime("%Y-%m-%d %H:%M:%S") + f".{int(time.time() * 1000) % 1000:03d}", "파이썬 시작", os.getpid(), flush=True)
     # 작업 표시줄이 이 창을 '파이썬'으로 묶지 않고 Retake 아이콘으로 따로 보여 주게 한다
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Retake.App")
     from app.ui import window

@@ -6,6 +6,10 @@ setlocal
 cd /d "%~dp0"
 
 set "DATA=%LOCALAPPDATA%\Retake"
+rem 시작이 어디서 멈추는지 보려고 단계마다 시각을 남긴다 (프로그램 log.txt 와 같은 파일)
+set "LOG=%APPDATA%\Retake\log.txt"
+if not exist "%APPDATA%\Retake" mkdir "%APPDATA%\Retake"
+>>"%LOG%" echo %date% %time% bat 시작
 set "UV_PYTHON_INSTALL_DIR=%DATA%\python"
 set "UV_CACHE_DIR=%DATA%\cache"
 set "UV_PROJECT_ENVIRONMENT=%DATA%\venv"
@@ -33,13 +37,16 @@ if not exist "%UVDIR%uv.exe" (
 )
 
 if not exist "%UV_PROJECT_ENVIRONMENT%" echo 처음 실행이라 필요한 파일을 받고 있어요. 몇 분 걸릴 수 있어요...
+>>"%LOG%" echo %date% %time% uv sync 시작 %EXTRA%
 "%UVDIR%uv.exe" sync --frozen --quiet %EXTRA%
 if errorlevel 1 (
+    >>"%LOG%" echo %date% %time% uv sync 실패
     echo.
     echo 필요한 파일을 받지 못했어요. 인터넷 연결을 확인하고 다시 실행해 주세요.
     pause
     exit /b 1
 )
+>>"%LOG%" echo %date% %time% uv sync 끝
 
 rem 바탕화면과 시작 메뉴에 Retake 아이콘 바로가기를 만든다 (처음 실행 때, 또는 폴더를 옮긴 뒤 한 번)
 set "MARK=%DATA%\shortcut.txt"
@@ -49,5 +56,6 @@ if /i not "%OLD%"=="%~f0" (
     powershell -NoProfile -Command "$w=New-Object -ComObject WScript.Shell; foreach($d in [Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs')){ $s=$w.CreateShortcut((Join-Path $d 'Retake.lnk')); $s.TargetPath='%~f0'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0app\resources\app.ico'; $s.WindowStyle=7; $s.Save() }" >nul 2>&1 && (echo %~f0)>"%MARK%"
 )
 
+>>"%LOG%" echo %date% %time% 프로그램 실행
 rem uvw + pythonw: 검은 콘솔 창 없이 프로그램 창만 띄우고 이 창은 닫는다
 start "" "%UVDIR%uvw.exe" run --frozen --no-sync pythonw -m app.main %*

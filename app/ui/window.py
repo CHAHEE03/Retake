@@ -28,6 +28,11 @@ from app.core.models import APP_NAME, app_dir
 
 WEB = Path(__file__).parent / "web"
 TOKEN = secrets.token_urlsafe(16)  # 다른 프로그램/웹페이지가 영상 주소를 추측하지 못하게
+def _log(msg):
+    """시작이 어디서 멈추는지 찾으려고 단계마다 log.txt 에 남긴다 (밀리초까지. Retake.bat 줄과 시각으로 맞춰 본다)"""
+    print(time.strftime("%Y-%m-%d %H:%M:%S") + f".{int(time.time() * 1000) % 1000:03d}", msg, flush=True)
+
+
 _state = {"media": None, "mr": None, "bgm": None, "dirty": False, "busy": None}  # 서버는 지금 열린 영상 하나만 내보낸다
 
 # 설명에는 글자·숫자·공백만 쓸 것. "·" 같은 기호가 있으면 pywebview가 대화상자를 열지 않는다
@@ -299,7 +304,7 @@ def _webview_locked():
 
 def _kill_leftovers():
     """이전 실행에서 남은 Retake 프로세스(닫다가 멈춘 파이썬, 저장 폴더를 쥔 WebView2)를 끈다"""
-    print(time.strftime("%Y-%m-%d %H:%M:%S"), "이전 실행이 남아 있어서 정리합니다", flush=True)
+    _log("이전 실행이 남아 있어서 정리합니다")
     data = str(app_dir() / "webview").replace("'", "''")
     ps = ("Get-CimInstance Win32_Process | Where-Object { "
           f"($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -like '*{data}*') -or "
@@ -314,7 +319,7 @@ def _restart(argv):
     if os.environ.get("RETAKE_RESTARTED"):
         ctypes.windll.user32.MessageBoxW(None, "Retake를 시작하지 못했어요.\n컴퓨터를 다시 시작한 뒤 다시 실행해 주세요.", APP_NAME, 0x10)
         _quit()
-    print(time.strftime("%Y-%m-%d %H:%M:%S"), "시작 화면이 멈춰서 다시 시작합니다", flush=True)
+    _log("시작 화면이 멈춰서 다시 시작합니다")
     for pid, _ in _child_pids():
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=_NO_WINDOW)
     ctypes.windll.kernel32.CloseHandle(_mutex)  # 새 실행이 "이미 실행 중"으로 보지 않게
@@ -449,7 +454,9 @@ class Api:
 
     def setup_status(self):
         """처음 실행 준비: 받아야 할 모델 목록과 준비 여부"""
-        return models.setup_status()
+        r = models.setup_status()
+        _log(f"모델 확인 끝 (없는 것 {sum(not x['ready'] for x in r)}개)")
+        return r
 
     def setup_run(self):
         """아직 없는 모델을 차례로 받는다. 진행률은 onSetupProgress(key, 0~1) 로 화면에 보낸다"""
@@ -638,6 +645,8 @@ class Api:
         return {"project": project, "path": path}
 
     def shot_base(self):
+        if not _state.get("ready"):
+            _log("화면 준비 끝 (스크립트가 파이썬을 부름)")
         _state["ready"] = True  # 화면이 처음 부르는 함수: 여기까지 오면 시작이 멈추지 않은 것
         return f"/shot?t={TOKEN}"
 
@@ -1134,7 +1143,10 @@ def run(initial_files=()):
 
     window.events.closing += on_closing
     window.events.closed += _quit  # 창이 닫혔는데 webview.start 가 안 돌아와도 끝나게
+    window.events.shown += lambda: _log("창 보임")
+    window.events.loaded += lambda: _log("화면 불러옴 (index.html)")
     threading.Thread(target=watchdog, daemon=True).start()
+    _log("WebView2 시작")
     webview.start(_bind, window, private_mode=False, storage_path=str(app_dir() / "webview"))
     # 창을 닫으면 바로 끝낸다. 받던 모델이나 변환 스레드를 기다리면 프로그램이 뒤에 남아
     # 다시 실행이 안 된다(하나만 실행 규칙). 받던 파일은 다음에 이어받는다
