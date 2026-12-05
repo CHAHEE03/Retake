@@ -1147,7 +1147,7 @@ function setActive(i, scroll = false) {
   }
   if (seg.kind) $("nowChip").textContent = KIND_NAMES[seg.kind]; else setChip($("nowChip"), seg.speaker);
   $("nowText").textContent = seg.text;
-  const row = box.children[i];
+  const row = box.querySelector(`.line[data-i="${i}"]`);  // 순서로 찾으면 앞의 대본 머리(#docHead)·카드 때문에 한 줄씩 밀린다
   if (!row) return;
   row.classList.add("active");
   if (scroll && Date.now() - S.userScrollAt > 2500) {
