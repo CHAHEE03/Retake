@@ -613,6 +613,7 @@ function rowBody(i) {
 const DIRPOP = $("dirPop");  // renderLines 가 대본을 비워도 잃지 않게 잡아 둔다
 let dirSeg = null;
 function dirClose() {
+  if (!DIRPOP.hidden) DIRPOP.commit?.();  // 직접 쓰기 칸에 쓰다 만 글도 넣고 닫는다 (완료 · 밖 누르기)
   DIRPOP.hidden = true;
   document.querySelectorAll(".line.writing").forEach((r) => r.classList.remove("writing"));
 }
@@ -670,10 +671,10 @@ function dirPick(i, tools) {
     inp.onkeydown = (e) => {
       e.stopPropagation();
       if (e.key === "Escape") cancel();
-      if (e.key !== "Enter" || e.isComposing) return;
-      const v = inp.value.replace(/^\(|\)$/g, "").trim();
-      if (!v) return dirClose();  // 빈 칸에서 Enter = 완료
-      if (v && !dirParts(seg.dir).includes(v)) set(toggleDir(seg.dir, v));
+      if (e.key !== "Enter") return;
+      // 한글은 글자를 조합하는 중에 Enter 를 누르면 조합만 끝나고 Enter 가 다시 안 온다 → 조합이 끝나면 넣는다
+      if (e.isComposing || e.keyCode === 229) return inp.addEventListener("compositionend", () => setTimeout(() => commit() && pop.querySelector("input")?.focus()), { once: true });
+      if (!commit()) return dirClose();  // 빈 칸에서 Enter = 완료
       pop.querySelector("input").focus();
     };
     pop.append(inp);
@@ -686,11 +687,21 @@ function dirPick(i, tools) {
     foot.append(mk("span", "grow", ""), no, ok);
     pop.append(foot);
   };
+  // 직접 쓰기 칸의 글을 감정에 넣는다. 넣었으면 true
+  const commit = () => {
+    const inp = pop.querySelector("input"), v = (inp?.value || "").replace(/^\(|\)$/g, "").trim();
+    if (!v) return false;
+    inp.value = "";
+    if (!dirParts(seg.dir).includes(v)) set(toggleDir(seg.dir, v));
+    return true;
+  };
   const cancel = () => {
+    pop.querySelector("input") && (pop.querySelector("input").value = "");  // 취소는 쓰던 글도 버린다
     if ((seg.dir || "") !== (orig || "")) { set(orig); toast("감정을 되돌렸어요"); }
     dirClose();
   };
   DIRPOP.cancel = cancel;
+  DIRPOP.commit = commit;
   draw();
   pop.hidden = false;
   if (tools) pop.dataset.tools = 1; else delete pop.dataset.tools;

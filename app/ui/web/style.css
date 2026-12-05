@@ -1261,7 +1261,6 @@ kbd + kbd { margin-left: 2px; }
 .line.stale .txt.has-orig::after { content: " •"; color: #e0a44a; }  /* 원문이 바뀌어 번역이 낡음 (고친 줄의 파란 점처럼 작게) */
 
 /* ── 라이트 모드 (settings.js applyMode): 대사 글자·화자 우선. 데이터는 그대로, 보이는 것만 ── */
-.btn.onoff.on { color: var(--accent-2); background: var(--accent-bg); }  /* 켜고 끄는 글자 버튼 (전문가 모드·원문) */
 #btnMode { margin-right: 4px; }
 .lite .tl { height: 72px; }
 /* 시간은 전문가 모드에서만 (라이트는 대사·화자 바로잡기에 집중, 시작은 타임라인 세로선으로) */

@@ -81,7 +81,7 @@ addEventListener("pointermove", (e) => {
   d.drop = d.k === "dir" ? dirTarget(e) : toolDropAt(e, d.k);
   if (!d.k) $("tracks").classList.add("dragging");  // 대사는 "새 화자로" 줄에도 놓을 수 있다
   const gh = $("tkGhost"), who = d.drop?.spk && !d.spk ? ` · ${d.drop.spk === "new" ? "새 화자" : spkName(d.drop.spk)}` : "";
-  gh.textContent = d.drop ? `${d.label}${who} · ${fmt(d.drop.t)}` : d.label;
+  gh.textContent = d.drop ? `${d.label}${who} · ${fmt(d.drop.t)}${d.drop.snap ? ` · 대사 ${d.drop.snap}에 붙음` : ""}` : d.label;
   gh.hidden = false;
   gh.style.setProperty("--c", KIND_LOOK[d.k][0]);
   gh.classList.add("kind");
@@ -167,33 +167,66 @@ async function toolInsert(k, t, at, spk) {
   CARD.el?.querySelector(".cd-main")?.focus();
 }
 // 감정을 붙일 대사: 대본은 놓은 줄, 타임라인·트랙은 그 시간에 말하는 대사
+// 감정 놓을 대사: 타임라인·트랙은 대사 사이에 놓아도 좌우 중 더 가까운 대사로 (트랙은 그 화자 대사만), 그 대사 시작에 막대
 function dirTarget(e) {
   const el = document.elementFromPoint(e.clientX, e.clientY), a = segs(), tk = el?.closest("#tracks .tk-row");
-  if (tk) {  // 화자 트랙: 놓은 대사 조각 (빈 곳이면 없음)
-    const i = tkHit(tk, e);
-    return i < 0 ? null : { i, t: a[i].start };
+  const near = (ok) => {
+    const t = tlTime(e);
+    let best = -1, bd = Infinity;
+    a.forEach((s, i) => {
+      const d = s.kind || !ok(s) ? Infinity : t < s.start ? s.start - t : t > s.end ? t - s.end : 0;
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best < 0 ? null : { i: best, t: a[best].start, tl: true };
+  };
+  if (tk) return near((s) => tk.tk.has(s));  // 새 화자 줄은 대사가 없어 null
+  if (el === tlCv) return near(() => true);
+  const row = el?.closest("#lines .line:not(.draft)");
+  if (!row) return null;
+  let i = +row.dataset.i;  // 장면·효과 줄 위면 위쪽 반은 앞 대사, 아래쪽 반은 뒤 대사
+  if (a[i].kind) {
+    const up = e.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2;
+    const order = up ? [...a.keys()].slice(0, i).reverse() : [...a.keys()].slice(i + 1);
+    i = order.find((k) => !a[k].kind) ?? -1;
   }
-  if (el === tlCv) {
-    const t = tlTime(e), i = a.findIndex((s) => !s.kind && s.start <= t && t <= s.end);
-    return i < 0 ? null : { i, t: a[i].start };
-  }
-  const row = el?.closest("#lines .line:not(.draft)"), i = row ? +row.dataset.i : -1;
-  return i >= 0 && !a[i].kind ? { i, t: a[i].start, row } : null;
+  return i < 0 ? null : { i, t: a[i].start, row: document.querySelector(`.line[data-i="${i}"]`) };
 }
 // 놓을 자리: 타임라인이면 그 시간, 대본이면 놓은 줄의 위쪽 반은 앞에 · 아래쪽 반은 뒤에.
 // 화자 트랙: 대사 조각 위면 그 조각 자리 (대사는 바로 뒤에 같은 화자로, 장면·효과 등은 바로 앞에), 빈 곳이면 그 시간에 그 줄 화자로
 function toolDropAt(e, k = "") {
   const el = document.elementFromPoint(e.clientX, e.clientY), a = segs();
+  // 그 시간 그대로 놓는 것(지문·효과·음악·메모)도 대사 시작·끝 가까이(10px)면 거기에 붙인다: 시작이면 그 대사 앞, 끝이면 뒤
+  const free = (t) => {
+    if (k === "scene") {  // 장면은 늘 대사 앞에 붙는다: 대사 위면 그 대사, 빈 곳이면 좌우 중 시작이 가까운 대사 (막대도 거기에)
+      let best = -1, bd = Infinity;
+      a.forEach((s, i) => {
+        const d = s.kind ? Infinity : s.start <= t && t <= s.end ? 0 : Math.abs(t - s.start);
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best >= 0) return { t: a[best].start, at: best, snap: "앞" };
+    }
+    if (!["act", "effect", "music", "memo"].includes(k)) return { t, at: draftAt(t) };
+    const tol = 10 / tlPx();
+    let best = null;
+    a.forEach((s, i) => {
+      if (s.kind) return;
+      for (const [tt, at, snap] of [[s.start, i, "앞"], [s.end, i + 1, "뒤"]]) {
+        const d = Math.abs(tt - t);
+        if (d <= tol && (!best || d < best.d)) best = { d, t: tt, at, snap };
+      }
+    });
+    return best ? { t: best.t, at: best.at, snap: best.snap } : { t, at: draftAt(t) };
+  };
   const tk = el?.closest("#tracks .tk-row");
   if (tk && tk.tk.kind !== "unsure") {
     const b = tkHit(tk, e), spk = k ? undefined : tk.tk.kind === "new" ? "new" : tk.tk.spk;
     if (b >= 0) return k ? { t: a[b].start, at: b, tl: true } : { t: a[b].end, at: b + 1, tl: true, spk };
     const t = +Math.min(Math.max(tlTime(e), 0), video.duration || Infinity).toFixed(2);
-    return { t, at: draftAt(t), tl: true, spk };
+    return { ...free(t), tl: true, spk };
   }
   if (el === tlCv || el?.closest("#tracks canvas")) {
     const t = +Math.min(Math.max(tlTime(e), 0), video.duration || Infinity).toFixed(2);
-    return { t, at: draftAt(t), tl: true };
+    return { ...free(t), tl: true };
   }
   const row = el?.closest("#lines .line:not(.draft)");
   if (!row) {

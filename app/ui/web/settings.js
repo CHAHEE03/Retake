@@ -23,8 +23,7 @@ const TL_TITLE = $("tl").title;
 function applyMode(announce) {
   const lite = isLite();
   document.body.classList.toggle("lite", lite);
-  $("btnMode").classList.toggle("on", !lite);
-  $("btnMode").textContent = lite ? "일반 모드" : "전문가 모드";  // 지금 모드를 보인다
+  $("btnMode").textContent = lite ? "전문가 모드로" : "일반 모드로";  // 누르면 바뀔 모드를 보인다 (색 채우기 없음)
   for (const b of $("setMode").children) b.classList.toggle("on", b.dataset.v === SET.mode);
   $("tl").title = lite ? "세로선 = 대사 시작 · 세로선 끌기: 시작 맞추기 · 누르기: 그 자리로 · 두 번: 그 대사 재생 · 휠: 확대·축소 · 소리는 있는데 세로선이 없으면 놓친 대사예요" : TL_TITLE;
   window.renderExportBtn?.();
