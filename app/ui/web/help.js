@@ -155,7 +155,7 @@ const HELP = [
       h.at(3000, () => { h.key("Enter"); tx().removeAttribute("contenteditable"); h.off(tx(), "hx-caret"); h.on(".line:nth-child(4)", "edited"); h.away(); });
       return 5600;
     } },
-  { id: "speaker", t: "화자 바꾸기", d: "줄을 누르고 숫자 키를 누르면 배역 칸의 그 번호 화자로 바뀌어요 (0 은 새 화자). 헷갈리면 [배역 맞추기]가 들려주며 물어봐요. 전문가 모드는 화자 트랙에서 조각을 끌어 옮겨도 돼요.", keys: "1~9 화자 · Ctrl·Shift+클릭 여러 줄",
+  { id: "speaker", t: "화자 바꾸기", d: "줄을 누르고 숫자 키를 누르면 배역 칸의 그 번호 화자로 바뀌어요 (0 은 새 화자). 헷갈리면 [배역 맞추기]가 들려주며 물어봐요. 이름을 둘 이상 붙였으면 배역 칸 [⋯ 더보기] › '이름 붙인 목소리로 화자 다시 나누기'가 나머지 줄을 닮은 목소리 쪽으로 옮겨요 (손으로 정한 줄은 그대로). 전문가 모드는 화자 트랙에서 조각을 끌어 옮겨도 돼요.", keys: "1~9 화자 · Ctrl·Shift+클릭 여러 줄",
     lay: "grid-template-columns: 380px 1fr",
     html: () => hxSpk(0, hxCards()) + hxScript(L3()) + hxToast("L(으)로"),
     run(h) {

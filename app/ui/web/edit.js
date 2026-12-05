@@ -1188,7 +1188,7 @@ function speakerKey(n) {
   snap();
   const id = n ? ids[n - 1] : newSpeaker();
   const wasUnsure = ks.some((k) => segs()[k].unsure);
-  for (const k of ks) { segs()[k].speaker = id; delete segs()[k].unsure; }  // 같은 번호를 눌러도 "?" 는 확인한 것으로
+  for (const k of ks) { segs()[k].speaker = id; segs()[k].ok = 1; delete segs()[k].unsure; }  // 같은 번호를 눌러도 "?" 는 확인한 것으로
   rerenderAll();
   setDirty(true);
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);
@@ -1258,6 +1258,29 @@ async function rediarize(count, only) {
   rerenderAll();
   setDirty(true);
   toast(`${spkName(only)}을(를) ${new Set(r.labels).size}명으로 나눴어요 · ${moved}줄이 새 화자로` + (segs().some((s) => s.ok && s.speaker === only) ? " · ✓ 줄은 그대로" : "") + " · Ctrl+Z로 되돌리기");
+}
+
+// 이름 붙인 목소리로 화자 다시 나누기 (배역 칸 ⋯ 더보기): 사람이 정한 줄(s.ok: 손으로 바꾼 줄 · 배역 맞추기 ✓)을
+// 견본으로 화자마다 목소리를 잡고, 나머지 줄을 가장 닮은 화자로 옮긴다. 사람이 정한 줄은 그대로
+const namedSpeakers = () => spkIds().filter((id) => !/^화자\d+$/.test(spkName(id)) && segs().some((s) => !s.kind && s.speaker === id));
+async function respeak() {
+  const ds = segs().filter((s) => !s.kind);
+  const r = await withProgress(baseName(S.project.media_path), "목소리 비교 중",
+    () => api.respeak(S.project.media_path, ds.map((s) => [s.start, s.end]), ds.map((s) => s.speaker), ds.map((s) => !!s.ok)));
+  if (r.error) return toast(r.error, true);
+  const moved = ds.filter((s, k) => r.speakers[k] !== s.speaker).length;
+  if (!moved) return toast("바뀔 줄이 없어요 · 지금 화자가 목소리와 잘 맞아요");
+  const kept = ds.filter((s) => s.ok).length;
+  if (!(await ask(`${moved}줄의 화자가 바뀌어요`, { text: `목소리가 더 닮은 화자로 옮겨요.${kept ? ` 손으로 정한 ${kept}줄은 그대로 둬요.` : ""} Ctrl+Z로 되돌릴 수 있어요.`, ok: "바꾸기" }))) return;
+  snap();
+  ds.forEach((s, k) => {
+    if (s.ok) return;
+    s.speaker = r.speakers[k];
+    if (r.unsure[k]) s.unsure = true; else delete s.unsure;
+  });
+  rerenderAll();
+  setDirty(true);
+  toast(`${moved}줄의 화자를 바꿨어요 · 애매한 줄은 ? 로 표시 · Ctrl+Z로 되돌리기`);
 }
 
 /* ── "?" 애매한 줄: 개수 표시, 누르면 다음 "?" 줄로 가서 한 번 들려준다 ── */

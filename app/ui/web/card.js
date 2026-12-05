@@ -474,7 +474,7 @@ function openCard(i, t = 0, o = {}) {
       idx = CARD.fresh && CARD.fresh === seg ? segs().indexOf(seg) : CARD.i;
       s = segs()[idx];
       if (text !== s.text) setShown(s, text);
-      if (!kind && s.speaker !== v.speaker) { s.speaker = v.speaker; delete s.unsure; }
+      if (!kind && s.speaker !== v.speaker) { s.speaker = v.speaker; s.ok = 1; delete s.unsure; }
     }
     const put = (k, x) => { if (Array.isArray(x) ? x.length : x) s[k] = x; else delete s[k]; };
     if (!kind) put("dir", v.dir);

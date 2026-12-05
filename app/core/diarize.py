@@ -13,6 +13,7 @@ LONG_LINE, CUT, MERGE = 1.5, 0.6, 0.55
 # 애매한 줄("?" 표시): 자기 화자(자기 줄은 빼고)와 닮은 정도 - 가장 닮은 다른 화자와 닮은 정도 < UNSURE.
 # 오징어게임3: 47줄 중 16줄 표시, 그중 12줄이 실제로 틀린 줄 (틀린 16줄 중 12줄을 잡음). TTS는 87줄 중 10줄 표시
 UNSURE = 0.1
+KEEP_W = 3  # 화자 다시 나누기(by_voice)에서 사람이 정한 줄의 무게
 
 
 def embed(samples: np.ndarray, segments, progress=None, download_progress=None):
@@ -71,6 +72,23 @@ def unsure(feats, labels):
     return out
 
 
+def by_voice(feats, labels, keep):
+    """이름 붙인 뒤 화자 다시 나누기. labels: 줄마다 지금 화자, keep: 줄마다 사람이 정한 줄인지.
+    화자마다 목소리 중심(그 화자 줄 전부 + 사람이 정한 줄은 KEEP_W 배)을 만들고, 사람이 안 정한 줄은 가장 닮은 화자로 옮긴다.
+    정한 줄만으로 중심을 잡으면 한 줄 목소리가 흔들려 오히려 더 틀렸다 (오징어게임3·데스노트 화자를 일부러 틀리게 120번: 정한 줄만 = 틀린 줄 늘어남,
+    전부 = 평균 1.5줄 줄어듦, 전부 + 정한 줄 3배 = 2.1줄 줄어듦·나빠진 경우 1번). returns (줄마다 화자, 줄마다 애매한지)"""
+    lab, keep = np.array(labels, dtype=object), np.array(keep, bool)
+    ids = list(dict.fromkeys(labels))
+    if len(ids) < 2:
+        return list(labels), [False] * len(labels)
+    c = np.array([feats[lab == i].sum(0) + (KEEP_W - 1) * feats[(lab == i) & keep].sum(0) for i in ids])
+    c /= np.linalg.norm(c, axis=1, keepdims=True)
+    sim = feats @ c.T
+    top = np.sort(sim, axis=1)
+    out = [labels[k] if keep[k] else ids[int(np.argmax(sim[k]))] for k in range(len(labels))]
+    return out, [bool(not keep[k] and top[k, -1] - top[k, -2] < UNSURE) for k in range(len(labels))]
+
+
 def _cluster(feats):
     import sherpa_onnx
     if len(feats) < 2:
@@ -125,4 +143,14 @@ if __name__ == "__main__":
     flags = unsure(np.array([voice(w, 0.3) for w in who] + [voice(1, 0.3)]), who + [0])
     assert not any(flags[:10]) and flags[10], flags
     assert unsure(feats, [0] * len(feats)) == [False] * len(feats)
+    # by_voice: 잘못 묶인 줄(2, 3번)은 옮기고, 사람이 정한 줄(0, 1번)과 맞는 줄은 그대로
+    clear = np.array([voice(w, 0.3) for w in who])
+    right = ["A" if w == 0 else "B" for w in who]
+    wrong = right[:]
+    wrong[2], wrong[3] = "B", "A"
+    got, flags = by_voice(clear, wrong, [True, True] + [False] * 8)
+    assert got == right, got
+    assert by_voice(clear, wrong, [False] * 3 + [True] + [False] * 6)[0][3] == "A"  # 사람이 정한 줄은 목소리가 달라도 그대로
+    assert not any(flags), flags
+    assert by_voice(clear[:2], ["A", "A"], [False, False])[0] == ["A", "A"]
     print("diarize ok")

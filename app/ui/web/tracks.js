@@ -287,7 +287,7 @@ function tkAssign(ks, id, snapped) {
   ks = ks.filter((k) => segs()[k] && !segs()[k].kind && (segs()[k].speaker !== id || segs()[k].unsure));
   if (!ks.length) return;
   if (!snapped) snap();
-  for (const k of ks) { segs()[k].speaker = id; delete segs()[k].unsure; }
+  for (const k of ks) { segs()[k].speaker = id; segs()[k].ok = 1; delete segs()[k].unsure; }
   rerenderAll();
   setDirty(true);
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);

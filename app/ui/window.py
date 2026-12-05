@@ -842,6 +842,24 @@ class Api:
         finally:
             _state["busy"] = None
 
+    def respeak(self, media, spans, labels, keep):
+        """이름 붙인 목소리로 화자 다시 나누기 (diarize.by_voice). {"speakers": [줄마다 화자], "unsure": [...]} 또는 {"error"}"""
+        from app.core.audio import load_audio
+        from app.core.diarize import by_voice, embed
+        _state["busy"] = "화자를 다시 나누는 중이에요"
+        try:
+            segs = [{"start": float(a), "end": float(b)} for a, b in spans]
+            feats = embed(load_audio(media), segs, lambda f: self._window.evaluate_js(f"onProgress('목소리 비교 중', {f:.4f})"))
+            speakers, unsure = by_voice(feats, labels, keep)
+            return {"speakers": speakers, "unsure": unsure}
+        except RuntimeError as e:
+            return {"error": str(e)}
+        except Exception:
+            traceback.print_exc()
+            return {"error": "화자를 다시 나누지 못했어요."}
+        finally:
+            _state["busy"] = None
+
     # ── 복구 사본 (app_dir/recover): 원본 작업 파일은 건드리지 않고, 강제 종료·오류 뒤 되살리기용 ──
     # key: 작업 파일 경로 (아직 저장 안 한 새 작업은 "media:" + 영상 경로)
     def recover_put(self, key, project):

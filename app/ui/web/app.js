@@ -891,6 +891,7 @@ $("btnSpkMenu").onclick = () => {
     } },
     { label: "화자 트랙 M·S 모두 풀기", disabled: !TK.mute.size && !TK.solo.size, fn: () => { TK.mute.clear(); TK.solo.clear(); renderTracks(); } },
     "hr",
+    { label: "이름 붙인 목소리로 화자 다시 나누기" + (namedSpeakers().length < 2 ? " (화자 이름을 둘 이상 붙이면)" : ""), disabled: namedSpeakers().length < 2, fn: respeak },
     { label: `줄 없는 화자 지우기 (${empty.length})`, disabled: !empty.length, fn: () => {
       snap();
       for (const id of empty) { delete S.project.speakers[id]; delete S.project.cast?.[id]; }
@@ -1025,7 +1026,7 @@ function openSpkMenu(i, anchor) {
   const many = S.sel.has(i) && S.sel.size > 1 ? [...S.sel].filter((k) => !segs()[k].kind) : [i];
   const pick = (id) => {
     snap();
-    for (const k of many) { segs()[k].speaker = id; delete segs()[k].unsure; }
+    for (const k of many) { segs()[k].speaker = id; segs()[k].ok = 1; delete segs()[k].unsure; }  // ok: 사람이 정한 화자 (다시 나누기가 지킨다)
     menu.hidden = true;
     renderSpeakers();
     renderLines();
