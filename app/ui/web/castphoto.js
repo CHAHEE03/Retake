@@ -129,26 +129,41 @@ $("photoCancel").onclick = $("photoClose").onclick = closePhoto;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("photoDlg").hidden) { e.stopImmediatePropagation(); closePhoto(); } }, true);
 addEventListener("resize", () => { if (!$("photoDlg").hidden && $("photoImg").src) photoResize(+$("photoSize").value); });
 
-// 내보내기 창 "등장인물" 아래: 사진 + 소개를 바로 적는 칸 (배역 패널의 소개와 같은 값)
-function expCastBox() {
-  const box = document.createElement("div");
-  box.className = "exp-cast";
+// 등장인물 · 배역표 창 (배역 나누기 오른쪽 버튼): 대사가 있는 화자마다 사진 · 나이 · 소개 (배역 패널 소개와 같은 값)
+let rolesSnapped = false;
+function openRoles() {
+  rolesSnapped = false;
+  renderRoles();
+  $("rolesDlg").hidden = false;
+}
+function renderRoles() {
+  const box = $("rolesList");
+  box.textContent = "";
   const used = new Set(segs().filter((s) => !s.kind).map((s) => s.speaker));
   const ids = Object.keys(S.project.speakers).filter((k) => used.has(k));
+  if (!ids.length) box.innerHTML = `<p class="hint">대사가 있는 화자가 없어요</p>`;
   for (const id of ids) {
     const c = castOf(id), row = document.createElement("div");
     row.className = "ec-row";
-    row.innerHTML = `<button class="ec-ph" title="사진 넣기 · 바꾸기"></button><div><b></b><textarea rows="2" spellcheck="false" placeholder="인물 소개 (예: 47세, 무뚝뚝하지만 정 많은 아버지)"></textarea></div>`;
+    row.innerHTML = `<button class="ec-ph" title="사진 넣기 · 바꾸기"></button><div><b></b><input placeholder="나이 (예: 47세)" spellcheck="false"><textarea rows="2" spellcheck="false" placeholder="인물 소개 (예: 무뚝뚝하지만 정 많은 아버지)"></textarea></div>`;
     const ph = row.querySelector(".ec-ph");
     if (c.photo) ph.style.backgroundImage = `url('${c.photo}')`; else ph.textContent = "+";
-    ph.onclick = () => openPhoto(id, () => { renderExpOpts(); expPreview(); });
+    ph.onclick = () => openPhoto(id, renderRoles);
     row.querySelector("b").textContent = spkName(id);
-    const t = row.querySelector("textarea");
-    t.value = c.desc || "";
-    t.oninput = () => { castOf(id).desc = t.value.trim(); setDirty(true); expPreview(); };
-    t.onkeydown = (e) => e.stopPropagation();
+    const [age, desc] = [row.querySelector("input"), row.querySelector("textarea")];
+    age.value = c.age || "";
+    desc.value = c.desc || "";
+    age.oninput = desc.oninput = () => {
+      if (!rolesSnapped) { snap(); rolesSnapped = true; }  // 창 한 번 열 때 되돌리기 한 칸
+      c.age = age.value.trim();
+      c.desc = desc.value.trim();
+      setDirty(true);
+    };
+    age.onkeydown = desc.onkeydown = (e) => { if (e.key !== "Escape") e.stopPropagation(); };
     box.append(row);
   }
-  if (EXP.kind === "md") box.insertAdjacentHTML("beforeend", `<p class="hint">마크다운에는 사진이 들어가지 않아요</p>`);
-  return box;
 }
+function closeRoles() { $("rolesDlg").hidden = true; renderSpeakers(); }
+$("btnRoles").onclick = openRoles;
+$("rolesClose").onclick = $("rolesOk").onclick = closeRoles;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rolesDlg").hidden && $("photoDlg").hidden) closeRoles(); });

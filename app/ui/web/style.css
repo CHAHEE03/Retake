@@ -822,8 +822,8 @@ kbd + kbd { margin-left: 2px; }
 .exp-cast { margin: 2px 0 8px 14px; display: flex; flex-direction: column; gap: 6px; }
 .ec-row { display: flex; gap: 8px; align-items: flex-start; }
 .ec-row > div { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
-.ec-row textarea { padding: 5px 7px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; resize: vertical; outline: none; }
-.ec-row textarea:focus { border-color: var(--accent); }
+.ec-row textarea, .ec-row input { padding: 5px 7px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; resize: vertical; outline: none; }
+.ec-row textarea:focus, .ec-row input:focus { border-color: var(--accent); }
 .ec-ph { flex: none; width: 42px; height: 56px; border-radius: 4px; border: 1px dashed var(--line-2); background: var(--bg) center/cover; color: var(--text-2); font-size: 18px; cursor: pointer; }
 .ec-ph[style] { border-style: solid; }
 .ec-ph:hover { border-color: var(--accent); }

@@ -16,7 +16,7 @@ const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mk
 const EXP_UI = {
   doc: [
     ["sec", "내용"],
-    ["chk", "cast", "등장인물 · 배역표"], ["castbox"], ["chk", "dir", "지문 (괄호)"],
+    ["chk", "cast", "등장인물 · 배역표"], ["chk", "dir", "지문 (괄호)"],
     ["chk", "shots", "장면 사진", null, "pdf docx html"], ["chk", "highlight", "내 대사 강조", null, "pdf docx html"], ["chk", "breath", "호흡 표시 ( / )"],
     ["chk", "times", "대사 앞에 시간"], ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
@@ -117,7 +117,6 @@ function renderExpOpts() {
       continue;
     }
     if (type === "bgmbox") { sec.append(expBgmBox()); continue; }
-    if (type === "castbox") { if (o.cast) sec.append(expCastBox()); continue; }
     const row = document.createElement("div");
     row.className = "row";
     if (type === "chk") {
