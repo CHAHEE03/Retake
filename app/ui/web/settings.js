@@ -1,6 +1,6 @@
 /* ── 설정 (Ctrl+,): app_dir/settings.json. 바꾸면 바로 저장 ──
-   mode: lite|pro ('전문가 모드' 버튼. lite=끔: 대사 글자·화자 우선, 시간은 시작만 / pro=켬: 전부) · startup: home|last · recover: on|off · exportKind: pdf|docx|html|md|video|mov|mkv|srt|txt · exportDir: media|docs|last */
-const SET_DEFAULT = { mode: "lite", startup: "home", exportKind: "pdf", exportDir: "media", recover: "on" };
+   mode: lite|pro ('전문가 모드' 버튼. lite=끔: 대사 글자·화자 우선, 시간은 시작만 / pro=켬: 전부) · startup: home|last · recover: on|off · exportKind: pdf|docx|html|md|video|mov|mkv|srt|txt · exportDir: media|docs|last · credit: on|off (출력물 맨 아래 출처 한 줄) */
+const SET_DEFAULT = { mode: "lite", startup: "home", exportKind: "pdf", exportDir: "media", recover: "on", credit: "on" };
 let SET = { ...SET_DEFAULT };
 
 async function loadSettings() {
@@ -13,6 +13,7 @@ async function saveSetting(key, value) {
   SET[key] = value;
   if (key === "exportKind") window.renderExportBtn?.();
   if (key === "mode") applyMode(true);
+  if (key === "credit") window.renderDocParts?.();
   await api.set_settings({ [key]: value });
 }
 

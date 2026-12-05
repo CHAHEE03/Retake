@@ -2,12 +2,12 @@
    옵션은 형식 묶음(doc=pdf·html, video, srt, txt)마다 settings.json 의 exportOpts 에 남는다.
    newdlg.js(scrubby, esc), edit.js(withProgress), settings.js(SET) 다음에 불러온다. */
 const EXP_DEFAULT = {
-  doc: { scene: true, act: true, effect: true, music: true, memo: false,  // 넣을 줄 종류 (dir 은 대사 앞 감정)
-         cast: true, dir: true, shots: true, times: false, highlight: true, breath: true, credit: true,
+  doc: { lines: "all", memo: false,  // lines: all 전체 대본 / talk 대사만 (장면·지문·효과·음악 빼고). dir 은 대사 앞 감정
+         cast: true, dir: true, shots: true, times: false, num: false, highlight: true, breath: true,
          size: 15, spacing: 1.75, paper: "A4", margin: 16, range: "all" },
   video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all", audio: "orig" },
   srt: { names: true, dirs: false },
-  txt: { fmt: "name", credit: true },
+  txt: { fmt: "name" },
 };
 const EXP_GROUP = { pdf: "doc", docx: "doc", html: "doc", md: "doc", video: "video", mov: "video", mkv: "video", srt: "srt", txt: "txt" };
 const EXP_SUFFIX = { pdf: " 대본.pdf", docx: " 대본.docx", mov: " 자막.mov", mkv: " 자막.mkv", html: " 대본.html", md: " 대본.md", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
@@ -18,13 +18,12 @@ const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mk
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
 const EXP_UI = {
   doc: [
-    ["sec", "대본에 넣을 줄"],
-    ["chk", "scene", "# 장면"], ["chk", "act", "( ) 지문"], ["chk", "dir", "감정 (웃으며)"],
-    ["chk", "effect", "E. 효과"], ["chk", "music", "M. 음악"], ["chk", "memo", "메모"],
-    ["sec", "그 밖에"],
-    ["chk", "cast", "등장인물표"], ["chk", "shots", "장면 사진", null, "pdf docx html"],
-    ["chk", "times", "대사 앞 시간"], ["chk", "breath", "호흡 표시 /"],
-    ["chk", "highlight", "내 대사 색칠", null, "pdf docx html"], ["chk", "credit", "맨 아래 출처"],
+    ["sec", "내용"],
+    ["seg", "lines", "", [["all", "전체 대본"], ["talk", "대사만"]]],
+    ["chk", "dir", "감정 (웃으며)"], ["chk", "shots", "장면 사진", null, "pdf docx html"],
+    ["chk", "cast", "등장인물표"], ["chk", "times", "대사 앞 시간"],
+    ["chk", "breath", "호흡 표시 /"], ["chk", "num", "줄 번호"],
+    ["chk", "highlight", "내 대사 색칠", null, "pdf docx html"], ["chk", "memo", "내 메모"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
@@ -50,7 +49,7 @@ const EXP_UI = {
   ],
   srt: [["sec", "자막"], ["chk", "names", "이름 붙이기"], ["chk", "dirs", "감정 (웃으며)"]],
   txt: [["sec", "형식"], ["seg", "fmt", "", [["name", "이름: 대사"], ["time", "시간 이름: 대사"], ["text", "대사만"]]],
-        ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"]],
+      ],
 };
 
 const EXP = { kind: "pdf", opts: structuredClone(EXP_DEFAULT), dir: "", lang: null };
@@ -74,11 +73,14 @@ function expSegs(range) {
   a.forEach((s, i) => { if (s.kind === "scene") scene = i; else if (keep.has(i) && scene >= 0) keep.add(scene); });
   return a.filter((_, i) => keep.has(i));
 }
+// 넣을 줄: 대사만이면 장면·지문·효과·음악을 빼고, 메모는 '내 메모'를 켰을 때만 (옵션 없는 TXT 등도 메모는 뺀다)
+const keepKind = (s, o) => !s.kind || (s.kind === "memo" ? !!o.memo : o.lines !== "talk");
 // 파이썬에 보낼 작업과 옵션
 function expJob(kind = EXP.kind, o = expO()) {
-  // 넣을 줄 종류: 옵션이 없는 형식(TXT 등)도 메모는 뺀다 (나만 보는 것)
-  const proj = { ...S.project, segments: langSegs(expSegs(o.range), expLang()).filter((s) => !s.kind || (o[s.kind] ?? s.kind !== "memo")) };
-  const send = { ...o };
+  // 줄 번호(no): 전체 대본에서 대사만 1, 2, 3 … (범위를 골라도 같은 번호)
+  const no = new Map(segs().filter((s) => !s.kind).map((s, k) => [s.id, k + 1]));
+  const proj = { ...S.project, segments: langSegs(expSegs(o.range), expLang()).filter((s) => keepKind(s, o)).map((s) => (s.kind ? s : { ...s, no: no.get(s.id) })) };
+  const send = { ...o, credit: SET.credit !== "off" };
   if (EXP_GROUP[kind] === "video") {
     send.duration = video.duration || 0;
     if (o.range === "sel") {
@@ -218,7 +220,7 @@ function expSet(key, value, keepOpts) {
 function expSave() { saveSetting("exportOpts", EXP.opts); renderDocParts(); }
 
 /* ── [대본] 보기를 출력물처럼: 문서 내보내기 옵션(글자 크기·줄 간격·지문·호흡·시간·강조·등장인물·출처)을 그대로 쓴다 ── */
-const docOpts = () => ({ ...EXP_DEFAULT.doc, ...(SET.exportOpts || {}).doc });
+const docOpts = () => ({ ...EXP_DEFAULT.doc, ...(SET.exportOpts || {}).doc, credit: SET.credit !== "off" });
 let docSeq = 0;
 async function renderDocParts() {
   const panel = $("lines").closest(".panel"), o = docOpts();
@@ -228,7 +230,9 @@ async function renderDocParts() {
   panel.classList.toggle("doc-no-br", !o.breath);
   panel.classList.toggle("doc-no-hl", !o.highlight);
   panel.classList.toggle("doc-times", !!o.times);
-  for (const k of ["scene", "act", "effect", "music", "memo"]) panel.classList.toggle("doc-no-" + k, !o[k]);  // 안 나가는 줄은 흐리게
+  panel.classList.toggle("doc-talk", o.lines === "talk");  // 안 나가는 줄은 흐리게
+  panel.classList.toggle("doc-no-memo", !o.memo);
+  panel.classList.toggle("doc-num", !!o.num);
   if (!S.project || !isDocView() || !$("docHead")) return;
   const seq = ++docSeq, r = await api.doc_parts(S.project, o);
   if (seq !== docSeq || !r || r.error) return;

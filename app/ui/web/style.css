@@ -972,8 +972,11 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc.doc-no-br .line .br::after { content: " "; font-size: var(--doc-fs, 15px); }
 .p-script.doc.doc-no-hl .line.me { background: none; }
 /* 내보내기에서 뺀 줄 종류: 고칠 수 있게 숨기지 않고 흐리게 */
-.p-script.doc.doc-no-scene .line.k-scene, .p-script.doc.doc-no-act .line.k-act, .p-script.doc.doc-no-effect .line.k-effect,
-.p-script.doc.doc-no-music .line.k-music, .p-script.doc.doc-no-memo .line.k-memo { opacity: .35; }
+.p-script.doc.doc-talk .line[class*=" k-"]:not(.k-memo), .p-script.doc.doc-no-memo .line.k-memo { opacity: .35; }
+/* 줄 번호: 대사 줄만 센다 (export 와 같게 전체 대본 기준) */
+.p-script.doc #lines { counter-reset: no; }
+.p-script.doc .line:not([class*=" k-"]):not(.draft) { counter-increment: no; }
+.p-script.doc.doc-num .line:not([class*=" k-"]):not(.draft)::before { margin-right: .5em; content: counter(no) ". "; color: #8a8a94; font: 500 .8em Consolas, monospace; }
 .p-script.doc.doc-times .line:not([class*=" k-"]) .time { display: inline; margin-right: .5em; color: #8a8a94; font: 500 .8em Consolas, monospace; }
 .p-script.doc.doc-times .line .time .dur { display: none; }
 .p-script:not(.doc) .scn-meta.empty { display: none; }

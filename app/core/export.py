@@ -86,7 +86,8 @@ def to_txt(project, fmt="name", footer=False) -> str:
 
 
 # 내보내기 창에서 바꿀 수 있는 문서 옵션 (export.js 기본값과 같게)
-DOC_OPTS = {"cast": True, "dir": True, "shots": True, "times": False, "highlight": True,
+# num: 대사 번호 (seg["no"], 화면이 전체 대본 기준으로 매겨 보낸다 → 범위를 골라도 번호가 같다)
+DOC_OPTS = {"cast": True, "dir": True, "shots": True, "times": False, "num": False, "highlight": True,
             "breath": True, "credit": True, "size": 15, "spacing": 1.75, "paper": "A4", "margin": 16}
 
 DOC_CSS = """
@@ -113,7 +114,6 @@ h2 { font-size: 15px; margin: 28px 0 10px; }
 .br { color: #d04a4a; font-weight: 700; margin: 0 .2em; }
 figure { margin: 22px 0 10px; break-inside: avoid; display: flex; gap: 6px; }
 figure img { width: calc((100% - 12px) / 3); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; display: block; }
-figure.n1 img { width: 100%; max-width: 360px; aspect-ratio: auto; }
 .end { text-align: center; margin: 48px 0 0; font-weight: 700; }
 .wc { display: flex; gap: 14px; align-items: flex-start; break-inside: avoid; margin: 0 0 10px; }
 .wc b { display: block; margin-bottom: 3px; }
@@ -310,7 +310,7 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
             out.append(f"<figure class=\"n{len(shots)}\">{imgs}</figure>")
         if kind:
             continue
-        stamp = f"<span class=\"t\">{int(s['start']) // 60:02}:{int(s['start']) % 60:02}</span>" if o["times"] else ""
+        stamp = (f"<span class=\"t\">{s['no']}.</span>" if o["num"] and s.get("no") else "")             + (f"<span class=\"t\">{int(s['start']) // 60:02}:{int(s['start']) % 60:02}</span>" if o["times"] else "")
         if s["speaker"] == turn:
             out.append("<br>" + stamp + _line_html(s, o, ol))
         else:
@@ -385,7 +385,7 @@ def to_md(project, opts=None) -> str:
         else:
             code = _codes(project, s["speaker"])
             d = _dir_text(s, ol) if o["dir"] else ""
-            stamp = f"`{int(s['start']) // 60:02}:{int(s['start']) % 60:02}` " if o["times"] else ""
+            stamp = (f"`{s['no']}.` " if o["num"] and s.get("no") else "") + (f"`{int(s['start']) // 60:02}:{int(s['start']) % 60:02}` " if o["times"] else "")
             out += [f"{stamp}**{esc((code + ' ' if code else '') + _name(project, s))} :** "
                     + (f"**({esc(d)})** " if d else "") + (f"*{text(s['text'])}*" if _sound(s["text"]) else text(s["text"]))
                     + (f"  \n<sub>{text(s['sub'])}</sub>" if s.get("sub") else ""), ""]
@@ -514,12 +514,12 @@ def to_docx(project, path, shots_dir=None, opts=None):
                 body.append(_para([_run("(* ", color="D04A4A"), *_text_runs(t, o, "D04A4A"), _run(")", color="D04A4A")], after=100))
         if shots:  # 한 줄에 3장까지 가로로
             turn = None
-            w = 9 if len(shots) == 1 else 5.4
+            w = 5.4  # 한 장이어도 여러 장일 때와 같은 크기
             body.append(_para([img(f.read_bytes(), "gif" if f.suffix == ".gif" else "jpeg", w) + '<w:r><w:t xml:space="preserve"> </w:t></w:r>'
                                for f in shots], before=300, after=140, keep=True))
         if kind:
             continue
-        stamp = [_run(f"{int(s['start']) // 60:02}:{int(s['start']) % 60:02} ", color="8A8A94", mono=True)] if o["times"] else []
+        stamp = ([_run(f"{s['no']}. ", color="8A8A94", mono=True)] if o["num"] and s.get("no") else [])             + ([_run(f"{int(s['start']) // 60:02}:{int(s['start']) % 60:02} ", color="8A8A94", mono=True)] if o["times"] else [])
         runs = []
         d = _dir_text(s, ol) if o["dir"] else ""
         if d:
@@ -707,4 +707,6 @@ if __name__ == "__main__":
     dp = doc_parts(p, {"cast": False, "credit": False, "size": 18})
     assert "<h1>" in dp["head"] and "등장인물" not in dp["head"] and "수고하셨습니다" in dp["foot"] and "credit" not in dp["foot"], dp
     assert ".page {" in dp["css"] and "body {" not in dp["css"] and "font-size: 18px" in dp["css"], dp["css"][-200:]
+    n = {"speakers": {"SPEAKER_0": "A"}, "segments": [{"id": 0, "start": 0, "end": 1, "speaker": "SPEAKER_0", "text": "가", "no": 12}]}
+    assert "<span class=\"t\">12.</span>" in to_html(n, opts={"num": True}) and "12." not in to_html(n) and "`12.` " in to_md(n, {"num": True}), to_md(n, {"num": True})
     print("export ok")
