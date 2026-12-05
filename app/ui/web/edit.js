@@ -436,15 +436,16 @@ function toggleSel(i, range) {
 }
 /* ── 다시 인식 · 번역 고르기: 버튼을 누르면 고른 줄이 있으면 바로, 없으면 고르기 모드 (+ [전체] 버튼) ──
    대본에서 줄을 누르면 고르기(Shift 범위), 타임라인·화자 트랙을 끌면 그 시간 (timeline.js · tracks.js)
-   [전체]: 다시 인식 = 글을 고친 뒤 시간을 아직 안 맞춘 줄(needAlign), 번역 = 번역이 없거나 낡은 줄(needTr) */
+   [전체]: 다시 인식 = 글을 고친 뒤 시간을 아직 안 맞춘 줄(needAlign), 번역 = 번역이 없거나 낡은 줄(needTr), 장면 캡처 = 모든 대사 */
 const REDO = { on: false, mode: "asr" };
 const PICK = {
   asr: { msg: "다시 인식할 줄을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 타임라인·트랙에서 끌기", go: "다시 인식", all: "고친 줄 전체", need: needAlign },
   tr: { msg: "번역할 줄을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 타임라인·트랙에서 끌기", go: "번역", all: "번역 안 된 줄 전체", need: needTr },
+  shot: { msg: "장면 사진을 넣을 줄을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 타임라인·트랙에서 끌기", go: "장면 캡처", all: "전체", need: (s) => !s.kind },
 };
 function redoStart(mode = "asr") {
   if (!S.project) return;
-  if (S.sel.size) return mode === "tr" ? translateRun() : $("bulkRedo").click();
+  if (S.sel.size) return mode === "tr" ? translateRun() : mode === "shot" ? autoShot(selList()) : $("bulkRedo").click();
   REDO.on = true;
   REDO.mode = mode;
   REDO.range = null;
@@ -476,14 +477,15 @@ async function redoChanged() {
 }
 $("btnAsr").onclick = () => redoStart("asr");
 $("btnTrans").onclick = () => redoStart("tr");
-$("redoAll").onclick = () => { const m = REDO.mode; redoEnd(); clearSel(); m === "tr" ? translateRun() : redoChanged(); };
+$("btnAutoShot").onclick = () => redoStart("shot");
+$("redoAll").onclick = () => { const m = REDO.mode; redoEnd(); clearSel(); m === "tr" ? translateRun() : m === "shot" ? autoShot() : redoChanged(); };
 $("redoGo").onclick = () => {
   const span = redoSpan();
   if (REDO.mode === "asr") return span ? redoRange(span) : $("bulkRedo").click();
   const a = segs(), ks = span ? a.map((s, k) => k).filter((k) => !a[k].kind && a[k].end > span[0] && a[k].start < span[1]) : selList();
   redoEnd();
   clearSel();
-  translateRun(ks);
+  REDO.mode === "shot" ? autoShot(ks) : translateRun(ks);
 };
 // 고르기 모드에선 대본 줄을 누르면 재생 대신 고르기
 $("lines").addEventListener("click", (e) => {

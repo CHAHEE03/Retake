@@ -344,7 +344,8 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; position
   color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .03em;
 }
 .cols > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.cols em { font-style: normal; font-weight: 450; letter-spacing: 0; margin-left: 10px; color: #5f5f68; }
+.cols .hint { font-style: normal; font-weight: 450; color: #5f5f68; cursor: help; }
+.cols .hint:hover { color: var(--text-2); }
 .lines { overflow-y: auto; flex: 1; padding: 4px 0 40vh; scroll-padding: 80px 0; }
 .line {
   position: relative;
@@ -558,7 +559,7 @@ kbd + kbd { margin-left: 2px; }
 .line.k-scene { background: rgba(255,255,255,.035); }
 .line.k-scene .txt { font-weight: 700; }
 .line.k-scene .txt::before { content: "# "; color: var(--muted); }
-.line.k-act .txt { color: #aab6c8; font-style: italic; }
+.line.k-act .txt { color: #aab6c8; font-weight: 700; }
 .line.k-act .txt::before { content: "("; }
 .line.k-act .txt::after { content: ")"; }
 .line.k-effect .txt { font-weight: 600; color: #d7d7de; }
@@ -729,7 +730,7 @@ kbd + kbd { margin-left: 2px; }
 .exp-view.text pre { margin: 0; padding: 12px 14px; height: 100%; overflow: auto; font: 12px/1.6 var(--mono); color: var(--text-2); white-space: pre-wrap; }
 .exp-view.vid { display: grid; place-items: center; }
 .exp-view.vid canvas { width: 100%; height: auto; display: block; }
-.exp-view.vid .sub { position: absolute; left: 0; right: 0; text-align: center; color: #fff; font-family: "Malgun Gothic", sans-serif; paint-order: stroke fill; padding: 0 8px; }
+.exp-view.vid .sub { white-space: pre-line; position: absolute; left: 0; right: 0; text-align: center; color: #fff; font-family: "Malgun Gothic", sans-serif; paint-order: stroke fill; padding: 0 8px; }
 .exp-sum { margin: 0; color: var(--muted); font-size: 12px; }
 .exp-kinds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 12px 0 6px; }
 .exp-kinds button { display: grid; gap: 2px; padding: 8px 4px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel-2); color: var(--text-2); font: inherit; cursor: pointer; text-align: center; }
@@ -857,22 +858,22 @@ kbd + kbd { margin-left: 2px; }
 .seg.mini button.on { box-shadow: none; }
 .p-script.doc .cols { display: none; }
 .p-script.doc .lines { background: #f7f6f2; color: #1b1b1f; padding: 28px 0 40vh; }
-.p-script.doc .line { display: block; max-width: 760px; margin: 0 auto; padding: 8px 36px 8px 34px; border-left: 3px solid transparent; border-top: 0; font-size: 15px; line-height: 1.75; }
+.p-script.doc .line { display: block; max-width: 760px; margin: 0 auto; padding: 8px 36px 8px 34px; border-left: 3px solid transparent; border-top: 0; font-size: var(--doc-fs, 15px); line-height: var(--doc-lh, 1.75); }
 .p-script.doc .line.cont { padding-top: 0; }
 .p-script.doc .line:hover { background: rgba(0, 0, 0, .035); }
 .p-script.doc .line.active { background: rgba(47, 107, 255, .09); border-left-color: var(--accent); }
 .p-script.doc .line.me { background: #fff3b0; }
 .p-script.doc .line.me.active { background: #ffe98a; }
 .p-script.doc .line .idx, .p-script.doc .line .time, .p-script.doc .line .kind { display: none; }
-.p-script.doc .line .chip { display: inline; padding: 0; margin-right: 6px; background: none; color: #1b1b1f; font-family: inherit; font-weight: 700; font-size: 15px; line-height: 1.75; border-radius: 0; }
+.p-script.doc .line .chip { display: inline; padding: 0; margin-right: 6px; background: none; color: #1b1b1f; font-family: inherit; font-weight: 700; font-size: var(--doc-fs, 15px); line-height: var(--doc-lh, 1.75); border-radius: 0; }
 .p-script.doc .line .chip:hover { background: none; text-decoration: underline; }
 .p-script.doc .line .chip::before { content: attr(data-code) " "; }
 .p-script.doc .line .chip::after { content: " :"; }
 .p-script.doc .line.cont .chip { display: none; }
 .p-script.doc .line .body, .p-script.doc .line:hover .body, .p-script.doc .line.active .body { display: inline; padding-right: 0; }
-.p-script.doc .line .txt { display: inline; font-size: 15px; line-height: 1.75; color: #1b1b1f; }
-.p-script.doc .line .dir { color: #6b6b75; font-size: 15px; margin-right: 4px; }
-.p-script.doc .line .br { color: #d04a4a; }
+.p-script.doc .line .txt { display: inline; font-size: var(--doc-fs, 15px); line-height: var(--doc-lh, 1.75); color: #1b1b1f; }
+.p-script.doc .line .dir { color: #6b6b75; font-size: var(--doc-fs, 15px); margin-right: 4px; }
+.p-script.doc .line .br { color: #d04a4a; margin: 0 .2em; }
 .p-script.doc .line .shots { display: flex; margin: 12px 0 4px; }
 .p-script.doc .line .shot img { max-width: 220px; border-color: #ddd; }
 .p-script.doc .line.k-scene { background: none; padding-top: 26px; }
@@ -882,7 +883,7 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .line.k-music .txt { color: #3557c5; }
 .p-script.doc .line.k-memo .txt { color: #d04a4a; }
 .p-script.doc .line.k-act .txt { color: #55555f; }
-.p-script.doc .scn-meta { display: block; color: #1b1b1f; font-size: 15px; margin: 0; }
+.p-script.doc .scn-meta { display: block; color: #1b1b1f; font-size: var(--doc-fs, 15px); margin: 0; }
 .p-script.doc .sm-desc { font-weight: 700; }
 .p-script.doc .sm-tag { color: #7a7a85; font-size: 13px; margin-right: 8px; }
 .p-script.doc .line .txt[contenteditable="true"] { background: #fff; color: #1b1b1f; box-shadow: 0 0 0 2px var(--accent); }
@@ -953,6 +954,24 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .line .acts [data-act="del"] { display: none; }
 /* 대본 보기: 사진 · GIF 는 늘 보이고, 고치기는 마우스를 댄 줄에서 맨 뒤에 */
 .p-script.doc .line .acts { opacity: 1; pointer-events: auto; padding: 0; background: none; box-shadow: none; }
+.p-script.doc .line:not(:hover):not(.active) .acts { visibility: hidden; }  /* 사진·GIF 는 마우스를 올린 줄만 (출력물엔 없다) */
+/* 대본 보기 = 출력물 모양 (export.py DOC_CSS): 머리·꼬리, 장면 시간·분위기, 내보내기 옵션 */
+.doc-part { display: none; }
+.p-script.doc .doc-part { display: block; white-space: normal; box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: 0 36px 0 34px; }
+.p-script.doc #docHead { padding-bottom: 8px; }
+.p-script.doc #docFoot { padding-top: 32px; }
+.scn-meta .sm-doc { display: none; }
+.p-script.doc .scn-meta .sm-list { display: none; }
+.p-script.doc .scn-meta .sm-doc { display: block; }
+.p-script.doc .scn-meta .sm-doc > span { display: block; }
+.p-script.doc .scn-meta .sm-mood { color: #7a7a85; font-size: .85em; }
+.p-script.doc .line.k-scene .txt[data-when]::after { content: " (" attr(data-when) ")"; }
+.p-script.doc.doc-no-dir .line .dir, .p-script.doc.doc-no-dir .line .ol { display: none; }
+.p-script.doc.doc-no-br .line .br { font-size: 0; margin: 0; }
+.p-script.doc.doc-no-br .line .br::after { content: " "; font-size: var(--doc-fs, 15px); }
+.p-script.doc.doc-no-hl .line.me { background: none; }
+.p-script.doc.doc-times .line:not([class*=" k-"]) .time { display: inline; margin-right: .5em; color: #8a8a94; font: 500 .8em Consolas, monospace; }
+.p-script.doc.doc-times .line .time .dur { display: none; }
 .p-script:not(.doc) .scn-meta.empty { display: none; }
 
 /* ── 줄 카드 ── */
@@ -1017,7 +1036,7 @@ kbd + kbd { margin-left: 2px; }
 .panel-head > * { flex: none; white-space: nowrap; }
 #viewLangs { grid-template-columns: repeat(3, auto); }  /* 칸 셋 (mini 는 둘이 기본) */
 .panel-head > .head-meta { flex: 0 1 auto; min-width: 0; }
-.p-script > .panel-head { gap: 8px; }  /* 좁은 창에서도 오른쪽 버튼이 잘리지 않게 */
+.p-script > .panel-head { gap: 6px; }  /* 좁은 창에서도 오른쪽 버튼이 잘리지 않게 */
 .chip .q { margin-left: 3px; padding: 0 4px; border-radius: 4px; background: #f5c542; color: #1b1b1f; font: 700 10.5px var(--mono); }
 .chip.unsure { box-shadow: inset 0 0 0 1px #f5c542; }
 .p-script.doc .chip .q { display: none; }
@@ -1094,7 +1113,7 @@ kbd + kbd { margin-left: 2px; }
 .wiz-ctx .txt:hover { background: rgba(255,255,255,.04); }
 .wiz-ctx .txt[contenteditable="true"] { background: rgba(0,0,0,.3); box-shadow: 0 0 0 1px var(--accent); }
 /* 배역 맞추기 중 대본: 시간 · 화자 · 대사와 "+ 대사"만. 확인한 줄은 ✓, 아직인 줄은 화자를 흐리게 */
-.editor.wiz-on .p-script :is(#btnUnsure, .search, #btnAsr, #btnAutoShot, .bulkbar, .cols, .acts, .shots, .line[class*=" k-"]) { display: none !important; }
+.editor.wiz-on .p-script :is(#btnUnsure, .search, .head-sep, #btnAsr, #btnAutoShot, .bulkbar, .cols, .acts, .shots, .line[class*=" k-"]) { display: none !important; }
 .editor.wiz-on .line:not(.ok) .chip { opacity: .45; }
 .editor.wiz-on .line.ok .chip::after { content: "✓"; margin-left: 2px; font-size: 11px; }
 .wiz-pick .g { margin-left: 6px; padding: 0 5px; border-radius: 4px; color: var(--muted); font-size: 11px; }
@@ -1145,9 +1164,9 @@ kbd + kbd { margin-left: 2px; }
 /* 화자를 골라 그 화자 줄만 보는 중 */
 .only-note { padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--accent-bg); color: var(--text); font-size: 12px; }
 /* 대본 머리: 좁아지면 검색 칸부터 줄어든다 */
-.panel-head > .search { flex: 0 1 190px; min-width: 110px; height: 28px; padding: 0 4px 0 10px; margin: 0 auto 0 8px; }  /* 목록·대본 바로 옆, 남는 폭만큼 (버튼들은 오른쪽 끝) */
+.panel-head > .search { flex: 0 1 190px; min-width: 90px; height: 28px; padding: 0 4px 0 10px; margin: 0 auto 0 4px; }  /* 보기 칸 바로 옆, 남는 폭만큼 (동작 버튼들은 오른쪽 끝, 좁으면 검색부터 준다) */
 .only-note[hidden] { display: none; }
-.panel-head > #lineCount { flex: none; }
+.panel-head > .head-sep { width: 1px; height: 16px; margin: 0 2px; background: var(--line-2); }
 
 /* 화자 트랙: 모든 화자를 넉넉한 줄로. 머리는 색 띠 · 이름 · 줄 수, 듣기(🔊)는 올렸을 때만 */
 .tk-row { grid-template-rows: 46px; }
@@ -1217,7 +1236,7 @@ kbd + kbd { margin-left: 2px; }
 /* 원문만: 번역 글을 숨기고 원문을 대사 글처럼 */
 .orig-only .line .txt.has-orig { display: none; }
 .orig-only .line .orig { display: block; flex: 1 1 100%; margin: 0; font-size: 14px; line-height: 22px; color: var(--text); }
-.p-script.doc.orig-only .line .orig { display: inline; font-size: 15px; line-height: 1.75; color: #1b1b1f; }
+.p-script.doc.orig-only .line .orig { display: inline; font-size: var(--doc-fs, 15px); line-height: var(--doc-lh, 1.75); color: #1b1b1f; }
 .line .orig[contenteditable="true"] { display: block; flex-basis: 100%; outline: none; color: var(--text); background: var(--panel-2); box-shadow: 0 0 0 2px var(--accent); border-radius: 4px; padding: 0 4px; }
 .line.stale .txt.has-orig::after { content: " •"; color: #e0a44a; }  /* 원문이 바뀌어 번역이 낡음 (고친 줄의 파란 점처럼 작게) */
 

@@ -49,13 +49,17 @@ def _plain(text):
     return " ".join(text.replace("/", " ").split())
 
 
+# 번역 대본을 '같이' 내보낼 때 화면(ui/web app.js langSegs)이 원문을 seg["sub"] 에 넣어 보낸다 → 형식마다 대사 아래 둘째 줄로.
+# 번역문만·원문만은 화면에서 text 를 바꿔 보내서 여기선 할 일이 없다
+
 def to_srt(project, names=True, burn=False, dirs=False, shift=0.0) -> str:
     """burn: 영상에 입힐 자막용 (호흡 표시 / 를 뺀다). dirs: (지문) 붙이기. shift: 시간을 앞당길 초 (구간만 내보낼 때)"""
     def text(s):
         t = _plain(s["text"]) if burn else s["text"]
         if dirs and (s.get("dir") or "").strip():
             t = f"({s['dir'].strip()}) {t}"
-        return f"{_name(project, s)}: {t}" if names else t
+        t = f"{_name(project, s)}: {t}" if names else t
+        return t + ("\n" + (_plain(s["sub"]) if burn else s["sub"]) if s.get("sub") else "")
     return "\n".join(f"{i}\n{_ts(max(s['start'] - shift, 0))} --> {_ts(max(s['end'] - shift, 0))}\n{text(s)}\n"
                      for i, s in enumerate(_lines(project), 1))
 
@@ -74,7 +78,11 @@ def to_txt(project, fmt="name", footer=False) -> str:
             return s["text"]
         t = f"{_name(project, s)}: {s['text']}"
         return f"[{int(s['start']) // 60:02}:{int(s['start']) % 60:02}] {t}" if fmt == "time" else t
-    return "".join(row(s) + "\n" for s in _lines(project)) + (f"\n-- {credit()}\n" if footer else "")
+
+    def row2(s):  # 원문 둘째 줄은 대사 글자 자리에 맞춰 들여 쓴다
+        r = row(s)
+        return r + (f"\n{' ' * (len(r) - len(s['text']))}{s['sub']}" if s.get("sub") else "")
+    return "".join(row2(s) + "\n" for s in _lines(project)) + (f"\n-- {credit()}\n" if footer else "")
 
 
 # 내보내기 창에서 바꿀 수 있는 문서 옵션 (export.js 기본값과 같게)
@@ -94,13 +102,14 @@ h2 { font-size: 15px; margin: 28px 0 10px; }
 .sd { font-weight: 700; margin: -10px 0 14px; }
 .mood { color: #7a7a85; font-size: .85em; margin: -8px 0 16px; }
 .e { font-weight: 700; margin: 0 0 16px; }
-.act { color: #55555f; font-style: italic; margin: 0 0 16px; }
+.act { color: #55555f; font-weight: 700; margin: 0 0 16px; }
 .m { color: #3557c5; font-weight: 700; margin: 0 0 16px; }
 .memo { color: #d04a4a; margin: 0 0 8px; }
 .turn { margin: 0 0 16px; break-inside: avoid; }
 .turn b { font-weight: 700; }
 .turn.me { background: #fff3b0; box-shadow: -6px 0 0 #fff3b0, 6px 0 0 #fff3b0; }
 .dir { color: #6b6b75; }
+.sub { color: #6b6b75; font-size: .92em; }
 .br { color: #d04a4a; font-weight: 700; margin: 0 .2em; }
 figure { margin: 22px 0 10px; break-inside: avoid; display: flex; gap: 6px; }
 figure img { width: calc((100% - 12px) / 3); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; display: block; }
@@ -136,7 +145,8 @@ def _sound(text):
 def _line_html(seg, o=DOC_OPTS, ol=()):
     d = _dir_text(seg, ol) if o["dir"] else ""
     t = _esc_text(seg["text"], o["breath"])
-    return (f"<span class=\"dir\">({html.escape(d)})</span> " if d else "") + (f"<span class=\"dir\">{t}</span>" if _sound(seg["text"]) else t)
+    sub = f"<br><span class=\"sub\">{_esc_text(seg['sub'], o['breath'])}</span>" if seg.get("sub") else ""
+    return (f"<span class=\"dir\">({html.escape(d)})</span> " if d else "") + (f"<span class=\"dir\">{t}</span>" if _sound(seg["text"]) else t) + sub
 
 
 def _spk_order(project):
@@ -320,6 +330,19 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
     return "\n".join(out)
 
 
+def doc_parts(project, opts=None):
+    """앱 [대본] 보기의 머리(제목·등장인물)와 꼬리(수고하셨습니다·출처). to_html 과 같은 글·CSS 라 출력물과 같아 보인다
+    (화면은 shadow DOM 에 넣어 앱 CSS 와 안 섞인다)"""
+    o = {**DOC_OPTS, **(opts or {})}
+    title = project.get("title") or Path(project.get("media_path", "대본")).stem
+    css = (DOC_CSS.replace("body {", ".page {")
+           + f"\n.page {{ margin: 0; padding: 0; max-width: none; font-size: {float(o['size']):g}px; line-height: {float(o['spacing']):g}; }}")
+    head = f"<div class=\"page\"><h1>{html.escape(title)}</h1>{_cast_html(project) if o['cast'] else ''}</div>"
+    foot = ("<div class=\"page\"><p class=\"end\">- 수고하셨습니다 -</p>"
+            + (f"<p class=\"credit\">{html.escape(credit())}</p>" if o["credit"] else "") + "</div>")
+    return {"css": css, "head": head, "foot": foot}
+
+
 def to_md(project, opts=None) -> str:
     """마크다운 대본: 노션·깃허브·블로그에 붙여 넣기 좋게. 사진은 넣지 않는다 (파일이 따로라서)"""
     o = {**DOC_OPTS, **(opts or {})}
@@ -352,7 +375,7 @@ def to_md(project, opts=None) -> str:
             if s.get("mood"):
                 out += [f"*분위기 · {esc(' · '.join(s['mood']))}*", ""]
         elif kind == "act":
-            out += [f"*({text(s.get('text', ''))})*", ""]
+            out += [f"**({text(s.get('text', ''))})**", ""]
         elif kind == "effect":
             out += [f"**E. {text(s.get('text', ''))}**", ""]
         elif kind == "music":
@@ -364,7 +387,8 @@ def to_md(project, opts=None) -> str:
             d = _dir_text(s, ol) if o["dir"] else ""
             stamp = f"`{int(s['start']) // 60:02}:{int(s['start']) % 60:02}` " if o["times"] else ""
             out += [f"{stamp}**{esc((code + ' ' if code else '') + _name(project, s))} :** "
-                    + (f"*({esc(d)})* " if d else "") + (f"*{text(s['text'])}*" if _sound(s["text"]) else text(s["text"])), ""]
+                    + (f"*({esc(d)})* " if d else "") + (f"*{text(s['text'])}*" if _sound(s["text"]) else text(s["text"]))
+                    + (f"  \n<sub>{text(s['sub'])}</sub>" if s.get("sub") else ""), ""]
     out.append("*- 수고하셨습니다 -*")
     if o["credit"]:
         out += ["", "---", f"<sub>{esc(credit())}</sub>"]
@@ -480,7 +504,7 @@ def to_docx(project, path, shots_dir=None, opts=None):
                 if s.get("mood"):
                     body.append(_para([_run("분위기 · " + " · ".join(s["mood"]), color="7A7A85", size=round(o["size"] * 1.3))], after=200))
             elif kind == "act":
-                body.append(_para([_run("(", color="55555F"), *_text_runs(t, o, "55555F"), _run(")", color="55555F")], after=200))
+                body.append(_para([_run("(", True, color="55555F"), *_text_runs(t, o, "55555F", b=True), _run(")", True, color="55555F")], after=200))
             elif kind == "effect":
                 body.append(_para([_run("E. ", True), *_text_runs(t, o, b=True)], after=200))
             elif kind == "music":
@@ -501,6 +525,8 @@ def to_docx(project, path, shots_dir=None, opts=None):
         if d:
             runs.append(_run(f"({d}) ", color="6B6B75"))
         runs += _text_runs(s["text"], o, "6B6B75" if _sound(s["text"]) else None)
+        if s.get("sub"):  # 번역 대본 '같이': 원문을 다음 줄에 회색으로
+            runs += ["<w:r><w:br/></w:r>", *_text_runs(s["sub"], o, "6B6B75")]
         if s["speaker"] == turn:  # 같은 사람이 이어 말하면 한 문단에서 줄만 바꾼다
             body[-1] = body[-1].replace("</w:p>", "<w:r><w:br/></w:r>" + "".join(stamp + runs) + "</w:p>")
             continue
@@ -665,4 +691,20 @@ if __name__ == "__main__":
     assert '<p class="scene"># 광장 (밤)</p>' in h and '<p class="sd">(사람들이 모인다)</p>' in h and "분위기 · 긴장된 · a&lt;b" in h, h
     m = to_md(sp)
     assert "### # 광장 (밤)" in m and "**(사람들이 모인다)**" in m and "*분위기 · 긴장된 · a\\<b*" in m, m
+    # 번역 '같이': sub 가 모든 형식에서 둘째 줄로
+    b = {"speakers": {"SPEAKER_0": "라이토"}, "segments": [{"id": 0, "start": 0, "end": 1, "speaker": "SPEAKER_0", "text": "기다려 / 줘", "sub": "待って / くれ"},
+                                                {"id": 1, "start": 1, "end": 2, "speaker": "SPEAKER_0", "text": "응"}]}
+    assert "기다려<span class=\"br\">/</span>줘<br><span class=\"sub\">待って<span class=\"br\">/</span>くれ</span>" in to_html(b), to_html(b)
+    assert to_srt(b).split("\n\n")[0].endswith("라이토: 기다려 / 줘\n待って / くれ") and to_srt(b, burn=True).split("\n\n")[0].endswith("\n待って くれ")
+    assert to_txt(b) == "라이토: 기다려 / 줘\n     待って / くれ\n라이토: 응\n", repr(to_txt(b))
+    assert to_txt(b, "text").startswith("기다려 / 줘\n待って / くれ\n")
+    assert "기다려 / 줘  \n<sub>待って / くれ</sub>" in to_md(b), to_md(b)
+    with tempfile.TemporaryDirectory() as d:
+        import zipfile
+        to_docx(b, Path(d) / "a.docx")
+        x = zipfile.ZipFile(Path(d) / "a.docx").read("word/document.xml").decode()
+        assert '<w:r><w:br/></w:r><w:r><w:rPr><w:color w:val="6B6B75"/></w:rPr><w:t xml:space="preserve">待って</w:t>' in x, x[-900:]
+    dp = doc_parts(p, {"cast": False, "credit": False, "size": 18})
+    assert "<h1>" in dp["head"] and "등장인물" not in dp["head"] and "수고하셨습니다" in dp["foot"] and "credit" not in dp["foot"], dp
+    assert ".page {" in dp["css"] and "body {" not in dp["css"] and "font-size: 18px" in dp["css"], dp["css"][-200:]
     print("export ok")

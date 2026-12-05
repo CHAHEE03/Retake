@@ -49,7 +49,10 @@ const EXP_UI = {
         ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"]],
 };
 
-const EXP = { kind: "pdf", opts: structuredClone(EXP_DEFAULT), dir: "" };
+const EXP = { kind: "pdf", opts: structuredClone(EXP_DEFAULT), dir: "", lang: null };
+// 번역한 대본이면 어느 글로 내보낼지 (tr 번역문 / orig 원문 / both 같이). 처음엔 지금 대본 보기와 같게, 형식을 바꿔도 그대로
+const expHasOrig = () => segs().some((s) => s.orig != null);
+const expLang = () => (expHasOrig() ? EXP.lang || localStorage.getItem("origView") || "both" : "tr");
 const expO = () => EXP.opts[EXP_GROUP[EXP.kind]];
 const expBase = () => S.project.title || docName().replace(/\.[a-z0-9]{2,4}$/i, "");  // 저장 안 한 작업은 영상 이름에서 확장자를 뗀다
 
@@ -69,7 +72,7 @@ function expSegs(range) {
 }
 // 파이썬에 보낼 작업과 옵션
 function expJob(kind = EXP.kind, o = expO()) {
-  const proj = { ...S.project, segments: expSegs(o.range) };
+  const proj = { ...S.project, segments: langSegs(expSegs(o.range), expLang()) };
   const send = { ...o };
   if (EXP_GROUP[kind] === "video") {
     send.duration = video.duration || 0;
@@ -89,6 +92,7 @@ async function openExport() {
   EXP.kind = expKindOk(SET.exportKind);
   for (const o of $("expKind").options) o.disabled = !!expKindOk(o.value) && expKindOk(o.value) !== o.value;
   EXP.dir = await api.export_dir(S.project.media_path);
+  EXP.lang = null;  // 열 때마다 지금 대본 보기에서 시작
   $("expDlg").hidden = false;
   renderExpPresets();
   renderExp(true);
@@ -109,6 +113,7 @@ function renderExp(rename) {
 function renderExpOpts() {
   const box = $("expOpts"), o = expO();
   box.innerHTML = "";
+  if (expHasOrig()) box.append(expLangBox());
   let sec = null;
   for (const [type, key, label, arg, only] of EXP_UI[EXP_GROUP[EXP.kind]]) {
     if (only && !only.split(" ").includes(EXP.kind)) continue;  // 그 형식에서만 보이는 칸
@@ -156,6 +161,30 @@ function renderExpOpts() {
     sec.append(row);
   }
 }
+// 번역한 대본: [번역문 | 원문 | 같이] + 알아 둘 것 (번역 안 된 줄 · 예전 번역 · 원문 칸이 빈 줄)
+function expLangBox() {
+  const sec = document.createElement("details"), v = expLang(), a = segs().filter((s) => !s.kind);
+  sec.className = "sec";
+  sec.open = true;
+  sec.innerHTML = '<summary>글</summary><div class="row"><div class="seg" style="grid-template-columns:repeat(3,1fr)">'
+    + [["tr", "번역문"], ["orig", "원문"], ["both", "같이"]].map(([k, t]) => `<button data-v="${k}"${k === v ? ' class="on"' : ""}>${t}</button>`).join("")
+    + '</div></div><span class="note"></span>';
+  sec.querySelector(".seg").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    EXP.lang = b.dataset.v;
+    $("expPreset").value = "";
+    renderExpOpts();
+    expPreview();
+  };
+  const none = a.filter((s) => s.orig == null).length, stale = a.filter((s) => s.stale).length, cut = a.filter((s) => s.orig === "").length;
+  sec.querySelector(".note").textContent = [
+    v === "orig" ? "" : none && `번역 안 된 ${none}줄은 원문 그대로 나가요`,
+    v === "orig" ? "" : stale && `원문이 바뀐 ${stale}줄은 예전 번역이에요 (주황 점)`,
+    v === "orig" && cut ? `나눈 줄 ${cut}개는 원문이 앞줄에 있어 빠져요` : "",
+  ].filter(Boolean).join(" · ");
+  return sec;
+}
 // 범위 아래 한 줄: 지금 고른 줄 수 / 내 배역 수
 function expRangeNote(range) {
   const n = expSegs(range).filter((s) => !s.kind).length;
@@ -172,7 +201,27 @@ function expSet(key, value, keepOpts) {
   $("expPreset").value = "";
   expPreview();
 }
-function expSave() { saveSetting("exportOpts", EXP.opts); }
+function expSave() { saveSetting("exportOpts", EXP.opts); renderDocParts(); }
+
+/* ── [대본] 보기를 출력물처럼: 문서 내보내기 옵션(글자 크기·줄 간격·지문·호흡·시간·강조·등장인물·출처)을 그대로 쓴다 ── */
+const docOpts = () => ({ ...EXP_DEFAULT.doc, ...(SET.exportOpts || {}).doc });
+let docSeq = 0;
+async function renderDocParts() {
+  const panel = $("lines").closest(".panel"), o = docOpts();
+  panel.style.setProperty("--doc-fs", o.size + "px");
+  panel.style.setProperty("--doc-lh", o.spacing);
+  panel.classList.toggle("doc-no-dir", !o.dir);
+  panel.classList.toggle("doc-no-br", !o.breath);
+  panel.classList.toggle("doc-no-hl", !o.highlight);
+  panel.classList.toggle("doc-times", !!o.times);
+  if (!S.project || !isDocView() || !$("docHead")) return;
+  const seq = ++docSeq, r = await api.doc_parts(S.project, o);
+  if (seq !== docSeq || !r || r.error) return;
+  for (const [id, part] of [["docHead", r.head], ["docFoot", r.foot]]) {
+    const el = $(id);
+    if (el) (el.shadowRoot || el.attachShadow({ mode: "open" })).innerHTML = `<style>${r.css}</style>${part}`;
+  }
+}
 
 $("expKind").onchange = () => { EXP.kind = $("expKind").value; renderExp(false); };
 $("expDir").onclick = async () => {
@@ -205,7 +254,7 @@ async function drawExpPreview() {
     try { cv.getContext("2d").drawImage(video, 0, 0, cv.width, cv.height); } catch {}
     const at = lines.find((s) => s.end >= video.currentTime) || lines[0];
     const sub = view.querySelector(".sub");
-    sub.textContent = at ? (o.names ? spkName(at.speaker) + ": " : "") + at.text.replace(/\s*\/\s*/g, " ") : "자막 예시";
+    sub.textContent = at ? (o.names ? spkName(at.speaker) + ": " : "") + at.text.replace(/\s*\/\s*/g, " ") + (at.sub ? "\n" + at.sub.replace(/\s*\/\s*/g, " ") : "") : "자막 예시";
     // 자막 크기는 영상 높이 288을 기준으로 한 값이라 미리보기 높이에 맞춰 줄인다
     requestAnimationFrame(() => {
       const ph = cv.getBoundingClientRect().height;

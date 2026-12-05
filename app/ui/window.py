@@ -919,6 +919,14 @@ class Api:
             traceback.print_exc()
             return {"error": str(e)}
 
+    def doc_parts(self, project, opts):
+        """[대본] 보기 머리·꼬리 (export.doc_parts)"""
+        try:
+            return export.doc_parts(project, opts)
+        except Exception as e:
+            traceback.print_exc()
+            return {"error": str(e)}
+
     def export_to(self, kind, project, project_path, opts, path, overwrite=False):
         """내보내기 창에서 고른 경로로 바로 저장. {"path"} / {"exists": True} / {"error"}"""
         if os.path.exists(path) and not overwrite:

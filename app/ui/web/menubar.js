@@ -47,7 +47,7 @@ function menuItems(name) {
     { label: S.sel.size ? `한국어로 번역 (고른 ${S.sel.size}줄)` : "한국어로 번역…", fn: () => redoStart("tr"), disabled: np },
     { label: S.sel.size ? `원문으로 되돌리기 (고른 ${S.sel.size}줄)` : "원문으로 되돌리기", fn: revertOrig, disabled: np || !S.project.segments.some((s) => s.orig != null) },
     { label: "배역 나누기…", fn: openCast, disabled: np },
-    { label: "장면 자동 캡처", fn: () => $("btnAutoShot").click(), disabled: np },
+    { label: "장면 캡처…", fn: () => $("btnAutoShot").click(), disabled: np },
     "hr",
     { label: "설정…", key: "Ctrl+,", fn: () => openSettings() },
   ];

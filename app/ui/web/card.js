@@ -29,11 +29,11 @@ function addLineHere(kind) {
   openCard(-1, t, { kind: typeof kind === "string" ? kind : "" });
 }
 /* ── 도구 탭 "넣기": 종류를 타임라인·화자 트랙·대본으로 끌어 놓으면 그 자리에, 누르면 재생 위치에 ──
-   놓이는 자리 규칙이 같은 것끼리 묶는다: 말하는 줄(그 시간에, 화자 트랙이면 그 화자) · 대사에 붙는 것(장면·지문은 그 대사 위, 감정은 그 대사에) · 그 시간 그대로 */
+   놓이는 자리 규칙이 같은 것끼리 묶는다: 말하는 줄(그 시간에, 화자 트랙이면 그 화자) · 대사에 붙는 것(장면은 그 대사 위, 감정은 그 대사에) · 그 시간 그대로(지문·효과·음악·메모) */
 const TOOL_GROUPS = [
   ["말하는 줄", [["", "놓은 시간에 · 트랙이면 그 화자"], ["new", "새 화자를 만들어 그 대사로"]]],
-  ["대사에 붙는 것", [["scene", "놓은 대사 위에서 시작"], ["act", "놓은 대사 위에 설명 한 줄"], ["dir", "놓은 대사에 감정·말투"]]],
-  ["그 시간 그대로", [["effect", "효과음·상황"], ["music", "배경 음악 · 끝은 막대를 끌어"], ["memo", "나만 보는 메모"]]],
+  ["대사에 붙는 것", [["scene", "놓은 대사 위에서 시작"], ["dir", "놓은 대사에 감정·말투"]]],
+  ["그 시간 그대로", [["act", "그 자리에 설명 한 줄"], ["effect", "효과음·상황"], ["music", "배경 음악 · 끝은 막대를 끌어"], ["memo", "나만 보는 메모"]]],
 ];
 $("toolAdd").append(...TOOL_GROUPS.map(([name, items]) => {
   const g = document.createElement("div"), row = document.createElement("div"), lb = document.createElement("span");
@@ -134,7 +134,7 @@ async function toolInsert(k, t, at, spk) {
   if (!k && spk === "new") spk = newSpeaker();
   const a = segs(), id = Math.max(-1, ...a.map((x) => x.id)) + 1, kind = k === "stop" ? "music" : k;
   at = Math.min(at, a.length);
-  if (k === "scene" || k === "act") {  // 장면·지문은 그 대사 위에서 시작한다: 말하는 중인 대사 한가운데면 그 대사 앞으로 (뒤로 가면 다음 대사에 붙는다)
+  if (k === "scene") {  // 장면은 그 대사 위에서 시작한다 (지문은 효과처럼 놓은 시간 그대로): 말하는 중인 대사 한가운데면 그 대사 앞으로 (뒤로 가면 다음 대사에 붙는다)
     const j = a.findIndex((x) => !x.kind && x.start <= t && t < x.end);
     if (j >= 0 && j < at) { at = j; t = a[j].start; }
   }

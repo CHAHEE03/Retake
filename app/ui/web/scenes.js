@@ -11,7 +11,10 @@ function sceneMeta(seg) {
   m.title = "장면 정보 (시간 · 상황 · 분위기)";
   const bits = [seg.when, (seg.mood || []).join(", ")].filter(Boolean).join(" · ");
   if (bits || seg.desc) {
-    m.innerHTML = (bits ? `<span class="sm-tag">${esc(bits)}</span>` : "") + (seg.desc ? `<span class="sm-desc">(${esc(seg.desc)})</span>` : "");
+    m.innerHTML = '<span class="sm-list">' + (bits ? `<span class="sm-tag">${esc(bits)}</span>` : "") + (seg.desc ? `<span class="sm-desc">(${esc(seg.desc)})</span>` : "") + "</span>"
+      // 대본 보기: 출력물처럼 '(상황)' 굵게, 다음 줄 '분위기 · …' (시간은 장소 옆에)
+      + '<span class="sm-doc">' + (seg.desc ? `<span class="sm-desc">(${esc(seg.desc)})</span>` : "")
+      + ((seg.mood || []).length ? `<span class="sm-mood">분위기 · ${esc(seg.mood.join(" · "))}</span>` : "") + "</span>";
   } else {
     m.classList.add("empty");
     m.textContent = "+ 시간 · 상황 · 분위기";
@@ -60,6 +63,7 @@ function setLinesView(v) {
   clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
   $("viewSeg").closest(".panel").classList.toggle("doc", v === "doc");
   for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);
+  window.renderDocParts?.();  // 제목·등장인물·맺음말 (exportdlg.js)
 }
 $("viewSeg").onclick = (e) => {
   const v = e.target.closest("button")?.dataset.v;

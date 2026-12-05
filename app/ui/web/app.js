@@ -104,6 +104,17 @@ function applyRecog(s, t) {  // 다시 인식이 새로 받아쓴 원문 (keepTe
   else if (t !== s.orig) { s.orig = t; s.stale = true; }
   delete s.asr;
 }
+// 내보낼 대사: tr 번역문(지금 text) / orig 원문 / both 같이(원문을 sub 로 둘째 줄에). 번역 안 한 대본·줄은 그대로
+//  - 원문: 번역 안 한 줄은 원래 글 그대로, 원문이 빈 줄(번역 줄을 나눈 뒷줄: 원문은 앞줄에 통째로)은 뺀다
+//  - 같이: 원문이 번역문과 같으면(이름 등) 둘째 줄을 안 붙인다
+function langSegs(a, mode) {
+  if (mode !== "orig" && mode !== "both") return a;
+  return a.flatMap((s) => {
+    if (s.kind || s.orig == null) return [s];
+    if (mode === "orig") return s.orig ? [{ ...s, text: s.orig }] : [];
+    return s.orig && s.orig !== s.text ? [{ ...s, sub: s.orig }] : [s];
+  });
+}
 function mergeLine(a, b) {  // 같은 화자 두 줄을 a 하나로 (시간은 부르는 쪽에서)
   if (isEdited(a) || isEdited(b)) a.asr = `${a.asr ?? srcOf(a)} ${b.asr ?? srcOf(b)}`.trim();
   if (a.orig != null || b.orig != null) {
@@ -488,11 +499,18 @@ function renderLines() {
     row.append(idx, time, chip, body);
     frag.append(row);
   });
+  // 대본 보기의 머리(제목·등장인물)와 꼬리(수고하셨습니다): 출력물과 같은 코드로 (exportdlg.js renderDocParts)
+  const head = document.createElement("div"), foot = document.createElement("div");
+  head.id = "docHead";
+  foot.id = "docFoot";
+  head.className = foot.className = "doc-part";
+  frag.prepend(head);
+  frag.append(foot);
   box.append(frag);
+  window.renderDocParts?.();
   placeCard();  // 줄 카드 · 감정 칸이 열려 있으면 제자리에
   placeDirPop();
   renderUnsure();
-  $("lineCount").textContent = `${n}줄`;
   renderOrigBtns();
   markFind();
   renderBulk();
@@ -512,7 +530,8 @@ function fillBody(body, seg) {
   }
   if (seg.dir) body.append(dirEl(seg));
   const txt = document.createElement("p");
-  txt.className = "txt" + (!seg.kind && isSoundLine(seg.text) ? " sound" : "") + (seg.orig && !seg.kind ? " has-orig" : "");  // has-orig: 원문만 보기에서 숨긴다  // (기침) 같은 소리 대사는 지문처럼 연하게
+  txt.className = "txt" + (!seg.kind && isSoundLine(seg.text) ? " sound" : "") + (seg.orig && !seg.kind ? " has-orig" : "");
+  if (seg.kind === "scene" && seg.when) txt.dataset.when = seg.when;  // 대본 보기: '# 장소 (시간)' (출력물처럼)  // has-orig: 원문만 보기에서 숨긴다  // (기침) 같은 소리 대사는 지문처럼 연하게
   fillTxt(txt, seg.text);
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
@@ -570,16 +589,17 @@ function dirEl(seg) {
 }
 
 // "/" 는 호흡(끊어 읽기) 표시로 빨갛게
-function fillTxt(p, text) {
+function fillTxt(p, text) {  // 호흡 표시 / 는 빨간 글자로, 앞뒤 띄어쓰기는 빼고 (출력물 export.py _esc_text 와 같게)
   p.textContent = "";
-  text.split("/").forEach((part, k) => {
+  const parts = text.split("/");
+  parts.forEach((part, k) => {
     if (k) {
       const b = document.createElement("span");
       b.className = "br";
       b.textContent = "/";
       p.append(b);
     }
-    p.append(part);
+    p.append(parts.length > 1 ? part.trim() : part);
   });
 }
 
@@ -729,10 +749,12 @@ async function shoot(i, kind, t) {
   return true;
 }
 
-$("btnAutoShot").onclick = async () => {
+// 장면 캡처: only = 고른 줄 번호들 (없으면 전체). 버튼은 고르기 모드로 (edit.js redoStart "shot")
+async function autoShot(only) {
   if (S.capturing || !S.project) return;
-  const plan = await withProgress(docName(), "장면 바뀌는 곳 찾는 중", () => api.auto_plan(segs()));
-  if (!plan.length) return toast("더 넣을 장면이 없어요");
+  const keep = only && new Set(only);
+  const plan = (await withProgress(docName(), "장면 바뀌는 곳 찾는 중", () => api.auto_plan(segs()))).filter(([i]) => !keep || keep.has(i));
+  if (!plan.length) return toast(keep ? "고른 줄에는 더 넣을 장면이 없어요" : "더 넣을 장면이 없어요");
   const total = plan.reduce((n, [, ts]) => n + ts.length, 0);
   if (!(await ask(`사진 ${total}장을 넣을까요?`, { text: `화면이 바뀌는 ${plan.length}곳에 넣어요. 한 줄에 3장까지 가로로 들어가요.`, ok: "넣기" }))) return;
   S.capturing = true;
@@ -747,11 +769,11 @@ $("btnAutoShot").onclick = async () => {
     }
     ok++;
   }
-  btn.textContent = "장면 자동 캡처";
+  btn.textContent = "장면 캡처";
   btn.disabled = false;
   S.capturing = false;
   if (ok) toast(`${ok}곳에 사진을 넣었어요`);
-};
+}
 
 // 이름을 안 바꾼 "화자N" 은 번호(대사 많은 순)와 맞춘다: 2번 옆에 "화자3" 이 오면 헷갈린다
 function syncSpkNames(ids) {  // (속 번호를 다시 매기는 renumberSpeakers 는 edit.js)
@@ -1475,4 +1497,13 @@ $("btnSaveQ").onclick = () => save();
   a = L({ text: "あ" }); b = L({ text: "い" }); setSrc(b, "いい");
   mergeLine(a, b);
   t("고친 줄을 합치면 합친 줄도 고친 줄", isEdited(a) && a.asr === "あ い" && a.text === "あ いい");
+  // 내보내기 언어
+  const ex = [L({ kind: "scene", text: "밤" }), L({ text: "아", orig: "あ" }), L({ text: "가", orig: "" }), L({ text: "そう" }), L({ text: "L", orig: "L" })];
+  const txt = (m) => langSegs(ex, m).map((s) => s.text + (s.sub ? "|" + s.sub : "")).join(",");
+  t("번역문: 그대로", txt("tr") === "밤,아,가,そう,L" && langSegs(ex, "tr") === ex);
+  t("원문: 원문으로, 빈 원문 줄 빼고, 번역 안 한 줄·장면은 그대로", txt("orig") === "밤,あ,そう,L");
+  t("같이: 원문을 둘째 줄로, 같은 글·빈 원문은 한 줄", txt("both") === "밤,아|あ,가,そう,L");
+  const plain = [L({ text: "あ" })];
+  t("번역 안 한 대본은 어느 쪽이든 그대로", langSegs(plain, "orig")[0].text === "あ" && !langSegs(plain, "both")[0].sub);
+  t("원본 줄은 안 바뀜", ex[1].text === "아" && ex[1].sub === undefined);
 })();
