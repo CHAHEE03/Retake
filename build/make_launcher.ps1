@@ -8,6 +8,6 @@ if (-not (Test-Path $csc)) { throw "csc.exe 를 찾지 못했어요: $csc" }
 $exe = Join-Path $Out "Retake.exe"
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 `
     "/win32icon:$(Join-Path $root 'app\resources\app.ico')" "/out:$exe" `
-    /r:System.Windows.Forms.dll /r:System.Drawing.dll (Join-Path $PSScriptRoot "Retake.cs")
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll (Join-Path $PSScriptRoot "Retake.cs")
 if ($LASTEXITCODE -ne 0) { throw "실행기 빌드 실패" }
 "실행기: $exe"

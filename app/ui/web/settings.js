@@ -90,16 +90,22 @@ async function renderAbout() {
     <div class="ab-head"><b>Retake</b><span>버전 ${esc(a.version || "?")}</span></div>
     <p class="ab-desc">영상에서 화자별 대본을 만들어 따라 읽기 연습을 돕는 프로그램이에요.</p>
     ${a.author ? `<div class="row"><span class="k">개발자</span><span>${esc(a.author)}</span></div>` : ""}
-    ${a.github ? `<div class="row"><span class="k">GitHub</span><button class="btn sm" id="abGit">GitHub 열기 · 새 버전 받기</button></div>` : ""}
+    ${a.github ? `<div class="row"><span class="k">GitHub</span><button class="btn sm" id="abGit">GitHub 열기</button></div>` : ""}
+    <div class="row"><span class="k">업데이트</span><span class="ab-upd" id="abUpd"></span></div>
+    <div class="row"><span class="k">지우기</span><span class="ab-upd" id="abDel"></span></div>
     <details class="sec" open><summary>면책 고지</summary>
       <p class="ab-legal">이 프로그램은 있는 그대로 제공되며, 어떤 보증도 하지 않아요. 사용으로 생긴 손해에 대해 개발자는 책임지지 않아요.<br>
       불러온 영상과 만든 대본·자막의 저작권은 원래 권리자에게 있어요. 개인 연습 용도로 쓰고, 공개·배포할 때는 권리자의 허락을 받으세요.<br>
       음성 인식과 화자 구분은 자동이라 틀릴 수 있어요.</p></details>
+    <details class="sec" open><summary>사용 허락</summary>
+      <p class="ab-legal">Retake 는 누구나 무료로 개인 용도로 쓸 수 있어요. 프로그램·소스의 재배포·수정·판매는 개발자의 허락이 필요해요 (프로그램 폴더의 LICENSE).<br>
+      아래 오픈소스는 각자의 라이선스를 따라요. 번역 모델 NLLB-200 은 비상업 용도로만 쓸 수 있어요.</p></details>
     <details class="sec" open><summary>오픈소스 라이선스 <span class="note">눌러서 전문 보기</span></summary>
       <ul class="ab-list">${a.items.map((it, n) => `<li data-n="${n}"><span class="nm">${esc(it.name)}</span><span class="vr">${esc(it.version || "")}</span><span class="lc">${esc(it.license)}</span>${it.url ? `<button class="ib xs" data-url="${esc(it.url)}" title="${esc(it.url)}"><svg><use href="#i-link"/></svg></button>` : "<span></span>"}</li>`).join("")}</ul>
     </details>
     <div class="ab-text" id="abText" hidden><div class="ab-text-head"><b></b><button class="btn ghost sm" id="abBack">← 목록</button></div><pre></pre></div>`;
   if (a.github) $("abGit").onclick = () => api.open_url(a.github);
+  renderInstall();
   box.querySelector(".ab-list").onclick = async (e) => {
     const u = e.target.closest("[data-url]");
     if (u) return api.open_url(u.dataset.url);
@@ -112,4 +118,34 @@ async function renderAbout() {
     $("abText").scrollIntoView();
   };
   $("abBack").onclick = () => { $("abText").hidden = true; };
+}
+
+// 설정 › 정보: 업데이트 · 지우기. 설치기로 깐 Retake 에서만 (개발 폴더는 안내만). 하는 일은 실행기·제어판 지우기에 넘기고 이 창은 닫는다
+async function renderInstall() {
+  const inf = await api.install_info(), upd = $("abUpd"), del = $("abDel");
+  if (!inf.installed) {
+    upd.innerHTML = del.innerHTML = '<span class="note">설치한 Retake 에서만 돼요 (지금은 개발 폴더에서 실행 중)</span>';
+    return;
+  }
+  const handOff = async (kind) => {
+    if (!(await askSave())) return;  // 프로그램이 닫히니 저장부터
+    const r = await api.hand_off(kind);
+    if (r.error) return toast(r.error, true);
+    $("setDlg").hidden = true;
+    showClosing();
+  };
+  upd.innerHTML = '<button class="btn sm">업데이트 확인</button><span class="note"></span>';
+  upd.firstChild.onclick = async () => {
+    const note = upd.querySelector(".note");
+    note.textContent = "확인 중…";
+    const r = await api.check_update();
+    if (r.error) return (note.textContent = r.error);
+    if (!r.newer) return (note.textContent = `최신 버전이에요 (${inf.version})`);
+    note.textContent = "";
+    upd.firstChild.textContent = `새 버전 ${r.version} 로 업데이트`;
+    upd.firstChild.classList.add("primary");
+    upd.firstChild.onclick = () => handOff("update");  // 실행기가 받고 · 해시 확인하고 · 설치한 뒤 다시 띄운다
+  };
+  del.innerHTML = '<button class="btn sm ghost danger">Retake 지우기…</button><span class="note">윈도우 설정 › 앱에서도 지울 수 있어요. 만든 대본은 남아요</span>';
+  del.firstChild.onclick = () => handOff("uninstall");
 }

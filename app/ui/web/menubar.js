@@ -41,7 +41,7 @@ function menuItems(name) {
     { label: "검색", key: "Ctrl+F", fn: openFind, disabled: np },
     { label: "대사 추가", key: "N", fn: addLineHere, disabled: np },
     { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start"), disabled: np },
-    { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end"), disabled: np || isLite() },
+    { label: "끝을 재생 위치로" + (isLite() ? " (전문가)" : ""), key: "O", fn: () => setEdge("end"), disabled: np || isLite() },
     "hr",
     { label: S.sel.size ? `다시 인식 (고른 ${S.sel.size}줄)` : "다시 인식…", fn: () => redoStart("asr"), disabled: np },
     { label: S.sel.size ? `번역하기 (고른 ${S.sel.size}줄)` : "번역하기…", fn: () => redoStart("tr"), disabled: np },
@@ -107,5 +107,7 @@ document.addEventListener("keydown", (e) => {
 function renderKeys() {
   const rows = ["file", "edit", "play"].flatMap((m) => menuItems(m)).filter((it) => it.key);
   $("keysList").innerHTML = rows.map((it) => `<li><span>${esc(it.label.replace(/^✓ /, "").replace("…", ""))}</span><kbd>${esc(it.key)}</kbd></li>`).join("")
-    + "<li><span>설정</span><kbd>Ctrl+,</kbd></li><li><span>대사 시작 / 끝 0.05초 조정</span><kbd>Alt / Ctrl + ← →</kbd></li><li><span>1초 뒤로 / 앞으로</span><kbd>Shift + ← →</kbd></li>";
+    + [["화자 바꾸기 (0: 새 화자)", "0~9"], ["지우기", "Del"], ["? 줄 화자 맞음 (다음 ? 줄로)", "Enter"], ["1초 뒤로 / 앞으로", "Shift + ← →"],
+      ["대사 시작 0.05초 조정", "Alt + ← →"], ["대사 끝 0.05초 조정 (전문가)", "Ctrl + ← →"], ["재생 위치에서 나누기 (전문가)", "S"],
+      ["기능 둘러보기", "F1"], ["설정", "Ctrl+,"]].map(([t, k]) => `<li><span>${t}</span><kbd>${k}</kbd></li>`).join("");
 }

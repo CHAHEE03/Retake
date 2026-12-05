@@ -3,7 +3,8 @@
 영상에서 **화자별 대본**을 자동으로 만들어, 성우 지망생이 따라 읽으며 연습할 수 있게 돕는 Windows 프로그램이에요.
 
 - 영상이나 음성 파일을 넣으면 대사와 말한 사람을 나눠 `시간 | 화자 | 대사` 대본을 만들어요.
-- 처음엔 **라이트 모드**: 대사 글자와 화자 바로잡기에 집중 (시간은 시작만). 위쪽 오른쪽 **전문가 모드**를 켜면 타임라인 블록·끝 맞추기·자막 영상까지 쓸 수 있어요
+- 처음엔 **일반 모드**: 대사 글자와 화자 바로잡기에 집중 (시간은 시작만). 위쪽 오른쪽 **전문가 모드**를 켜면 타임라인 블록·끝 맞추기·화자 트랙·넣기(장면·감정·효과·음악·메모)·자막 영상까지 쓸 수 있어요
+- **기능 둘러보기** (F1): 13장 움직이는 장면으로 기능 소개
 - 대사를 누르면 그 장면부터 재생, 한 줄 반복, 멈추면 제자리로 돌아가기
 - 파형 타임라인에서 대사 시간 맞추기, 고친 대사에 맞춰 다시 인식
 - 일본어·영어 등 외국어 대본을 한국어로 번역 (원문은 따로 남아서 같이 볼 수 있어요)
@@ -13,11 +14,13 @@
 
 ## 받기 · 실행
 
-1. [Releases](https://github.com/CHAHEE03/Retake/releases)에서 `Retake.zip`을 받아 압축을 풀어요.
-2. `Retake.exe`를 더블클릭해요. 처음 실행 때 필요한 파일(파이썬, 음성 인식 모델)을 받느라 몇 분 걸려요.
-3. 영상을 창에 끌어다 놓거나 `Retake.exe` 위에 놓으면 바로 시작돼요.
+1. [Releases](https://github.com/CHAHEE03/Retake-release/releases)에서 `Retake-Setup-<버전>.exe`를 받아 실행해요 (관리자 권한 필요 없음).
+2. 설치가 끝나면 Retake가 켜져요. 처음 실행 때 필요한 파일(파이썬, 음성 인식 모델)을 받느라 몇 분 걸려요.
+3. 영상을 창에 끌어다 놓으면 바로 시작돼요.
 
-처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 [추가 정보] → [실행]을 눌러요 (서명이 없는 프로그램이라 떠요).
+새 버전은 켤 때 알려 주고(하루 한 번 확인), 설정 › 정보에서 직접 확인할 수도 있어요. 지우기는 제어판 '앱 및 기능' 또는 설정 › 정보 › [Retake 지우기…].
+
+설치기를 열 때 "Windows의 PC 보호" 창이 뜨면 [추가 정보] → [실행]을 눌러요 (서명이 없는 프로그램이라 떠요).
 
 NVIDIA 그래픽카드(드라이버 528 이상)가 있으면 자동으로 GPU를 써서 더 빨라요.
 
@@ -28,7 +31,7 @@ uv sync
 uv run python -m app.main
 ```
 
-배포 zip 만들기: `powershell -ExecutionPolicy Bypass -File build\make_dist.ps1`
+설치기 만들기 (Inno Setup 6.7 필요): `powershell -ExecutionPolicy Bypass -File build\make_dist.ps1` → `dist\Retake-Setup-<버전>.exe`
 실행기(`Retake.exe`)만 만들기: `powershell -ExecutionPolicy Bypass -File build\make_launcher.ps1` (윈도우에 든 .NET Framework 4 로 빌드, 설치할 것 없음)
 (PC에 `uv`와 `ffmpeg`가 설치돼 있어야 해요.)
 

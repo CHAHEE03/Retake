@@ -8,12 +8,13 @@ const EXP_DEFAULT = {
   video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all", audio: "orig" },
   srt: { names: true, dirs: false },
   txt: { fmt: "name" },
+  pack: { media: true },
 };
-const EXP_GROUP = { pdf: "doc", docx: "doc", html: "doc", md: "doc", video: "video", mov: "video", mkv: "video", srt: "srt", txt: "txt" };
-const EXP_SUFFIX = { pdf: " 대본.pdf", docx: " 대본.docx", mov: " 자막.mov", mkv: " 자막.mkv", html: " 대본.html", md: " 대본.md", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
-const LITE_KINDS = ["pdf", "docx", "html", "md", "txt"];
+const EXP_GROUP = { pdf: "doc", docx: "doc", html: "doc", md: "doc", video: "video", mov: "video", mkv: "video", srt: "srt", txt: "txt", pack: "pack" };
+const EXP_SUFFIX = { pdf: " 대본.pdf", docx: " 대본.docx", mov: " 자막.mov", mkv: " 자막.mkv", html: " 대본.html", md: " 대본.md", video: " 자막.mp4", srt: ".srt", txt: ".txt", pack: " 작업.zip" };
+const LITE_KINDS = ["pdf", "docx", "html", "md", "txt", "pack"];
 const expKindOk = (k) => (isLite() && !LITE_KINDS.includes(k) ? "pdf" : k || "pdf");  // 라이트에서 영상·자막이면 인쇄용으로
-const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mkv: "무손실 영상", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
+const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mkv: "무손실 영상", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트", pack: "작업 묶음" };
 
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
 const EXP_UI = {
@@ -50,6 +51,7 @@ const EXP_UI = {
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄 구간"]]],
   ],
   srt: [["sec", "자막"], ["chk", "names", "이름 붙이기"], ["chk", "dirs", "감정 (웃으며)"]],
+  pack: [["sec", "넣을 것"], ["chk", "media", "영상 · 배경 음악도 넣기 (다른 PC에서 바로 재생, 용량이 커요)"]],
   txt: [["sec", "형식"], ["seg", "fmt", "", [["name", "이름: 대사"], ["time", "시간 이름: 대사"], ["text", "대사만"]]],
       ],
 };
@@ -119,7 +121,7 @@ function renderExp(rename) {
   EXP.kind = expKindOk(EXP.kind);  // 프리셋이 영상·자막이어도 라이트에선 문서로
   $("expKind").value = EXP.kind;
   if (rename || !$("expName").value) $("expName").value = expBase() + EXP_SUFFIX[EXP.kind];
-  else $("expName").value = $("expName").value.replace(/( 대본| 자막)?\.(pdf|docx|html|md|mp4|mov|mkv|srt|txt)$/i, "") + EXP_SUFFIX[EXP.kind];
+  else $("expName").value = $("expName").value.replace(/( 대본| 자막| 작업)?\.(pdf|docx|html|md|mp4|mov|mkv|srt|txt|zip)$/i, "") + EXP_SUFFIX[EXP.kind];
   $("expDir").textContent = "📁 " + EXP.dir;
   $("expDir").title = EXP.dir + " · 눌러서 바꾸기";
   renderExpOpts();
@@ -307,7 +309,7 @@ async function drawExpPreview() {
       + (video.videoWidth ? "" : " · 영상이 없는 파일은 만들 수 없어요");
     return;
   }
-  const r = await api.export_preview(kind, proj, S.projectPath, send);
+  const r = kind === "pack" ? await api.export_preview(kind, S.project, S.projectPath, o) : await api.export_preview(kind, proj, S.projectPath, send);
   if (seq !== expSeq) return;  // 그사이 옵션이 또 바뀌었다
   if (r.error) { view.className = "exp-view"; view.textContent = r.error; return; }
   if (r.html) {
@@ -326,10 +328,11 @@ async function drawExpPreview() {
 
 /* ── 내보내기 ── */
 async function doExport(kind, o, path) {
-  const { proj, send } = expJob(kind, o);
+  // 작업 묶음은 고른 범위·옵션 없이 지금 작업 그대로 (다른 PC에서 이어서 작업)
+  const { proj, send } = kind === "pack" ? { proj: S.project, send: o } : expJob(kind, o);
   if (!proj.segments.some((s) => !s.kind)) return toast(o.range === "me" ? "내 배역 대사가 없어요" : "내보낼 대사가 없어요", true);
   const run = (overwrite) => api.export_to(kind, proj, S.projectPath, send, path, overwrite);
-  const stage = EXP_GROUP[kind] === "video" ? "자막 입히는 중" : { pdf: "PDF 만드는 중" }[kind];
+  const stage = EXP_GROUP[kind] === "video" ? "자막 입히는 중" : { pdf: "PDF 만드는 중", pack: "작업 묶는 중" }[kind];
   const wrap = (overwrite) => stage ? withProgress(baseName(path), stage, () => run(overwrite)) : run(overwrite);
   let r = await wrap(false);
   if (r.exists) {

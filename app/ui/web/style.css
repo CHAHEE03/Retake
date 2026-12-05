@@ -860,6 +860,8 @@ kbd + kbd { margin-left: 2px; }
 .ab-head span { color: var(--muted); font: 500 12px var(--mono); }
 .ab-desc { margin: 4px 0 8px; color: var(--text-2); font-size: 13px; }
 .ab-legal { margin: 0; padding-left: 14px; color: var(--text-2); font-size: 12.5px; line-height: 1.7; }
+.ab-upd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.prefs-page .ab-upd .note { flex-basis: auto; padding: 0; margin: 0; }
 .ab-list { list-style: none; margin: 0; padding: 0 0 0 14px; }
 .ab-list li { display: grid; grid-template-columns: 1fr 80px 150px 24px; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 5px; font-size: 12.5px; cursor: pointer; }
 .ab-list li:hover { background: var(--raise); }

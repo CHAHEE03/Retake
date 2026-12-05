@@ -304,8 +304,8 @@ function lineMenu(i, at) {
       isEdited(s) ? { label: "고친 대사에 맞춰 시간 맞추기", fn: () => $("bulkRedo").click() } : { label: "이 구간 다시 인식", fn: () => $("bulkRedo").click() },
       ...(s.orig != null ? [{ label: s.stale ? "다시 번역 (원문이 바뀜)" : "다시 번역", fn: () => translateRun([i]) }] : []),
       { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start") },
-      { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end") },
-      { label: "재생 위치에서 나누기", key: "S", fn: cutAtPlayhead, disabled: t <= s.start + 0.1 || t >= s.end - 0.1 },
+      { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end"), disabled: isLite() },
+      { label: "재생 위치에서 나누기", key: "S", fn: cutAtPlayhead, disabled: isLite() || t <= s.start + 0.1 || t >= s.end - 0.1 },
       ...(prev && prev.speaker === s.speaker ? [{ label: "앞 대사와 합치기", fn: merge(prev) }] : []),
       ...(next && next.speaker === s.speaker ? [{ label: "뒤 대사와 합치기", fn: merge(next) }] : []),
       ...(s.fix?.start || s.fix?.end ? [{ label: "손으로 맞춘 시간 고정 풀기", fn: () => {

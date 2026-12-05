@@ -10,7 +10,7 @@ RES = Path(__file__).resolve().parent.parent / "resources"
 
 # 정보 화면에 보일 개발자 표기와 GitHub 주소. 비워 두면 그 줄을 숨긴다
 AUTHOR = "CHAHEE03"
-GITHUB = "https://github.com/CHAHEE03/Retake"
+GITHUB = "https://github.com/CHAHEE03/Retake-release"  # 설치 파일을 올리는 공개 저장소 (소스는 비공개)
 
 # 파이썬 패키지가 아닌 것들 (프로그램과 같이 쓰거나 처음 실행 때 받는 것)
 EXTRA = [

@@ -183,7 +183,7 @@
             <div class="seg" id="setStartup" data-key="startup"><button data-v="home">홈 화면</button><button data-v="last">마지막 작업 열기</button></div></div>
           <div class="row"><span class="k">모드</span>
             <div class="seg" id="setMode" data-key="mode"><button data-v="lite">일반</button><button data-v="pro">전문가</button></div>
-            <span class="note">일반: 대사 글자와 화자를 바로잡는 데 집중해요. 시간은 시작만 맞추고, 타임라인은 시작선만 보여요. 전문가: 타임라인 블록·끝 맞추기·자막 영상 내보내기까지. 위쪽 오른쪽 모드 버튼으로도 바로 바꿔요</span></div>
+            <span class="note">일반: 대사 글자와 화자를 바로잡는 데 집중해요. 시간은 시작만 맞추고, 타임라인은 시작선만 보여요. 전문가: 타임라인 블록·끝 맞추기·나누기(S)·화자 트랙·넣기·자막 영상·SRT 내보내기까지. 위쪽 오른쪽 모드 버튼으로도 바로 바꿔요</span></div>
           <div class="row"><span class="k">복구 사본</span>
             <div class="seg" id="setRecover" data-key="recover"><button data-v="on">켜기</button><button data-v="off">끄기</button></div>
             <span class="note">자동 저장은 하지 않아요. 저장하지 않고 꺼지면(강제 종료·오류) 다음에 켤 때 되살릴 수 있게 따로 사본만 남겨요</span></div>
@@ -192,9 +192,9 @@
           <div class="row"><span class="k">기본 형식</span>
             <select id="setKind" data-key="exportKind">
               <option value="pdf">인쇄용 (.pdf)</option><option value="docx">워드 (.docx)</option><option value="html">웹페이지 대본 (.html)</option><option value="md">마크다운 (.md)</option>
-              <option value="video">자막 넣은 영상 (.mp4)</option><option value="mov">편집용 영상 (.mov)</option><option value="mkv">무손실 영상 (.mkv)</option><option value="srt">자막 파일 (.srt)</option><option value="txt">텍스트 (.txt)</option>
+              <option value="video">자막 넣은 영상 (.mp4)</option><option value="mov">편집용 영상 (.mov)</option><option value="mkv">무손실 영상 (.mkv)</option><option value="srt">자막 파일 (.srt)</option><option value="txt">텍스트 (.txt)</option><option value="pack">작업 묶음 (.zip)</option>
             </select>
-            <span class="note">내보내기 버튼을 누르면 이 형식으로 바로 저장돼요</span></div>
+            <span class="note">내보내기 버튼을 누르면 이 형식으로 바로 저장돼요. 일반 모드에서 영상·SRT 를 골라 두면 인쇄용으로 저장돼요</span></div>
           <div class="row"><span class="k">저장 위치</span>
             <div class="seg" id="setDir" data-key="exportDir"><button data-v="media">영상 옆</button><button data-v="docs">문서\Retake</button><button data-v="last">마지막 위치</button></div></div>
           <div class="row"><span class="k">출처 한 줄</span>
@@ -244,6 +244,9 @@
             <optgroup label="자막 · 글">
               <option value="srt">자막 파일 · SRT</option>
               <option value="txt">텍스트 · TXT</option>
+            </optgroup>
+            <optgroup label="작업">
+              <option value="pack">작업 묶음 · ZIP (다른 PC로 옮기기)</option>
             </optgroup>
           </select></div>
         <div id="expOpts"></div>

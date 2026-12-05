@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 import webview
 from webview.dom import DOMEventHandler
 
-from app.core import audio, capture, export, models, pipeline, separate
+from app.core import audio, capture, export, models, pack, pipeline, separate
 from app.core.audio import ffmpeg_path
 from app.core.models import APP_NAME, app_dir
 
@@ -39,6 +39,7 @@ _state = {"media": None, "mr": None, "bgm": None, "dirty": False, "busy": None} 
 MEDIA_TYPES = ("영상 음성 파일 (*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.webm;*.m4v;*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg)",
                "모든 파일 (*.*)")
 PROJECT_TYPES = ("Retake 작업 파일 (*.json)",)
+OPEN_TYPES = ("Retake 작업 파일 또는 작업 묶음 (*.json;*.zip)",)  # 묶음(.zip)은 열 때 문서\Retake 에 푼다
 AUDIO_TYPES = ("음악 파일 (*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.wav;*.flac)",)
 IMAGE_TYPES = ("이미지 (*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif)",)
 IMAGE_MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
@@ -161,11 +162,9 @@ def _style_title_bar(hwnd):
 
 
 def _bring_to_front(window):
-    """bat → uvw → pythonw 를 거치며 Windows가 '앞으로 가져오기'를 막아서 창이 뒤에 뜬다"""
+    """실행기 → uvw → pythonw 를 거치며 Windows가 '앞으로 가져오기'를 막아서 창이 뒤에 뜬다"""
+    # window.on_top 을 켰다 끄는 꼼수는 쓰지 말 것: 절반쯤 JS↔파이썬 호출이 끊겨 시작 화면 '구성 요소 확인 중'에서 멈춘다
     try:
-        window.on_top = True  # 잠깐 맨 위로 올렸다가 내린다
-        time.sleep(0.3)
-        window.on_top = False
         if hwnd := _find_app_window():
             _focus(hwnd)
     except Exception:
@@ -183,6 +182,7 @@ def _already_running():
 
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_ROOT = Path(__file__).resolve().parents[2]  # 설치 폴더 (개발 때는 저장소)
 _BREAKAWAY = 0x01000000  # CREATE_BREAKAWAY_FROM_JOB: 탐색기 · 브라우저는 프로그램을 닫아도 남게
 
 
@@ -443,7 +443,7 @@ class Api:
         return self._dialog(webview.FileDialog.OPEN, MEDIA_TYPES)
 
     def pick_project(self):
-        return self._dialog(webview.FileDialog.OPEN, PROJECT_TYPES, directory=str(_projects_dir()))
+        return self._dialog(webview.FileDialog.OPEN, OPEN_TYPES, directory=str(_projects_dir()))
 
     def set_dirty(self, dirty):
         _state["dirty"] = bool(dirty)
@@ -638,9 +638,14 @@ class Api:
 
     def load_project(self, path):
         try:
+            if path.lower().endswith(".zip"):  # 작업 묶음: 풀고 그 안의 작업 파일을 연다
+                path = pack.unpack(path, _projects_dir())
             project = export.load_json(path)
         except RuntimeError as e:
             return {"error": str(e)}
+        except (OSError, ValueError):
+            traceback.print_exc()
+            return {"error": "작업 묶음을 풀지 못했어요. 디스크 공간을 확인해 주세요."}
         _recent_touch(path, project)
         return {"project": project, "path": path}
 
@@ -907,6 +912,26 @@ class Api:
         return {"version": licenses.version(), "author": licenses.AUTHOR, "github": licenses.GITHUB,
                 "items": licenses.items()}
 
+    # ── 설치본: 업데이트 · 지우기 (Inno Setup 설치기 + 실행기 Retake.exe) ──
+    def install_info(self):
+        """설치기로 깐 것인지 (개발 폴더면 업데이트·지우기 버튼을 안 보인다)"""
+        from app.core import licenses
+        return {"installed": (_ROOT / "unins000.exe").is_file(), "version": licenses.version()}
+
+    def check_update(self):
+        from app.core import licenses, updates
+        return updates.latest(licenses.version())
+
+    def hand_off(self, kind):
+        """업데이트(실행기 --update: 받기·해시 확인·설치) 또는 지우기(제어판과 같은 unins000.exe)를 띄우고 이 프로그램은 닫는다"""
+        exe = _ROOT / ("unins000.exe" if kind == "uninstall" else "Retake.exe")
+        if not exe.is_file():
+            return {"error": "설치한 Retake 에서만 할 수 있어요."}
+        subprocess.Popen([str(exe), *([] if kind == "uninstall" else ["--update"])], cwd=_ROOT, creationflags=_BREAKAWAY)
+        _log("넘김: " + kind)
+        self.close_now()
+        return {}
+
     def license_text(self, name):
         from app.core import licenses
         return licenses.text(name)
@@ -923,6 +948,8 @@ class Api:
                 return {"html": export.to_html(project, capture.shot_dir(project_path) if project_path else None, opts=o)}
             if kind == "md":
                 return {"text": export.to_md(project, opts)}
+            if kind == "pack":
+                return {"text": pack.summary(project, project_path, opts.get("media"))}
             return {"text": _export_text(kind, project, opts)}
         except Exception as e:
             traceback.print_exc()
@@ -958,6 +985,8 @@ class Api:
                     return {"error": err}
             elif kind == "md":
                 Path(path).write_text(export.to_md(project, opts), encoding="utf-8")
+            elif kind == "pack":
+                pack.pack(project, project_path, path, bool(opts.get("media")))
             else:
                 export.write_text(_export_text(kind, project, opts), path)
         except RuntimeError as e:

@@ -1,4 +1,5 @@
-﻿# 배포용 폴더와 zip을 만든다: dist\Retake\ (Retake.exe 실행기, uv.exe, app\, pyproject.toml, uv.lock, ffmpeg.exe)
+﻿# 설치기를 만든다: dist\Retake\ (Retake.exe 실행기, uv.exe, app\, pyproject.toml, uv.lock, ffmpeg.exe, manifest.sha256)
+# → Inno Setup 으로 dist\Retake-Setup-<버전>.exe + dist\SHA256SUMS.txt (둘 다 공개 저장소 Releases 에 올린다)
 # 실행: powershell -ExecutionPolicy Bypass -File build\make_dist.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -18,7 +19,6 @@ New-Item -ItemType Directory $out | Out-Null
 Copy-Item (Join-Path $root "app") $out -Recurse -Exclude "__pycache__"
 Get-ChildItem $out -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
 foreach ($f in "pyproject.toml", "uv.lock", "LICENSE") { Copy-Item (Join-Path $root $f) $out }
-Copy-Item (Join-Path $PSScriptRoot "처음 읽어 주세요.txt") $out  # 받은 사람용 첫 실행 안내 (README 는 zip 에 안 들어감)
 & (Join-Path $PSScriptRoot "make_launcher.ps1") -Out $out  # Retake.bat 대신 실행기 (진행 창 · 콘솔 없음)
 
 # shortcut: 개발 PC에 깔린 uv.exe와 ffmpeg.exe를 그대로 복사한다. 버전을 고정하려면 릴리스 zip을 받도록 바꾼다
@@ -33,7 +33,21 @@ $ffLicense = Join-Path (Split-Path (Split-Path $ff)) "LICENSE"
 if (-not (Test-Path $ffLicense)) { throw "ffmpeg 라이선스 파일(LICENSE)을 찾지 못했어요: $ffLicense" }
 Copy-Item $ffLicense (Join-Path $out "app\resources\ffmpeg-LICENSE.txt")
 
-$zip = Join-Path $root "dist\Retake.zip"
-if (Test-Path $zip) { Remove-Item $zip }
-Compress-Archive $out $zip
-"완료: $zip ({0:N0} MB)" -f ((Get-Item $zip).Length / 1MB)
+# 무결성 목록: 설치되는 파일마다 SHA-256 (실행기가 시작할 때 맞춰 본다)
+$base = (Resolve-Path $out).Path.TrimEnd("\") + "\"
+$lines = Get-ChildItem $out -Recurse -File | Sort-Object FullName | ForEach-Object {
+    "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.FullName.Substring($base.Length)
+}
+[IO.File]::WriteAllLines((Join-Path $out "manifest.sha256"), [string[]]$lines, (New-Object Text.UTF8Encoding $false))
+
+# 설치기 (버전은 pyproject.toml)
+$ver = [regex]::Match((Get-Content (Join-Path $root "pyproject.toml") -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe)을 찾지 못했어요. winget install JRSoftware.InnoSetup" }
+& $iscc /Q "/DRVer=$ver" (Join-Path $PSScriptRoot "Retake.iss")
+if ($LASTEXITCODE -ne 0) { throw "설치기 빌드 실패" }
+$setup = Join-Path $root "dist\Retake-Setup-$ver.exe"
+# 실행기가 업데이트를 받을 때 이 해시와 맞춰 본다
+$sum = "{0}  {1}" -f (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower(), (Split-Path $setup -Leaf)
+[IO.File]::WriteAllText((Join-Path $root "dist\SHA256SUMS.txt"), $sum + "`n", (New-Object Text.UTF8Encoding $false))
+"완료: $setup ({0:N0} MB) · dist\SHA256SUMS.txt" -f ((Get-Item $setup).Length / 1MB)

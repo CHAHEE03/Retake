@@ -364,7 +364,7 @@ document.addEventListener("drop", (e) => { e.preventDefault(); $("drop").classLi
 window.onDropFiles = (paths) => {
   const p = paths[0];
   if (window.photoDrop?.(p)) return;  // 사진 창이 열려 있으면 그쪽으로
-  if (/\.json$/i.test(p)) return openProjectPath(p);
+  if (/\.(json|zip)$/i.test(p)) return openProjectPath(p);  // .zip = 작업 묶음
   if (!$("overlay").hidden) return;
   if (paths.length > 1) toast("여러 파일은 아직 한 번에 하나씩 변환해요. 첫 번째 파일을 골랐어요.");
   openNew(p);
