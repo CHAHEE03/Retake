@@ -41,6 +41,7 @@
   </nav>
   <div class="doc" id="docTitle"></div>
   <nav class="actions">
+    <button class="btn ghost sm onoff" id="btnMode" title="켜면: 타임라인 블록·끝 맞추기·자막 영상 내보내기 · 끄면: 대사 글자·화자 바로잡기에 집중 (시간은 시작만)">전문가 모드</button>
     <button class="ib" id="btnSaveQ" title="저장 (Ctrl+S)"><svg><use href="#i-save"/></svg></button>
     <button class="ib" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled><svg><use href="#i-undo"/></svg></button>
     <button class="ib" id="btnRedo" title="다시 하기 (Ctrl+Y)" disabled><svg><use href="#i-redo"/></svg></button>
@@ -179,6 +180,9 @@
         <div class="prefs-page" data-p="general">
           <div class="row"><span class="k">시작할 때</span>
             <div class="seg" id="setStartup" data-key="startup"><button data-v="home">홈 화면</button><button data-v="last">마지막 작업 열기</button></div></div>
+          <div class="row"><span class="k">전문가 모드</span>
+            <div class="seg" id="setMode" data-key="mode"><button data-v="lite">끄기</button><button data-v="pro">켜기</button></div>
+            <span class="note">끄면 대사 글자와 화자를 바로잡는 데 집중해요. 시간은 시작만 맞추고, 타임라인은 시작선만 보여요. 켜면 타임라인 블록·끝 맞추기·자막 영상 내보내기까지. 위쪽 오른쪽 [전문가 모드] 버튼으로도 바로 바꿔요</span></div>
           <div class="row"><span class="k">복구 사본</span>
             <div class="seg" id="setRecover" data-key="recover"><button data-v="on">켜기</button><button data-v="off">끄기</button></div>
             <span class="note">자동 저장은 하지 않아요. 저장하지 않고 꺼지면(강제 종료·오류) 다음에 켤 때 되살릴 수 있게 따로 사본만 남겨요</span></div>
@@ -331,10 +335,9 @@
         <button class="ib xs" id="findClose" title="검색어 지우기 (Esc)" hidden><svg><use href="#i-x"/></svg></button>
       </label>
       <button class="btn ghost sm" id="btnUnsure" hidden title="화자가 애매한 줄로 가서 들려줘요. 맞으면 그 화자 번호를, 틀리면 맞는 번호를 누르세요">?</button>
-      <button class="btn ghost sm" id="btnTrans" title="한국어로 번역 · 고른 줄이 있으면 그 줄만 (다시), 없으면 아직 안 한 줄 모두 · 원문은 따로 남아요">번역하기</button>
-      <div class="seg mini" id="origSeg" hidden title="번역한 줄을 어떻게 볼지: 번역만 / 번역 아래 원문 같이 / 원문만">
-        <button data-v="tr">번역</button><button data-v="both">같이</button><button data-v="orig">원문</button></div>
-      <button class="btn ghost sm" id="btnAsr" title="고른 줄이 있으면 바로, 없으면 고르기: 대본에서 줄 누르기 · 타임라인·화자 트랙에서 끌기">다시 인식</button>
+      <button class="btn ghost sm" id="btnTrans" title="원문을 한국어로 옮겨요 (소리는 안 들어요) · 고른 줄이 있으면 그 줄, 없으면 아직 안 한 줄과 원문을 고친 줄 · 원문 글자는 그대로 남아요">번역하기</button>
+      <button class="btn ghost sm onoff" id="btnOrig" hidden title="켜면 한국어 아래에 원문을 같이 보여요 · 원문만 보기는 편집 메뉴">원문</button>
+      <button class="btn ghost sm" id="btnAsr" title="소리를 다시 듣고 대사 글자·시간을 새로 뽑아요 (고친 글은 그대로 두고 시간만) · 고른 줄이 있으면 그 줄, 없으면 새로 고친 줄 모두 · 구간 골라 하기는 편집 메뉴">다시 인식</button>
       <button class="btn ghost sm" id="btnAutoShot" title="장면이 바뀌는 곳마다 사진을 자동으로 넣어요">장면 자동 캡처</button></header>
     <div class="only-note" id="onlyNote" hidden></div>
     <div class="bulkbar" id="bulkBar" hidden>
@@ -366,7 +369,7 @@
 
 <div class="status" id="status">
   <span id="statusLeft">준비됨</span>
-  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 대사 추가 <kbd>Del</kbd> 지우기 <kbd>1~9</kbd> 화자 <kbd>S</kbd> 나누기 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 <kbd>L</kbd> 반복 <kbd>C</kbd> 자막 <kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
+  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 대사 추가 <kbd>Del</kbd> 지우기 <kbd>1~9</kbd> 화자 <span class="pro-only"><kbd>S</kbd> 나누기 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 </span><span class="lite-only"><kbd>I</kbd> 시작 맞추기 </span><kbd>L</kbd> 반복 <span class="pro-only"><kbd>C</kbd> 자막 </span><kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
 </div>
 
 <!-- 시작 화면: 소개 슬라이드 + 구성 요소 검사 · 빠진 모델 내려받기 -->

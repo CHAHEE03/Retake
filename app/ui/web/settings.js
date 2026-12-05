@@ -1,18 +1,40 @@
 /* ── 설정 (Ctrl+,): app_dir/settings.json. 바꾸면 바로 저장 ──
-   startup: home|last · recover: on|off · exportKind: pdf|docx|html|md|video|mov|mkv|srt|txt · exportDir: media|docs|last */
-const SET_DEFAULT = { startup: "home", exportKind: "pdf", exportDir: "media", recover: "on" };
+   mode: lite|pro ('전문가 모드' 버튼. lite=끔: 대사 글자·화자 우선, 시간은 시작만 / pro=켬: 전부) · startup: home|last · recover: on|off · exportKind: pdf|docx|html|md|video|mov|mkv|srt|txt · exportDir: media|docs|last */
+const SET_DEFAULT = { mode: "lite", startup: "home", exportKind: "pdf", exportDir: "media", recover: "on" };
 let SET = { ...SET_DEFAULT };
 
 async function loadSettings() {
   try { SET = { ...SET_DEFAULT, ...(await api.get_settings()) }; } catch {}
   window.renderExportBtn?.();
   window.setLinesView?.(SET.linesView || "list");
+  applyMode();
 }
 async function saveSetting(key, value) {
   SET[key] = value;
   if (key === "exportKind") window.renderExportBtn?.();
+  if (key === "mode") applyMode(true);
   await api.set_settings({ [key]: value });
 }
+
+/* ── 전문가 모드 끔(lite) / 켬(pro): 데이터는 그대로, 화면과 몇몇 동작만 바뀐다. 바꾸면 그 자리에서 바로 ── */
+const isLite = () => SET.mode !== "pro";
+const TL_TITLE = $("tl").title;
+function applyMode(announce) {
+  const lite = isLite();
+  document.body.classList.toggle("lite", lite);
+  $("btnMode").classList.toggle("on", !lite);
+  for (const b of $("setMode").children) b.classList.toggle("on", b.dataset.v === SET.mode);
+  $("tl").title = lite ? "세로선 = 대사 시작 · 세로선 끌기: 시작 맞추기 · 누르기: 그 자리로 · 두 번: 그 대사 재생 · 휠: 확대·축소 · 소리는 있는데 세로선이 없으면 놓친 대사예요" : TL_TITLE;
+  window.renderExportBtn?.();
+  if (!announce) return;
+  const ed = $("editor");
+  ed.classList.remove("mode-flip");
+  void ed.offsetWidth;  // 애니메이션을 처음부터 다시
+  ed.classList.add("mode-flip");
+  toast(lite ? "전문가 모드를 껐어요 · 대사 글자·화자 바로잡기에 집중해요 (시간은 시작만)"
+             : "전문가 모드를 켰어요 · 타임라인 블록·끝 맞추기·영상 내보내기");
+}
+$("btnMode").onclick = () => { saveSetting("mode", isLite() ? "pro" : "lite"); $("btnMode").blur(); };  // blur: 스페이스가 재생 대신 버튼을 누르지 않게
 
 function openSettings(page = "general") {
   $("setDlg").hidden = false;

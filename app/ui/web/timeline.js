@@ -33,7 +33,7 @@ function tlEdgeAt(e) {
   let best = null;
   segs().forEach((s, i) => {
     if (s.kind) return;
-    for (const which of ["start", "end"]) {
+    for (const which of isLite() ? ["start"] : ["start", "end"]) {
       const d = Math.abs(s[which] - t);
       const pref = S.sel.has(i) || i === S.active;
       if (d <= tol && (!best || d < best.d - 1e-6 || (pref && d <= best.d + 1e-6))) best = { s, which, d };
@@ -143,8 +143,8 @@ tlCv.addEventListener("pointerdown", (e) => {
   if (!edge && tlOnHead(e)) return tlScrub(e);
   if (edge) {
     video.pause();
-    const partner = tlPartner(edge.s, edge.which);
-    TL.drag = { edge: true, s: edge.s, which: edge.which, partner, play0, moved: false };
+    const partner = isLite() ? null : tlPartner(edge.s, edge.which);
+    TL.drag = { edge: true, s: edge.s, which: edge.which, partner, play0, len0: edge.s.end - edge.s.start, moved: false };
     return;
   }
   const i = tlBlockAt(e);
@@ -171,7 +171,7 @@ tlCv.addEventListener("pointermove", (e) => {
     TL.hoverHead = !edge && tlOnHead(e);
     tlCv.style.cursor = tlKindAt(e) ? "grab" : TL.hoverHead ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
       : edge ? (tlPartner(edge.s, edge.which) ? "col-resize" : "ew-resize")
-      : tlBlockAt(e) >= 0 ? "grab" : "default";
+      : tlBlockAt(e) >= 0 && !isLite() ? "grab" : "default";
     return;
   }
   if (d.seek) { d.x = e.clientX; d.alt = e.altKey; d.moved = true; return tlSeek(e); }
@@ -189,13 +189,14 @@ tlCv.addEventListener("pointermove", (e) => {
     const { s, which, partner } = d;
     const sn = tlSnap(tlTime(e), [s, partner], e);
     let t = sn.t;
-    if (which === "start") t = Math.min(Math.max(t, partner ? partner.start + 0.1 : 0), s.end - 0.1);
+    if (which === "start") t = Math.min(Math.max(t, partner ? partner.start + 0.1 : 0), isLite() ? Infinity : s.end - 0.1);
     else t = Math.max(Math.min(t, partner ? partner.end - 0.1 : tlDur() || t), s.start + 0.1);
     t = +t.toFixed(2);
     d.snapT = sn.hit && t === +sn.t.toFixed(2) ? t : null;
     if (t === s[which]) return;
     if (!d.moved) { snap(); d.moved = true; }
     s[which] = t;
+    if (s.end < s.start + 0.1) s.end = +(t + Math.max(d.len0, 0.3)).toFixed(2);  // 라이트: 시작을 끝 뒤로 끌면 길이째 옮긴다 (끝은 안 맞춘다)
     pin(s, which);
     if (partner) { partner[which === "start" ? "end" : "start"] = t; pin(partner, which === "start" ? "end" : "start"); }
     video.currentTime = t;  // 끄는 자리의 화면을 보면서 맞추게
@@ -207,6 +208,7 @@ tlCv.addEventListener("pointermove", (e) => {
     return tkStartDrag(d.i, { clientX: d.x0, clientY: d.y0 });
   }
   if (!d.moved && Math.abs(e.clientX - d.x0) <= 4) return;
+  if (isLite()) return;  // 라이트: 블록 통째로 옮기기 없음 (누르기만: 그 줄 고르고 그 자리로)
   if (!d.moved) { snap(); d.moved = true; video.pause(); tlCv.style.cursor = "grabbing"; }
   const len = d.e0 - d.s0, raw = d.s0 + tlTime(e) - d.t0;
   const a = tlSnap(raw, [d.s], e), b = tlSnap(raw + len, [d.s], e);
@@ -333,11 +335,12 @@ function tlDraw() {
     }
   }
 
-  // 대사 블록
+  // 대사 블록 (라이트는 시작선)
   const top = TL_RULER + 4, bh = h - TL_RULER - 8;
   g.font = "11px 'Malgun Gothic', sans-serif";
   g.textBaseline = "top";
-  segs().forEach((s, i) => {
+  if (isLite()) tlStarts(g, x, top, bh);
+  else segs().forEach((s, i) => {
     if (s.kind || s.end < TL.left || s.start > TL.left + TL.view) return;
     const X0 = x(s.start), X1 = x(s.end), c = color(s.speaker), sel = S.sel.has(i);
     const on = sel || i === S.active || (TL.drag && (TL.drag.s === s || TL.drag.partner === s));
@@ -438,6 +441,31 @@ function tlDraw() {
   g.beginPath();
   g.moveTo(P - 6, 0); g.lineTo(P + 6, 0); g.lineTo(P + 6, TL_RULER - 6); g.lineTo(P, TL_RULER); g.lineTo(P - 6, TL_RULER - 6);
   g.fill();
+}
+
+// 라이트 타임라인: 대사마다 시작에 화자 색 세로선 + 이름. 박스·끝은 그리지 않는다 (끝은 맞추지 않으니까)
+function tlStarts(g, x, top, bh) {
+  const a = segs();
+  a.forEach((s, i) => {
+    if (s.kind || s.start < TL.left - 2 || s.start > TL.left + TL.view) return;
+    const X = Math.round(x(s.start)), c = color(s.speaker), sel = S.sel.has(i);
+    const on = sel || i === S.active || TL.drag?.s === s;
+    g.fillStyle = sel ? "#fff" : c;
+    g.globalAlpha = on ? 1 : 0.75;
+    g.fillRect(X - (on ? 1 : 0), top, on ? 3 : 2, bh);
+    g.globalAlpha = 1;
+    if (isMe(s.speaker)) { g.fillStyle = "#f5c542"; g.fillRect(X, top, 8, 3); }  // 내 대사
+    const nx = a.slice(i + 1).find((n) => !n.kind), room = (nx ? x(nx.start) : Infinity) - X - 8;
+    if (room > 24) {  // 다음 시작선까지 자리가 있으면 이름
+      g.save();
+      g.beginPath();
+      g.rect(X + 4, top, room, 16);
+      g.clip();
+      g.fillStyle = on ? "#fff" : c;
+      g.fillText(spkName(s.speaker), X + 5, top + 2);
+      g.restore();
+    }
+  });
 }
 
 // 조각 안의 글: 감정·지문이 있으면 (웃으며) 를 대본과 같은 색으로 앞에 (화자 트랙도 쓴다)

@@ -74,7 +74,45 @@ function spkDefault(id, sp = S.project.speakers) {
   while (used.has(`화자${n}`)) n++;
   return `화자${n}`;
 }
-const isEdited = (s) => !s.kind && s.asr !== undefined && (s.orig ?? s.text) !== s.asr;  // 사용자가 대사를 고친 줄 (번역한 줄은 원문으로 본다)
+/* ── 한 줄의 상태 규칙: 사람이 고친 칸은 덮지 않고, 입력이 바뀐 자동 칸만 다시 만든다 (경우의 수 시험은 아래) ──
+   원문 글 = orig ?? text. asr = 처음 인식된 원문 (사람이 처음 고칠 때 남김, 고친 적 없으면 없음)
+   시간: fix.start/end = 사람이 맞춤, al = 이 원문으로 시간을 맞췄다
+   번역: orig 가 있으면 text 는 한국어. stale = 원문이 바뀌어 번역이 낡음, trEd = 한국어를 사람이 고침 */
+const srcOf = (s) => s.orig ?? s.text;
+const isEdited = (s) => !s.kind && s.asr !== undefined && srcOf(s) !== s.asr;  // 원문 글을 사람이 고친 줄
+const needAlign = (s) => !s.kind && isEdited(s) && s.al !== srcOf(s);  // 고친 글에 시간을 아직 안 맞춤
+const needTr = (s) => !s.kind && !!srcOf(s).trim() && (s.orig == null || !!s.stale);  // 번역이 없거나 낡음
+const keepText = (s) => isEdited(s) || !!s.trEd;  // 다시 인식이 글을 바꾸면 안 되는 줄 (고친 번역의 원문도 지킨다)
+function setSrc(s, t) {  // 원문 글을 고침
+  if (!s.kind && s.asr === undefined) s.asr = srcOf(s);
+  if (s.orig == null) s.text = t;
+  else if (t !== s.orig) { s.orig = t; s.stale = true; }
+}
+function setShown(s, t) {  // 화면의 대사 칸을 고침: 번역한 줄이면 한국어, 아니면 원문
+  if (s.orig == null) return setSrc(s, t);
+  s.text = t;
+  s.trEd = true;
+}
+function applyTr(s, src, ko) {  // 번역 결과
+  s.orig = src;
+  if (ko) s.text = ko;
+  delete s.stale;
+  delete s.trEd;
+}
+function applyRecog(s, t) {  // 다시 인식이 새로 받아쓴 원문 (keepText 가 아닌 줄만 온다)
+  if (s.orig == null) s.text = t;
+  else if (t !== s.orig) { s.orig = t; s.stale = true; }
+  delete s.asr;
+}
+function mergeLine(a, b) {  // 같은 화자 두 줄을 a 하나로 (시간은 부르는 쪽에서)
+  if (isEdited(a) || isEdited(b)) a.asr = `${a.asr ?? srcOf(a)} ${b.asr ?? srcOf(b)}`.trim();
+  if (a.orig != null || b.orig != null) {
+    if (a.orig == null || b.orig == null || b.stale) a.stale = true;  // 한쪽만 번역했으면 한국어 칸에 원문이 섞인다
+    if (b.trEd) a.trEd = true;
+    a.orig = `${srcOf(a)} ${srcOf(b)}`.trim();
+  }
+  a.text = `${a.text} ${b.text}`.trim();
+}
 const busy = () => {
   const el = document.activeElement;
   return el && (el.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
@@ -925,17 +963,15 @@ function startEdit(p, i, field = "text") {
     if (field === "orig") {  // 원문을 고치면 번역은 그대로 두고 '다시 번역' 표시
       if (keep && t && t !== seg.orig) {
         snap();
-        seg.orig = t;
-        seg.stale = true;
+        setSrc(seg, t);
         setDirty(true);
       }
       return fillBody(p.closest(".body"), seg);
     }
     if (keep && t && t !== seg.text) {
       snap();
-      if (seg.asr === undefined && !seg.kind) seg.asr = seg.text;  // 처음 인식된 글을 남겨 둔다 (다시 인식 때 구분)
-      seg.text = t;
-      p.closest(".line")?.classList.add("edited");  // 배역 맞추기 칸에서 고칠 땐 .line 이 없다
+      setShown(seg, t);
+      p.closest(".line")?.classList.toggle("edited", isEdited(seg));  // 배역 맞추기 칸에서 고칠 땐 .line 이 없다
       setDirty(true);
       if (S.active === i) $("nowText").textContent = t;
       const o = document.querySelector(`.line[data-i="${i}"] .txt`);
@@ -999,7 +1035,7 @@ function openSpkMenu(i, anchor) {
 
 document.addEventListener("click", (e) => {
   // 메뉴를 여는 버튼들은 빼고, 다른 곳을 누르면 닫는다
-  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #bulkSpk, #btnSpkMenu, #mbar")) $("spkMenu").hidden = true;
+  if (!e.target.closest("#spkMenu, .line .chip, .acts, .spk .info, .spk .cnt, #bulkSpk, #btnSpkMenu, #btnTrans, #mbar")) $("spkMenu").hidden = true;
 });
 
 /* ── 재생 ── */
@@ -1104,10 +1140,18 @@ function playLine(i) {
   video.play().catch(() => {});
 }
 
+// 대사를 어디까지 들을지. 라이트는 끝 시간을 맞추지 않으니 끝 뒤로 다음 대사 시작까지 (2초까지) 더 듣는다
+function lineEnd(i) {
+  const a = segs(), s = a[i];
+  if (!isLite()) return s.end;
+  const next = a.slice(i + 1).find((x) => !x.kind);
+  return next && next.start > s.end ? Math.min(next.start, s.end + 2) : s.end;
+}
+
 // 한 대사만 듣고 그 끝에서 멈춘다 (반복이 켜져 있으면 반복이 먼저)
 function playOnce(i) {
   playLine(i);
-  if (!S.loop) S.stopAt = segs()[i].end;
+  if (!S.loop) S.stopAt = lineEnd(i);
 }
 
 function step(d) {
@@ -1164,7 +1208,7 @@ function tick() {
     let t = video.currentTime;
     if (S.loop && S.loopIdx >= 0 && !video.paused) {
       const s = segs()[S.loopIdx];
-      if (s && !s.kind && t >= s.end) { video.currentTime = t = s.start; }
+      if (s && !s.kind && t >= lineEnd(S.loopIdx)) { video.currentTime = t = s.start; }
     }
     if (S.stopAt != null && !video.paused && t >= S.stopAt) { video.pause(); S.stopAt = null; }
     if (S.only && !video.paused) {  // 한 화자만 이어 듣기
@@ -1201,6 +1245,7 @@ document.addEventListener("keydown", (e) => {
   // 한글 입력 상태에서도 되게 e.key 대신 e.code
   if ((e.altKey || e.ctrlKey) && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
     e.preventDefault();  // Alt+← 는 브라우저 뒤로 가기라 막는다
+    if (e.ctrlKey && isLite()) return toast("끝 맞추기는 전문가 모드에서 돼요 (위쪽 오른쪽)");
     nudgeEdge(e.altKey ? "start" : "end", e.code === "ArrowLeft" ? -0.05 : 0.05);
     return;
   }
@@ -1217,6 +1262,7 @@ document.addEventListener("keydown", (e) => {
     ArrowLeft: () => nudge(-fine), ArrowRight: () => nudge(fine),
     KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyS: cutAtPlayhead, Enter: confirmGuess, NumpadEnter: confirmGuess, KeyR: toggleReturn, KeyV: toggleVoiceOff,
   }[e.code];
+  if (k && isLite() && ["KeyO", "KeyS"].includes(e.code)) return toast("끝 맞추기·자르기는 전문가 모드에서 돼요 (위쪽 오른쪽)");
   if (k && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); }
 });
 
@@ -1388,3 +1434,52 @@ window.addEventListener("pywebviewready", async () => {
 });
 showView("home");
 $("btnSaveQ").onclick = () => save();
+
+// 자체 점검: 고침 상태 × 동작 경우의 수 (콘솔에 실패만 나온다)
+(() => {
+  const L = (o) => ({ start: 0, end: 1, speaker: "A", ...o });
+  const t = (name, ok) => console.assert(ok, "줄 상태:", name);
+  let s = L({ text: "あ" });
+  t("안 고친 줄", !isEdited(s) && !needAlign(s) && needTr(s) && !keepText(s));
+  setSrc(s, "い");
+  t("원문 고침 → 고친 줄·시간 맞출 줄, 처음 글 기억", isEdited(s) && needAlign(s) && s.asr === "あ" && s.text === "い");
+  s.al = "い";
+  t("시간 맞춘 뒤엔 다시 안 맞춤", !needAlign(s));
+  setSrc(s, "う");
+  t("또 고치면 다시 맞춤", needAlign(s));
+  setSrc(s, "あ");
+  t("처음 글로 되돌리면 고친 줄 아님", !isEdited(s) && !needAlign(s));
+  s = L({ text: "あ", fix: { start: true, end: true } });
+  t("시간만 고친 줄: 글은 다시 인식해도 됨, 시간 맞출 것 없음", !isEdited(s) && !needAlign(s) && !keepText(s));
+  s = L({ text: "あ" });
+  applyTr(s, "あ", "아");
+  t("번역 → 원문 남고 번역할 것 없음", s.orig === "あ" && s.text === "아" && !needTr(s) && !isEdited(s));
+  t("손 안 댄 번역 줄은 다시 인식이 원문을 고칠 수 있음", !keepText(s));
+  applyRecog(s, "あ");
+  t("다시 인식이 같은 원문 → 번역 그대로", !s.stale && s.text === "아");
+  applyRecog(s, "あい");
+  t("다시 인식이 다른 원문 → 원문 바꾸고 번역 낡음", s.orig === "あい" && s.stale && needTr(s) && s.text === "아");
+  applyTr(s, "あい", "아이");
+  setShown(s, "아이야");
+  t("한국어만 고침 → 고친 줄 아님, 시간 안 맞춤, 번역도 안 함, 원문 지킴", s.trEd && !isEdited(s) && !needAlign(s) && !needTr(s) && keepText(s) && s.orig === "あい");
+  setSrc(s, "あいう");
+  t("번역 줄 원문 고침 → 고친 줄·낡은 번역, 한국어 그대로", isEdited(s) && needAlign(s) && s.stale && s.text === "아이야" && s.asr === "あい");
+  applyTr(s, "あいう", "아이우");
+  t("다시 번역하면 낡음·손 고침 표시 지움", !s.stale && !s.trEd && s.text === "아이우");
+  s = L({ text: "あ" });
+  applyRecog(s, "か");
+  t("번역 안 한 줄 다시 인식 → 글 바뀜", s.text === "か" && !s.orig);
+  const sc = { kind: "scene", start: 0, end: 0, text: "" };
+  setShown(sc, "밤");
+  t("장면 줄은 고친 줄 표시 없음", sc.asr === undefined && !isEdited(sc) && !needTr(sc));
+  t("빈 원문(나눈 뒷줄)은 번역 안 함", !needTr(L({ text: "x", orig: "", stale: true })));
+  let a = L({ text: "아", orig: "あ" }), b = L({ text: "이", orig: "い", trEd: true });
+  mergeLine(a, b);
+  t("번역 줄끼리 합침 → 원문·한국어 잇고 손 고침 물려받음", a.orig === "あ い" && a.text === "아 이" && a.trEd && !a.stale);
+  a = L({ text: "あ" }); b = L({ text: "이", orig: "い" });
+  mergeLine(a, b);
+  t("번역 안 한 줄 + 번역 줄 → 낡음 (다시 번역 필요)", a.orig === "あ い" && a.stale);
+  a = L({ text: "あ" }); b = L({ text: "い" }); setSrc(b, "いい");
+  mergeLine(a, b);
+  t("고친 줄을 합치면 합친 줄도 고친 줄", isEdited(a) && a.asr === "あ い" && a.text === "あ いい");
+})();

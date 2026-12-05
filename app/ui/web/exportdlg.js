@@ -10,6 +10,8 @@ const EXP_DEFAULT = {
 };
 const EXP_GROUP = { pdf: "doc", docx: "doc", html: "doc", md: "doc", video: "video", mov: "video", mkv: "video", srt: "srt", txt: "txt" };
 const EXP_SUFFIX = { pdf: " 대본.pdf", docx: " 대본.docx", mov: " 자막.mov", mkv: " 자막.mkv", html: " 대본.html", md: " 대본.md", video: " 자막.mp4", srt: ".srt", txt: ".txt" };
+const LITE_KINDS = ["pdf", "docx", "html", "md", "txt"];
+const expKindOk = (k) => (isLite() && !LITE_KINDS.includes(k) ? "pdf" : k || "pdf");  // 라이트에서 영상·자막이면 인쇄용으로
 const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mkv: "무손실 영상", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
 
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
@@ -84,7 +86,8 @@ async function openExport() {
   if (!S.project) return;
   const saved = SET.exportOpts || {};
   for (const g in EXP_DEFAULT) EXP.opts[g] = { ...EXP_DEFAULT[g], ...saved[g] };
-  EXP.kind = SET.exportKind || "pdf";
+  EXP.kind = expKindOk(SET.exportKind);
+  for (const o of $("expKind").options) o.disabled = !!expKindOk(o.value) && expKindOk(o.value) !== o.value;
   EXP.dir = await api.export_dir(S.project.media_path);
   $("expDlg").hidden = false;
   renderExpPresets();
@@ -93,6 +96,7 @@ async function openExport() {
 function closeExport() { $("expDlg").hidden = true; }
 
 function renderExp(rename) {
+  EXP.kind = expKindOk(EXP.kind);  // 프리셋이 영상·자막이어도 라이트에선 문서로
   $("expKind").value = EXP.kind;
   if (rename || !$("expName").value) $("expName").value = expBase() + EXP_SUFFIX[EXP.kind];
   else $("expName").value = $("expName").value.replace(/( 대본| 자막)?\.(pdf|docx|html|md|mp4|mov|mkv|srt|txt)$/i, "") + EXP_SUFFIX[EXP.kind];
@@ -261,13 +265,13 @@ $("expName").onkeydown = (e) => { if (e.key === "Enter") $("expGo").click(); e.s
 // 빠른 내보내기: 창 없이 설정의 기본 형식 + 마지막 옵션으로
 async function quickExport() {
   if (!S.project) return;
-  const kind = SET.exportKind || "pdf", g = EXP_GROUP[kind];
+  const kind = expKindOk(SET.exportKind), g = EXP_GROUP[kind];
   const o = { ...EXP_DEFAULT[g], ...(SET.exportOpts || {})[g] };
   const dir = await api.export_dir(S.project.media_path);
   doExport(kind, o, dir.replace(/[\\/]$/, "") + "\\" + expBase() + EXP_SUFFIX[kind]);
 }
 // 버튼 글자에 기본 형식을 보여 준다
-function renderExportBtn() { $("btnExport").textContent = `${EXP_NAME[SET.exportKind] || "인쇄용"} 내보내기`; }
+function renderExportBtn() { $("btnExport").textContent = `${EXP_NAME[expKindOk(SET.exportKind)] || "인쇄용"} 내보내기`; }
 renderExportBtn();
 
 /* ── 프리셋: settings.json 의 exportPresets {이름: {kind, o}} ── */

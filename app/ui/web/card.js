@@ -440,8 +440,7 @@ function openCard(i, t = 0, o = {}) {
     } else {
       idx = CARD.fresh && CARD.fresh === seg ? segs().indexOf(seg) : CARD.i;
       s = segs()[idx];
-      if (!s.kind && text !== s.text && s.asr === undefined) s.asr = s.text;  // 처음 인식된 글을 남겨 둔다 (다시 인식 때 구분)
-      s.text = text;
+      if (text !== s.text) setShown(s, text);
       if (!kind && s.speaker !== v.speaker) { s.speaker = v.speaker; delete s.unsure; }
     }
     const put = (k, x) => { if (Array.isArray(x) ? x.length : x) s[k] = x; else delete s[k]; };
