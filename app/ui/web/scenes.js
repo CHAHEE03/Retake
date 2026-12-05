@@ -60,7 +60,6 @@ console.assert(toggleDir("", "한숨") === "한숨" && toggleDir("웃으며, 한
 /* ── 대본 보기 [목록 | 대본]: 같은 줄들을 인쇄용 모양으로 (CSS .p-script.doc). 고치기·단축키는 목록과 같다 ── */
 function setLinesView(v) {
   closeCard();
-  clearSel();  // 대본 보기는 읽고 고치는 곳이라 여러 줄 선택 막대를 안 쓴다
   $("viewSeg").closest(".panel").classList.toggle("doc", v === "doc");
   for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);
   window.renderDocParts?.();  // 제목·등장인물·맺음말 (exportdlg.js)

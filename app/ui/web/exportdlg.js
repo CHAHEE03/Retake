@@ -2,8 +2,8 @@
    옵션은 형식 묶음(doc=pdf·html, video, srt, txt)마다 settings.json 의 exportOpts 에 남는다.
    newdlg.js(scrubby, esc), edit.js(withProgress), settings.js(SET) 다음에 불러온다. */
 const EXP_DEFAULT = {
-  doc: { lines: "all",  // lines: all 전체 대본 / talk 대사만 (장면·지문·효과·음악 빼고). dir 은 대사 앞 감정
-         cast: true, dir: true, shots: true, times: false, num: false, highlight: true, breath: true,
+  doc: { scene: true, act: true, effect: true, music: true,  // 넣기 탭 줄 종류 (안 넣은 대본엔 없으니 기본은 켬). dir = 대사 앞 감정
+         cast: true, roles: true, dir: true, shots: true, times: false, num: false, highlight: true, breath: false,
          size: 15, spacing: 1.75, paper: "A4", margin: 16, range: "all" },
   video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all", audio: "orig" },
   srt: { names: true, dirs: false },
@@ -18,12 +18,13 @@ const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mk
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
 const EXP_UI = {
   doc: [
-    ["sec", "내용"],
-    ["seg", "lines", "", [["all", "전체 대본"], ["talk", "대사만"]]],
-    ["sec", "넣기"],
-    ["sub", "대사 앞"], ["chk", "num", "줄 번호"], ["chk", "times", "시간"],
-    ["sub", "대사 안"], ["chk", "dir", "감정 (웃으며)"], ["chk", "breath", "호흡 표시 /"],
-    ["sub", "대본에", null, null, "pdf docx html md"], ["chk", "cast", "등장인물표"], ["chk", "shots", "장면 사진", null, "pdf docx html"],
+    ["sec", "넣기"],  // 자주 켜고 끄는 것만 보이고 나머지는 '더 보기'에 접는다
+    ["chk", "num", "줄 번호"], ["chk", "times", "시간"],
+    ["chk", "shots", "장면 사진", null, "pdf docx html"], ["chk", "roles", "배역 나누기"],
+    ["chk", "cast", "등장인물 소개"],
+    ["more", "더 보기"],
+    ["chk", "scene", "# 장면"], ["chk", "act", "( ) 지문"], ["chk", "dir", "감정 (웃으며)"],
+    ["chk", "effect", "E. 효과"], ["chk", "music", "M. 음악"], ["chk", "breath", "호흡 표시 /"],
     ["chk", "highlight", "내 대사 색칠", null, "pdf docx html"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
     ["sec", "범위"],
@@ -74,14 +75,21 @@ function expSegs(range) {
   a.forEach((s, i) => { if (s.kind === "scene") scene = i; else if (keep.has(i) && scene >= 0) keep.add(scene); });
   return a.filter((_, i) => keep.has(i));
 }
-// 넣을 줄: 대사만이면 장면·지문·효과·음악을 뺀다. 메모는 작업에서만 보이고 어떤 출력물에도 안 나간다
-const keepKind = (s, o) => !s.kind || (s.kind !== "memo" && o.lines !== "talk");
+// 넣을 줄: 끈 종류(장면·지문·효과·음악)는 뺀다. 메모는 작업에서만 보이고 어떤 출력물에도 안 나간다
+const keepKind = (s, o) => !s.kind || (s.kind !== "memo" && o[s.kind] !== false);
+// 등장인물 칸 = 배역 나누기(구성표 + 이름 앞 기호 ㄱa) + 등장인물 소개(사진·소개). 끈 쪽만 비워서 보낸다
+function castProj(o) {
+  const p = { ...S.project };
+  if (!o.roles) { p.schemes = []; p.readers = []; }
+  if (!o.cast) p.cast = Object.fromEntries(Object.entries(p.cast || {}).map(([k, c]) => [k, { ...c, photo: "", desc: "" }]));
+  return p;
+}
 // 파이썬에 보낼 작업과 옵션
 function expJob(kind = EXP.kind, o = expO()) {
   // 줄 번호(no): 전체 대본에서 대사만 1, 2, 3 … (범위를 골라도 같은 번호)
   const no = new Map(segs().filter((s) => !s.kind).map((s, k) => [s.id, k + 1]));
-  const proj = { ...S.project, segments: langSegs(expSegs(o.range), expLang()).filter((s) => keepKind(s, o)).map((s) => (s.kind ? s : { ...s, no: no.get(s.id) })) };
-  const send = { ...o, credit: SET.credit !== "off" };
+  const proj = { ...castProj(o), segments: langSegs(expSegs(o.range), expLang()).filter((s) => keepKind(s, o)).map((s) => (s.kind ? s : { ...s, no: no.get(s.id) })) };
+  const send = { ...o, cast: o.cast || o.roles, credit: SET.credit !== "off" };
   if (EXP_GROUP[kind] === "video") {
     send.duration = video.duration || 0;
     if (o.range === "sel") {
@@ -123,7 +131,8 @@ function renderExpOpts() {
   box.innerHTML = "";
   if (expHasOrig()) box.append(expLangBox());
   let sec = null;
-  for (const [type, key, label, arg, only] of EXP_UI[EXP_GROUP[EXP.kind]]) {
+  for (const item of EXP_UI[EXP_GROUP[EXP.kind]]) {
+    const [type, key, label, arg, only] = item;
     if (only && !only.split(" ").includes(EXP.kind)) continue;  // 그 형식에서만 보이는 칸
     if (type === "sec") {
       sec = document.createElement("details");
@@ -134,8 +143,15 @@ function renderExpOpts() {
       continue;
     }
     if (type === "bgmbox") { sec.append(expBgmBox()); continue; }
-    if (type === "sub") {  // 묶음 안 작은 제목 (다음 체크들은 새 격자로)
-      sec.insertAdjacentHTML("beforeend", `<div class="sub-lbl">${key}</div>`);
+    if (type === "more") {  // 접는 칸: 다음 칸들은 이 안으로. 꺼 둔 게 있으면 제목에 수를 보인다 (접혀 있어도 알게)
+      const more = document.createElement("details"), keys = EXP_UI.doc.slice(EXP_UI.doc.indexOf(item) + 1).filter((x) => x[0] === "chk" && (!x[4] || x[4].split(" ").includes(EXP.kind))).map((x) => x[1]);
+      const off = keys.filter((k) => k in o && !o[k] && (k !== "highlight" || (S.project.me || []).length)).length;
+      more.className = "more";
+      more.open = !!EXP.more;
+      more.ontoggle = () => (EXP.more = more.open);
+      more.innerHTML = `<summary>${key}${off ? ` <span class="note">${off}개 끔</span>` : ""}</summary>`;
+      sec.append(more);
+      sec = more;
       continue;
     }
     if (type === "chk") {  // 켜고 끄는 칸은 두 칸 격자로 모은다
@@ -235,11 +251,11 @@ async function renderDocParts() {
   panel.classList.toggle("doc-no-br", !o.breath);
   panel.classList.toggle("doc-no-hl", !o.highlight);
   panel.classList.toggle("doc-times", !!o.times);
-  panel.classList.toggle("doc-talk", o.lines === "talk");  // 안 나가는 줄은 흐리게
+  for (const k of ["scene", "act", "effect", "music"]) panel.classList.toggle("doc-no-" + k, o[k] === false);  // 안 나가는 줄은 흐리게
   panel.classList.toggle("doc-num", !!o.num);
   if (!S.project || !isDocView() || !$("docHead")) return;
-  const seq = ++docSeq, r = await api.doc_parts(S.project, o);
-  if (seq !== docSeq || !r || r.error) return;
+  const seq = ++docSeq, r = await api.doc_parts(castProj(o), { ...o, cast: o.cast || o.roles });
+  if (seq !== docSeq || !r?.css) return;  // 오류면 머리·꼬리 없이
   for (const [id, part] of [["docHead", r.head], ["docFoot", r.foot]]) {
     const el = $(id);
     if (el) (el.shadowRoot || el.attachShadow({ mode: "open" })).innerHTML = `<style>${r.css}</style>${part}`;

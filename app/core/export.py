@@ -202,6 +202,8 @@ def _cast_html(project):
         head = html.escape((code + " " if code else "") + project["speakers"][k]) + (f" ({html.escape(info)})" if info else "")
         img = f"<img class=\"pp\" src=\"{photo}\" alt=\"\">" if photo else ""
         who.append(f"<div class=\"wc\">{img}<div><b>{head}</b><p>{html.escape(desc)}</p></div></div>")
+    if not (out or who):  # 배역도 소개도 없으면 제목도 안 넣는다
+        return ""
     cls = "who grid" if photos else "who"
     return ("<h2>- 등장인물 -</h2><div class=\"cast\">" + "".join(out) + "</div>"
             + f"<div class=\"{cls}\">{''.join(who)}</div>")

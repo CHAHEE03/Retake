@@ -910,7 +910,7 @@ $("lines").addEventListener("click", (e) => {
   const row = e.target.closest(".line:not(.draft)");
   if (!row) return;
   const i = +row.dataset.i;
-  // Ctrl·Shift+클릭 = 여러 줄 고르기 (목록·대본 보기 둘 다, 번호 칸이 없는 대본 보기에선 이것뿐)
+  // Ctrl·Shift+클릭 = 여러 줄 고르기 (목록·대본 보기 둘 다. 번호 칸 동그라미도 — 대본 보기는 왼쪽 여백에)
   if ((e.ctrlKey || e.shiftKey) && !e.target.isContentEditable) { getSelection().removeAllRanges(); return toggleSel(i, e.shiftKey); }
   const chip = e.target.closest(".chip");
   if (chip) return openSpkMenu(i, chip);

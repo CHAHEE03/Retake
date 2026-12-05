@@ -742,7 +742,11 @@ kbd + kbd { margin-left: 2px; }
 .exp .sec .row .seg { width: auto; flex: 1; }
 .exp .sec .row .note { margin-left: 4px; }
 .exp .sec .chk { font-size: 13px; }
-.exp .sub-lbl { padding: 6px 0 4px 14px; color: var(--muted); font-size: 11.5px; }
+.exp .more { margin: 4px 0 0 14px; }
+.exp .more > summary { cursor: pointer; padding: 6px 0; color: var(--text-2); font-size: 12.5px; list-style: none; }
+.exp .more > summary::before { content: "▸ "; color: var(--muted); }
+.exp .more[open] > summary::before { content: "▾ "; }
+.exp .more .chk-grid { padding-left: 0; }
 .exp .chk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 2px 0 4px 14px; }
 .exp-foot input { width: 260px; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; outline: none; }
 .exp-foot input:focus { border-color: var(--accent); }
@@ -867,6 +871,14 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc .line.me { background: #fff3b0; }
 .p-script.doc .line.me.active { background: #ffe98a; }
 .p-script.doc .line .idx, .p-script.doc .line .time, .p-script.doc .line .kind { display: none; }
+/* 대본 보기 줄 고르기: 목록의 번호 칸 동그라미를 왼쪽 여백에 (줄에 마우스를 올리면 보인다) */
+.p-script.doc .line { position: relative; }
+.p-script.doc .line:not(.draft) .idx { display: block; position: absolute; left: 4px; top: 8px; width: 24px; height: 22px; color: transparent; font-size: 0; }
+.p-script.doc .line:not(.sel) .idx::after { content: none; }
+.p-script.doc .line:hover .idx::before {
+  content: ""; position: absolute; left: 50%; top: 11px; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  border-radius: 50%; border: 1.5px solid #b8b8c0; box-sizing: border-box; }
+.p-script.doc .line.sel .idx::before { border-color: var(--accent); }
 .p-script.doc .line .chip { display: inline; padding: 0; margin-right: 6px; background: none; color: #1b1b1f; font-family: inherit; font-weight: 700; font-size: var(--doc-fs, 15px); line-height: var(--doc-lh, 1.75); border-radius: 0; }
 .p-script.doc .line .chip:hover { background: none; text-decoration: underline; }
 .p-script.doc .line .chip::before { content: attr(data-code) " "; }
@@ -973,7 +985,7 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc.doc-no-br .line .br::after { content: " "; font-size: var(--doc-fs, 15px); }
 .p-script.doc.doc-no-hl .line.me { background: none; }
 /* 내보내기에서 뺀 줄 종류: 고칠 수 있게 숨기지 않고 흐리게 */
-.p-script.doc.doc-talk .line[class*=" k-"]:not(.k-memo) { opacity: .35; }  /* 메모는 늘 그대로 (작업에서만 보이고 출력물엔 안 나간다) */
+.p-script.doc.doc-no-scene .line.k-scene, .p-script.doc.doc-no-act .line.k-act, .p-script.doc.doc-no-effect .line.k-effect, .p-script.doc.doc-no-music .line.k-music { opacity: .35; }  /* 메모는 늘 그대로 (작업에서만 보이고 출력물엔 안 나간다) */
 /* 줄 번호: 대사 줄만 센다 (export 와 같게 전체 대본 기준) */
 .p-script.doc #lines { counter-reset: no; }
 .p-script.doc .line:not([class*=" k-"]):not(.draft) { counter-increment: no; }
