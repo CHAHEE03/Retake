@@ -338,7 +338,7 @@ wheels = [
 
 [[package]]
 name = "retake"
-version = "0.1.0"
+version = "0.1.2"
 source = { virtual = "." }
 dependencies = [
     { name = "faster-whisper", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },

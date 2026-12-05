@@ -27,7 +27,16 @@ static class Launcher
     static void Log(string msg)
     {
         // python 쪽 log.txt 와 같은 파일, 같은 시각 형식 (어디서 멈췄는지 이어서 본다)
-        try { File.AppendAllText(LOG, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " 실행기 " + msg + "\r\n", new UTF8Encoding(false)); } catch { }
+        // FileShare.ReadWrite: 켜져 있는 Retake(파이썬)가 같은 파일을 쓰려고 열어 두고 있다 (AppendAllText 는 그때 조용히 실패)
+        try
+        {
+            using (var f = new FileStream(LOG, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+            {
+                byte[] b = new UTF8Encoding(false).GetBytes(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " 실행기 " + msg + "\r\n");
+                f.Write(b, 0, b.Length);
+            }
+        }
+        catch { }
     }
     static void Say(string msg, MessageBoxIcon icon) { MessageBox.Show(msg, "Retake", MessageBoxButtons.OK, icon); }
     static bool AskYes(string msg) { return MessageBox.Show(msg, "Retake", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes; }
