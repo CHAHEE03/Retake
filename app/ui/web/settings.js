@@ -27,6 +27,7 @@ function applyMode(announce) {
   for (const b of $("setMode").children) b.classList.toggle("on", b.dataset.v === SET.mode);
   $("tl").title = lite ? "세로선 = 대사 시작 · 세로선 끌기: 시작 맞추기 · 누르기: 그 자리로 · 두 번: 그 대사 재생 · 휠: 확대·축소 · 소리는 있는데 세로선이 없으면 놓친 대사예요" : TL_TITLE;
   window.renderExportBtn?.();
+  window.renderTracks?.();
   if (!announce) return;
   const ed = $("editor");
   ed.classList.remove("mode-flip");

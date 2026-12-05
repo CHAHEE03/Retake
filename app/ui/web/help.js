@@ -45,7 +45,10 @@ const hxPlayer = (pro) => `<section class="panel p-player"><div class="stage hx-
 // 화자 칸 (renderSpeakers 모양) · 배역 패널
 const hxCards = () => '<div class="spk-list">' + [["라", 1, 2], ["L", 2, 1]].map(([sp, num, cnt]) => `<div class="spk" style="--c:${SPK[sp][1]}"><span class="num">${num}</span><button class="star">☆</button>`
   + `<input value="${SPK[sp][0]}" readonly><button class="gender">성별</button><button class="codes" hidden></button><button class="cnt">${cnt}줄 ▾</button><button class="info">소개</button></div>`).join("") + "</div>";
-const hxSpk = (tab, body) => `<section class="panel p-speakers">${real(".p-speakers > .panel-head", (n) => setOn(n.querySelector(".spk-tabs"), tab))}${body}</section>`;
+const hxSpk = (tab, body, pro) => `<section class="panel p-speakers">${real(".p-speakers > .panel-head", (n) => {
+  setOn(n.querySelector(".spk-tabs"), tab);
+  if (pro) n.querySelectorAll(".pro-only").forEach((e) => e.classList.remove("pro-only"));  // 전문가 장면은 일반 모드에서 봐도 탭이 보이게
+})}${body}</section>`;
 const hxTop = () => real("#topbar", (n) => {
   n.querySelector(".doc").textContent = "데스노트";
   n.querySelector("#btnMode").textContent = "전문가 모드로";
@@ -140,7 +143,7 @@ const HELP = [
       h.at(8200, () => h.away());
       return 9800;
     } },
-  { id: "fix", t: "대사 고치기", d: "대사를 두 번 눌러 고쳐요. 고친 줄엔 번호 옆에 점이 붙어요. S 로 나누기, Del 로 지우기, Ctrl+Z 로 되돌리기.", keys: "두 번 클릭 고치기 · Enter 완료 · S 나누기 · Del 지우기 · Ctrl+Z",
+  { id: "fix", t: "대사 고치기", d: "대사를 두 번 눌러 고쳐요. 고친 줄엔 번호 옆에 점이 붙어요. Del 로 지우기, Ctrl+Z 로 되돌리기. 전문가 모드는 S 로 나누기도.", keys: "두 번 클릭 고치기 · Enter 완료 · Del 지우기 · Ctrl+Z · S 나누기 (전문가)",
     html: () => hxScript(hxScene + L3()),
     run(h) {
       const tx = () => h.q(".line:nth-child(4) .txt");
@@ -152,7 +155,7 @@ const HELP = [
       h.at(3000, () => { h.key("Enter"); tx().removeAttribute("contenteditable"); h.off(tx(), "hx-caret"); h.on(".line:nth-child(4)", "edited"); h.away(); });
       return 5600;
     } },
-  { id: "speaker", t: "화자 바꾸기", d: "줄을 누르고 숫자 키를 누르면 배역 칸의 그 번호 화자로 바뀌어요 (0 은 새 화자). 헷갈리면 [배역 맞추기]가 들려주며 물어봐요. 화자 트랙에서 조각을 끌어 옮겨도 돼요.", keys: "1~9 화자 · Ctrl·Shift+클릭 여러 줄",
+  { id: "speaker", t: "화자 바꾸기", d: "줄을 누르고 숫자 키를 누르면 배역 칸의 그 번호 화자로 바뀌어요 (0 은 새 화자). 헷갈리면 [배역 맞추기]가 들려주며 물어봐요. 전문가 모드는 화자 트랙에서 조각을 끌어 옮겨도 돼요.", keys: "1~9 화자 · Ctrl·Shift+클릭 여러 줄",
     lay: "grid-template-columns: 380px 1fr",
     html: () => hxSpk(0, hxCards()) + hxScript(L3()) + hxToast("L(으)로"),
     run(h) {
@@ -209,7 +212,7 @@ const HELP = [
       h.at(5800, () => h.away());
       return 8800;
     } },
-  { id: "insert", t: "넣기", d: "넣기 탭에서 장면·감정·지문·효과·음악·메모를 끌어 타임라인이나 대본에 놓아요. 가까운 대사에 착 붙어요. 메모는 나만 보고 출력물엔 안 나가요.", keys: "배역 패널 › 넣기 · 오른쪽 클릭 › 넣기",
+  { id: "insert", t: "넣기 (전문가)", d: "전문가 모드의 넣기 탭에서 장면·감정·지문·효과·음악·메모를 끌어 타임라인이나 대본에 놓아요. 가까운 대사에 착 붙어요. 메모는 나만 보고 출력물엔 안 나가요.", keys: "배역 패널 › 넣기 · 오른쪽 클릭 › 넣기",
     lay: "grid-template-columns: 470px 1fr",
     // 놓으면 그 줄이 '작성 중'이 되고 넣기 탭 아래에 쓰는 칸이 열린다 (장면: 카드 · 감정: 고르기)
     html: () => hxSpk(2, real(".p-speakers .tools", (n) => {
@@ -217,7 +220,7 @@ const HELP = [
       // 감정 고르기 (dirPick 모양: DIR_GROUPS 앞 DIR_SHOW 개씩)
       n.insertAdjacentHTML("beforeend", `<div class="popover dir-pop" hidden>${DIR_GROUPS.map(([g, l]) => `<span class="dl">${g}</span>` + l.slice(0, DIR_SHOW).map((d) => `<button>${d}</button>`).join("")).join("")}`
         + '<button class="more">+ 더 보기</button><input placeholder="+ 직접 쓰기 (Enter)"><div class="cd-foot"><span class="grow"></span><button>취소</button><button class="ok">완료 (Enter)</button></div></div>');
-    })) + hxScript(hxLine(1, "00:12.0", "2.2", "라", "이건 말이죠, 키라니까") + `<div class="hx-grow">${hxScene.replace(">게임장 안<", "><")}</div>`
+    }), true) + hxScript(hxLine(1, "00:12.0", "2.2", "라", "이건 말이죠, 키라니까") + `<div class="hx-grow">${hxScene.replace(">게임장 안<", "><")}</div>`
       + hxLine(2, "00:15.0", "1.1", "L", "기다려!") + hxLine(3, "00:19.0", "1.3", "라", "그럼 가자")) + '<span class="hx-ghost"></span>',
     run(h) {
       const drag = (from, label, to, t0, drop) => {
@@ -325,7 +328,7 @@ const HELP = [
       h.at(1300, () => h.away());
       return 5200;
     } },
-  { id: "export", t: "내보내기", d: "인쇄용 PDF·워드·웹페이지·마크다운·자막 영상·SRT·TXT로. 번역 대본은 번역문·원문·같이, 넣을 것·범위를 고르고 자주 쓰는 설정은 프리셋으로 남겨요.", keys: "Ctrl+E 바로 내보내기 · Ctrl+Shift+E 내보내기 창",
+  { id: "export", t: "내보내기", d: "인쇄용 PDF·워드·웹페이지·마크다운·TXT로 (전문가 모드는 자막 영상·SRT 도). 번역 대본은 번역문·원문·같이, 넣을 것·범위를 고르고 자주 쓰는 설정은 프리셋으로 남겨요.", keys: "Ctrl+E 바로 내보내기 · Ctrl+Shift+E 내보내기 창",
     lay: "grid-template-rows: auto 1fr",
     html: () => hxTop() + hxScript(hxScene + L3())
       + `<section class="nd exp hx-dlg hx-pop"><header class="nd-head"><h2>내보내기</h2></header><div class="nd-body"><div class="nd-src exp-prev"><div class="nd-pane-t">미리보기</div><div class="exp-view doc">${PAGE}</div></div>`
@@ -342,14 +345,23 @@ const HELP = [
       h.at(3600, () => { h.click(); h.off(".hx-dlg"); h.on(".hx-toast"); h.away(); });
       return 6400;
     } },
-  { id: "mode", t: "일반 · 전문가 모드", d: "일반 모드는 대사 글자·화자 바로잡기에 집중해요 (시간은 시작만, 시작선을 끌어 맞춰요). 전문가 모드는 타임라인 블록·끝 맞추기·자막 영상 내보내기까지.", keys: "위쪽 오른쪽 [전문가 모드로] · I 시작 맞추기 · O 끝 (전문가)",
+  { id: "mode", t: "일반 · 전문가 모드", d: "일반 모드는 대사 글자·화자 바로잡기에 집중해요 (시간은 시작만, 시작선을 끌어 맞춰요). 전문가 모드는 타임라인 블록·끝 맞추기·화자 트랙·넣기·자막 영상 내보내기까지.", keys: "위쪽 오른쪽 [전문가 모드로] · I 시작 맞추기 · O 끝 (전문가)",
     lay: "grid-template-rows: auto 1fr",
-    html: () => hxTop() + hxPlayer(false),
+    // 바꾸면 타임라인이 블록으로, 배역 패널에 [화자 트랙]·[넣기] 탭이 생긴다
+    html: () => hxTop() + `<div style="display:grid;grid-template-columns:1fr 330px;gap:4px;min-height:0">${hxPlayer(false)}${hxSpk(0, hxCards(), true)}</div>`,
     run(h) {
+      const tabs = () => h.all(".spk-tabs button").slice(1);
+      h.at(0, () => tabs().forEach((b) => (b.hidden = true)));
       h.at(400, () => h.to(h.btn("전문가 모드로")));
-      h.at(1100, () => { h.click(); h.btn("전문가 모드로").textContent = "일반 모드로"; h.on(".hx-tl", "pro"); });
-      h.at(1400, () => h.away());
-      return 5200;
+      h.at(1100, () => {
+        h.click();
+        h.btn("전문가 모드로").textContent = "일반 모드로";
+        h.on(".hx-tl", "pro");
+        tabs().forEach((b) => { b.hidden = false; h.on(b, "pop"); });
+      });
+      h.at(1900, () => h.to(h.btn("넣기")));
+      h.at(2600, () => h.away());
+      return 5600;
     } },
 ];
 

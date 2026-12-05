@@ -315,13 +315,14 @@ function lineMenu(i, at) {
     ] : []),
     { label: "사진 넣기 (지금 화면)", fn: () => shoot(i, "jpg") },
     ...(line || s.kind === "scene" ? [{ label: "GIF 넣기", fn: () => shoot(i, "gif") }] : []),
-    { label: "뒤에 넣기…", fn: () => insertMenu(at, Math.max(s.end ?? s.start, s.start), i + 1, line ? s.speaker : undefined) },
+    ...(isLite() ? [] : [{ label: "뒤에 넣기…", fn: () => insertMenu(at, Math.max(s.end ?? s.start, s.start), i + 1, line ? s.speaker : undefined) }]),  // 일반 모드는 넣기 없음
     "hr",
     { label: "이 줄 지우기", key: "Del", fn: () => deleteRows([i]), cls: "danger" },
   ]);
 }
 // 빈 곳 오른쪽 클릭 · "뒤에 넣기…": 넣기 탭에 가지 않고 그 자리(t, 대본 순서 idx)에 종류를 골라 넣는다
 function insertMenu(at, t, idx, spk) {
+  if (isLite()) return;  // 일반 모드: 빈 곳 오른쪽 클릭으로 넣기 없음
   openMenu(at, CARD_KINDS.map(([k]) => ({ label: `${KIND_LOOK[k][1]}  ${CARD_TITLE[k]} 넣기`, fn: () => toolInsert(k, +t.toFixed(2), idx, k ? undefined : spk) })));
 }
 const menuAt = (e) => ({ getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });

@@ -41,7 +41,7 @@
   </nav>
   <div class="doc" id="docTitle"></div>
   <nav class="actions">
-    <button class="btn ghost sm" id="btnMode" title="일반: 대사 글자·화자 바로잡기에 집중 (시간은 시작만) · 전문가: 타임라인 블록·끝 맞추기·자막 영상 내보내기">전문가 모드로</button>
+    <button class="btn ghost sm" id="btnMode" title="일반: 대사 글자·화자 바로잡기에 집중 (시간은 시작만) · 전문가: 타임라인 블록·끝 맞추기·화자 트랙·넣기·자막 영상 내보내기">전문가 모드로</button>
     <button class="ib" id="btnSaveQ" title="저장 (Ctrl+S)"><svg><use href="#i-save"/></svg></button>
     <button class="ib" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled><svg><use href="#i-undo"/></svg></button>
     <button class="ib" id="btnRedo" title="다시 하기 (Ctrl+Y)" disabled><svg><use href="#i-redo"/></svg></button>
@@ -314,7 +314,7 @@
 
   <section class="panel p-speakers" id="pSpk">
     <div class="tk-grip" id="tkGrip" title="끌어서 높이 바꾸기"></div>
-    <header class="panel-head"><span class="spk-tabs" id="spkTabs"><button data-v="cast" title="숫자키로 고른 줄 화자 바꾸기 · 화자를 누르면 그 화자 줄만 (↑↓) · Del: 화자 지우기">배역</button><button data-v="tracks" title="화자마다 한 줄씩 · 조각을 다른 트랙으로 끌어 화자 바꾸기">화자 트랙</button><button data-v="tools" title="대사·장면·효과·음악·메모를 끌어 타임라인이나 대본에 넣기">넣기</button></span>
+    <header class="panel-head"><span class="spk-tabs" id="spkTabs"><button data-v="cast" title="숫자키로 고른 줄 화자 바꾸기 · 화자를 누르면 그 화자 줄만 (↑↓) · Del: 화자 지우기">배역</button><button data-v="tracks" class="pro-only" title="화자마다 한 줄씩 · 조각을 다른 트랙으로 끌어 화자 바꾸기">화자 트랙</button><button data-v="tools" class="pro-only" title="대사·장면·효과·음악·메모를 끌어 타임라인이나 대본에 넣기">넣기</button></span>
       <button class="btn ghost sm head-btn" id="btnWiz" title="대사 순서대로 들으며 &quot;누구인가요?&quot;에 답해 배역을 맞춰요 · 멈췄다 이어서 할 수 있어요">배역 맞추기</button>
       <button class="btn ghost sm head-btn" id="btnCast" title="제목, 읽는 사람 수, 배역 자동 배정">배역 나누기</button>
       <button class="btn ghost sm head-btn" id="btnRoles" title="등장인물 사진 · 나이 · 소개 (내보내기 '넣기'의 등장인물 소개에 들어가요)">등장인물</button>

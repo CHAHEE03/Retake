@@ -21,6 +21,7 @@ function tkRows() {
 }
 
 function renderTracks() {
+  if (isLite() && TK.view !== "cast") { TK.view = "cast"; TK.on = false; }  // 일반 모드엔 화자 트랙·넣기 탭이 없다 (고른 탭은 저장된 채, 전문가로 가면 배역부터)
   $("pSpk").classList.toggle("tk", TK.on);
   $("tl").classList.toggle("tk", TK.on);
   for (const b of $("spkTabs").children) b.classList.toggle("on", b.dataset.v === TK.view);
