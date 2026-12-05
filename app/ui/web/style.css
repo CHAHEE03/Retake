@@ -494,7 +494,7 @@ kbd + kbd { margin-left: 2px; }
 /* 줄 안: 지문 · 호흡 · 캡처 */
 .line .body { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; padding-right: 4px; }
 .line .body .txt { flex: 1 1 0; min-width: 0; }
-.line .dir { flex: none; color: #c9a86a; font-size: 13px; line-height: 22px; cursor: text; }
+.line .dir { flex: none; color: #c9a86a; font-weight: 700; font-size: 13px; line-height: 22px; cursor: text; }
 .line .dir:hover { text-decoration: underline; }
 .dir-pop { display: flex; flex-wrap: wrap; gap: 4px; width: 300px; padding: 8px; }
 .dir-pop button { width: auto; padding: 3px 9px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 12.5px; }
@@ -742,6 +742,7 @@ kbd + kbd { margin-left: 2px; }
 .exp .sec .row .seg { width: auto; flex: 1; }
 .exp .sec .row .note { margin-left: 4px; }
 .exp .sec .chk { font-size: 13px; }
+.exp .seg.multi button.on::before { content: "✓ "; color: var(--accent); }  /* 여러 개 켜는 단추: 고르기 칸과 구별 */
 .exp-foot input { width: 260px; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; outline: none; }
 .exp-foot input:focus { border-color: var(--accent); }
 .exp-dir { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: left; }

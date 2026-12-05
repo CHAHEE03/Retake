@@ -108,7 +108,7 @@ h2 { font-size: 15px; margin: 28px 0 10px; }
 .turn { margin: 0 0 16px; break-inside: avoid; }
 .turn b { font-weight: 700; }
 .turn.me { background: #fff3b0; box-shadow: -6px 0 0 #fff3b0, 6px 0 0 #fff3b0; }
-.dir { color: #6b6b75; }
+.dir { color: #6b6b75; font-weight: 700; }
 .sub { color: #6b6b75; font-size: .92em; }
 .br { color: #d04a4a; font-weight: 700; margin: 0 .2em; }
 figure { margin: 22px 0 10px; break-inside: avoid; display: flex; gap: 6px; }
@@ -387,7 +387,7 @@ def to_md(project, opts=None) -> str:
             d = _dir_text(s, ol) if o["dir"] else ""
             stamp = f"`{int(s['start']) // 60:02}:{int(s['start']) % 60:02}` " if o["times"] else ""
             out += [f"{stamp}**{esc((code + ' ' if code else '') + _name(project, s))} :** "
-                    + (f"*({esc(d)})* " if d else "") + (f"*{text(s['text'])}*" if _sound(s["text"]) else text(s["text"]))
+                    + (f"**({esc(d)})** " if d else "") + (f"*{text(s['text'])}*" if _sound(s["text"]) else text(s["text"]))
                     + (f"  \n<sub>{text(s['sub'])}</sub>" if s.get("sub") else ""), ""]
     out.append("*- 수고하셨습니다 -*")
     if o["credit"]:
@@ -523,7 +523,7 @@ def to_docx(project, path, shots_dir=None, opts=None):
         runs = []
         d = _dir_text(s, ol) if o["dir"] else ""
         if d:
-            runs.append(_run(f"({d}) ", color="6B6B75"))
+            runs.append(_run(f"({d}) ", True, color="6B6B75"))
         runs += _text_runs(s["text"], o, "6B6B75" if _sound(s["text"]) else None)
         if s.get("sub"):  # 번역 대본 '같이': 원문을 다음 줄에 회색으로
             runs += ["<w:r><w:br/></w:r>", *_text_runs(s["sub"], o, "6B6B75")]
@@ -664,13 +664,13 @@ if __name__ == "__main__":
     assert "<span class=\"dir\">(기침)</span>" in to_html(q) and "** *(기침)*" in to_md(q), to_md(q)
     h = to_html(q)
     assert "(OL, 웃으며)</span> 나" in h and "(OL)" not in h, h
-    assert "*(OL, 웃으며)* 나" in to_md(q), to_md(q)
+    assert "**(OL, 웃으며)** 나" in to_md(q), to_md(q)
     assert to_txt(p, "time").startswith("[61:01] 지수: 안녕") and to_txt(p, "text").startswith("안녕\n")
     assert "class=\"credit\">Retake" in to_html(p) and "credit\">" not in to_html(p, opts={"credit": False}), "credit"
     assert to_txt(p, footer=True).rstrip().endswith("개인 연습용으로 만든 대본이에요.") and "Retake" not in to_txt(p)
     m = to_md(p, {"times": True})
     assert m.startswith("# ") and "## 등장인물" in m and "### # 집 안" in m and "**ㄱa) 지수 :** 왔어" in m, m
-    assert "`00:02` **ㄴb) 민지 :** *(웃으며)* 응 / 그래" in m and "<sub>Retake" in m, m
+    assert "`00:02` **ㄴb) 민지 :** **(웃으며)** 응 / 그래" in m and "<sub>Retake" in m, m
     assert "응 그래" in to_md(p, {"breath": False}) and to_md({"speakers": {}, "segments": [], "title": "a*b"}).startswith("# a\\*b")
     ph = {**p, "cast": {"SPEAKER_0": {"desc": "주인공", "photo": "data:image/jpeg;base64,QUJD"},
                         "SPEAKER_1": {"photo": "javascript:x"}}}

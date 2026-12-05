@@ -15,12 +15,13 @@ const expKindOk = (k) => (isLite() && !LITE_KINDS.includes(k) ? "pdf" : k || "pd
 const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mkv: "무손실 영상", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
 
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
+// tog: 켜고 끄는 단추 한 줄 (여러 개 같이 켤 수 있다). arg = [[키, 이름, only?], ...]
 const EXP_UI = {
   doc: [
     ["sec", "내용"],
-    ["chk", "cast", "등장인물 · 배역표"], ["chk", "dir", "지문 (괄호)"],
-    ["chk", "shots", "장면 사진", null, "pdf docx html"], ["chk", "highlight", "내 대사 강조", null, "pdf docx html"], ["chk", "breath", "호흡 표시 ( / )"],
-    ["chk", "times", "대사 앞에 시간"], ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"],
+    ["tog", null, "앞·뒤", [["cast", "등장인물 · 배역표"], ["credit", "맨 아래 출처"]]],
+    ["tog", null, "대사", [["dir", "지문 ( )"], ["breath", "호흡 /"], ["times", "시간"]]],
+    ["tog", null, "보기", [["shots", "장면 사진"], ["highlight", "내 대사 강조"]], "pdf docx html"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
@@ -44,7 +45,7 @@ const EXP_UI = {
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄 구간"]]],
   ],
-  srt: [["sec", "자막"], ["chk", "names", "이름 붙이기"], ["chk", "dirs", "지문 넣기"]],
+  srt: [["sec", "자막"], ["tog", null, "넣기", [["names", "이름"], ["dirs", "지문 ( )"]]]],
   txt: [["sec", "형식"], ["seg", "fmt", "", [["name", "이름: 대사"], ["time", "시간 이름: 대사"], ["text", "대사만"]]],
         ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"]],
 };
@@ -133,6 +134,19 @@ function renderExpOpts() {
       const c = row.querySelector("input");
       c.checked = !!o[key];
       c.onchange = () => expSet(key, c.checked);
+    } else if (type === "tog") {
+      const noMe = !(S.project.me || []).length;
+      row.innerHTML = `<span class="k">${label}</span><div class="seg multi"></div>`;
+      const seg = row.querySelector(".seg"), items = arg.filter(([, , on]) => !on || on.split(" ").includes(EXP.kind));
+      seg.style.gridTemplateColumns = `repeat(${items.length}, 1fr)`;
+      for (const [k, t] of items) {
+        const b = document.createElement("button");
+        b.textContent = t;
+        b.classList.toggle("on", !!o[k]);
+        if (k === "highlight" && noMe) b.title = "내 배역을 정하면 내 대사에 색이 칠해져요 (배역 패널 ☆)";
+        b.onclick = () => { b.classList.toggle("on"); expSet(k, b.classList.contains("on")); };
+        seg.append(b);
+      }
     } else if (type === "seg") {
       row.innerHTML = (label ? `<span class="k">${label}</span>` : "") + `<div class="seg">${arg.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>`;
       const seg = row.querySelector(".seg");
