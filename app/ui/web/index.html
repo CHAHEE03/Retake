@@ -59,6 +59,7 @@
     <button class="btn primary rail-new" id="homeNew"><svg class="ico"><use href="#i-plus"/></svg>새로 만들기</button>
     <button class="rail-item" id="homeOpen"><svg class="ico"><use href="#i-folder"/></svg>작업 열기</button>
     <button class="rail-item" id="homeProjects"><svg class="ico"><use href="#i-wave"/></svg>작업 관리</button>
+    <button class="rail-item" id="homeHelp"><svg class="ico"><use href="#i-play"/></svg>기능 둘러보기</button>
     <button class="rail-item" id="homeSettings"><svg class="ico"><use href="#i-gear"/></svg>설정</button>
     <div class="rail-foot">영상을 창에 끌어다 놓아도 시작돼요</div>
   </aside>
@@ -382,24 +383,7 @@
 <div class="setup" id="setup">
   <section class="setup-card">
     <div class="splash-brand"><img src="logo.png" alt=""><span>Retake</span></div>
-    <div class="slides" id="slides">
-      <figure class="slide">
-        <div class="art"><div class="art-badge"><svg><use href="#i-upload"/></svg></div><div class="mk"><div class="mk-row"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
-        <figcaption><b>영상을 넣으면 대본이 완성돼요</b><span>대사와 말한 사람을 알아서 나눠 적어줘요</span></figcaption>
-      </figure>
-      <figure class="slide">
-        <div class="art"><div class="art-badge"><svg><use href="#i-play"/></svg></div><div class="mk"><div class="mk-row"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row on"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
-        <figcaption><b>대사를 누르면 그 장면부터</b><span>클릭 한 번으로 해당 장면을 바로 재생해요</span></figcaption>
-      </figure>
-      <figure class="slide">
-        <div class="art"><div class="art-badge"><svg><use href="#i-loop"/></svg></div><div class="mk"><div class="mk-row"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row on"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
-        <figcaption><b>한 대사만 계속 반복</b><span>L 키로 구간 반복하며 따라 읽어 보세요</span></figcaption>
-      </figure>
-      <figure class="slide">
-        <div class="art"><div class="art-badge"><svg><use href="#i-wave"/></svg></div><div class="mk"><div class="mk-row on"><span class="mk-t">00:12</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:70%"></span></div><div class="mk-row"><span class="mk-t">00:15</span><span class="mk-c c2">화자2</span><span class="mk-l" style="width:52%"></span></div><div class="mk-row"><span class="mk-t">00:19</span><span class="mk-c c1">화자1</span><span class="mk-l" style="width:84%"></span></div></div></div>
-        <figcaption><b>화자 이름 바꾸고 내보내기</b><span>SRT · TXT 자막 파일로 저장할 수 있어요</span></figcaption>
-      </figure>
-    </div>
+    <div class="slides" id="slides"></div><!-- 기능 둘러보기 장면 (help.js) -->
     <div class="dots" id="dots"></div>
     <div class="setup-need" id="setupNeed" hidden>
       <h2 id="setupTitle">처음 한 번만 준비할게요</h2>
@@ -411,6 +395,24 @@
     <button class="linkbtn" id="setupMore" hidden>자세히 보기</button>
     <ul class="setup-list" id="setupList" hidden></ul>
     <button class="btn primary big" id="setupRetry" hidden>다시 시도</button>
+  </section>
+</div>
+
+<!-- 기능 둘러보기 (help.js): 왼쪽 목차, 오른쪽 움직이는 그림 + 설명 -->
+<div class="modal" id="helpDlg" hidden>
+  <section class="help-card" role="dialog" aria-labelledby="helpTitle">
+    <header class="dlg-head"><h2 id="helpTitle">기능 둘러보기</h2><button class="ib" id="helpClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
+    <div class="help-body">
+      <nav class="help-nav" id="helpNav"></nav>
+      <div class="help-main">
+        <div class="art hx" id="helpStage"></div>
+        <h3 id="helpTitle2"></h3>
+        <p id="helpDesc"></p>
+        <p class="help-keys" id="helpKeys"></p>
+        <div class="help-foot"><span id="helpNum"></span><span class="grow"></span>
+          <button class="btn ghost sm" id="helpPrev">← 이전</button><button class="btn sm primary" id="helpNext">다음 →</button></div>
+      </div>
+    </div>
   </section>
 </div>
 
@@ -520,5 +522,6 @@
 <script src="castphoto.js"></script>
 <script src="voiceoff.js"></script>
 <script src="scenes.js"></script>
+<script src="help.js"></script>
 </body>
 </html>

@@ -65,6 +65,7 @@ function menuItems(name) {
     { label: S.voiceOff ? "목소리 빼고 듣기 끄기" : "목소리 빼고 듣기 (MR)", key: "V", fn: toggleVoiceOff, disabled: np },
   ];
   return [
+    { label: "기능 둘러보기", key: "F1", fn: () => openHelp() },
     { label: "단축키 목록", fn: () => openSettings("keys") },
     { label: "Retake 정보", fn: () => openSettings("about") },
   ];

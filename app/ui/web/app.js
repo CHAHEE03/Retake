@@ -1348,21 +1348,9 @@ window.onSetupProgress = (key, f) => {
   renderSetup();
 };
 
-// 소개 슬라이드: 검사·다운로드 동안 넘어간다
-const slides = [...document.querySelectorAll(".slide")];
-let slideAt = 0;
-$("dots").innerHTML = slides.map(() => "<i></i>").join("");
-function showSlide(n) {
-  slides.forEach((el, i) => { el.classList.toggle("on", i === n); el.classList.toggle("past", i < n); });
-  [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i === n));
-  slideAt = n;
-}
-showSlide(0);
-const slideTimer = setInterval(() => showSlide((slideAt + 1) % slides.length), 3200);
-
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 function closeSplash() {
-  clearInterval(slideTimer);
+  window.stopSlides?.();  // 소개 슬라이드 (help.js)
   $("setup").classList.add("out");
   setTimeout(() => ($("setup").hidden = true), 400);
 }
