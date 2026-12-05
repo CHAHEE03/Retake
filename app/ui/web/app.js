@@ -474,7 +474,7 @@ function fillBody(body, seg) {
   }
   if (seg.dir) body.append(dirEl(seg));
   const txt = document.createElement("p");
-  txt.className = "txt" + (!seg.kind && isSoundLine(seg.text) ? " sound" : "");  // (기침) 같은 소리 대사는 지문처럼 연하게
+  txt.className = "txt" + (!seg.kind && isSoundLine(seg.text) ? " sound" : "") + (seg.orig && !seg.kind ? " has-orig" : "");  // has-orig: 원문만 보기에서 숨긴다  // (기침) 같은 소리 대사는 지문처럼 연하게
   fillTxt(txt, seg.text);
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
@@ -484,14 +484,22 @@ function fillBody(body, seg) {
     + (seg.kind && seg.kind !== "scene" ? "" : `<button data-act="gif" title="${seg.kind ? "이 장면 첫머리(다음 줄까지, 4초까지)를" : "이 대사 구간을"} 움직이는 GIF로">GIF</button>`)
     + '<button data-act="del" class="x" title="이 줄 지우기 (Del)">×</button>';
   body.append(txt);
-  if (seg.kind === "music" && seg.bgm) body.append(bgmMeta(seg));
-  body.append(acts);
-  if (seg.orig && !seg.kind) {  // 번역한 줄의 원문
+  if (seg.orig && !seg.kind) {  // 번역한 줄의 원문 (대사 글 바로 뒤: 원문만 보기에서 그 자리에)
     const o = document.createElement("p");
     o.className = "orig";
     o.textContent = seg.orig;
+    o.title = "원문 · 두 번 눌러 고치기";
     body.append(o);
+    if (seg.stale) {  // 원문을 고친 뒤 아직 다시 번역 안 함 (번역은 사람이 다듬었을 수 있어 저절로 바꾸지 않는다)
+      const b = document.createElement("button");
+      b.className = "retr";
+      b.textContent = "원문이 바뀜 · 다시 번역";
+      b.title = "이 줄만 고친 원문으로 다시 번역해요 (지금 번역은 바뀌어요)";
+      body.append(b);
+    }
   }
+  if (seg.kind === "music" && seg.bgm) body.append(bgmMeta(seg));
+  body.append(acts);
   if (seg.kind === "scene") body.append(sceneMeta(seg));
   if (seg.shots?.length && S.projectPath) {  // 한 줄에 3장까지 가로로 (대본 문서와 같게)
     const row = document.createElement("div");
@@ -852,6 +860,7 @@ $("lines").addEventListener("click", (e) => {
   if ((e.ctrlKey || e.shiftKey) && !e.target.isContentEditable) { getSelection().removeAllRanges(); return toggleSel(i, e.shiftKey); }
   const chip = e.target.closest(".chip");
   if (chip) return openSpkMenu(i, chip);
+  if (e.target.closest(".retr")) return translateRun([i]);
   const act = e.target.closest(".acts button");
   if (act) {
     if (act.dataset.act === "del") return deleteRows([i]);
@@ -888,17 +897,18 @@ function holdKind(i) {
   setActive(i);
 }
 $("lines").addEventListener("dblclick", (e) => {
-  const txt = e.target.closest(".txt");
+  const txt = e.target.closest(".txt, .orig");
   if (!txt) return;
   const i = +txt.closest(".line").dataset.i;
   if (!segs()[i].kind) playOnce(i);  // 고치면서 그 대사를 한 번 듣고 끝에서 멈춘다
-  startEdit(txt, i);
+  startEdit(txt, i, txt.classList.contains("orig") ? "orig" : "text");
 });
 $("lines").addEventListener("wheel", () => (S.userScrollAt = Date.now()), { passive: true });
 
-function startEdit(p, i) {
+// field: "text" (대사) 또는 "orig" (번역한 줄의 원문)
+function startEdit(p, i, field = "text") {
   if (p.isContentEditable) return;
-  p.textContent = segs()[i].text;
+  p.textContent = segs()[i][field];
   p.contentEditable = "true";
   p.focus();
   const r = document.createRange();
@@ -912,6 +922,15 @@ function startEdit(p, i) {
     p.contentEditable = "false";
     const seg = segs()[i];
     const t = p.textContent.replace(/\s+/g, " ").trim();
+    if (field === "orig") {  // 원문을 고치면 번역은 그대로 두고 '다시 번역' 표시
+      if (keep && t && t !== seg.orig) {
+        snap();
+        seg.orig = t;
+        seg.stale = true;
+        setDirty(true);
+      }
+      return fillBody(p.closest(".body"), seg);
+    }
     if (keep && t && t !== seg.text) {
       snap();
       if (seg.asr === undefined && !seg.kind) seg.asr = seg.text;  // 처음 인식된 글을 남겨 둔다 (다시 인식 때 구분)

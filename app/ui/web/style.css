@@ -1212,4 +1212,10 @@ kbd + kbd { margin-left: 2px; }
 .line .orig { display: none; margin: 2px 0 0; font-size: 12.5px; line-height: 19px; color: var(--text-2); }
 .show-orig .line .orig { display: block; flex-basis: 100%; }
 .p-script.doc .line .orig { color: #6b6b75; }
-#btnOrig.on { color: var(--accent); border-color: var(--accent); }
+/* 원문만: 번역 글을 숨기고 원문을 대사 글처럼 */
+.orig-only .line .txt.has-orig { display: none; }
+.orig-only .line .orig { display: block; flex: 1 1 100%; margin: 0; font-size: 14px; line-height: 22px; color: var(--text); }
+.p-script.doc.orig-only .line .orig { display: inline; font-size: 15px; line-height: 1.75; color: #1b1b1f; }
+.line .orig[contenteditable="true"] { display: block; flex-basis: 100%; outline: none; color: var(--text); background: var(--panel-2); box-shadow: 0 0 0 2px var(--accent); border-radius: 4px; padding: 0 4px; }
+.line .retr { display: none; flex-basis: auto; margin: 3px 0 0; padding: 1px 8px; border-radius: 10px; border: 1px solid #c9a86a; background: none; color: #c9a86a; font: inherit; font-size: 11.5px; cursor: pointer; }
+.show-orig .line .retr, .orig-only .line .retr { display: inline-block; }

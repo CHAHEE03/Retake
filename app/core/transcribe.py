@@ -1,5 +1,6 @@
 """faster-whisper 음성 인식. GPU(CUDA)가 되면 쓰고, 안 되면 CPU int8로 다시 한다."""
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ VAD = {"threshold": 0.35, "min_silence_duration_ms": 300, "speech_pad_ms": 200}
 # 한 줄 안에서 단어 사이가 이만큼 비면 두 줄로 나눈다 (34초 떨어진 말이 한 줄로 묶여 38초짜리 줄이 생겼다).
 # 줄의 시작·끝도 첫 단어 시작 ~ 마지막 단어 끝으로 맞춘다
 MAX_GAP = 1.5
+END = re.compile(r"[、。，,.!?！？…]$")  # 말이 한 번 끊기는 문장 부호
 
 
 def split_gaps(seg):
@@ -32,8 +34,14 @@ def split_gaps(seg):
             # → 첫 단어 하나만 떨어졌으면 자르지 않고 뒷말 시간에 붙인다
             cur = [(w[0], w[0], cur[0][2])]
         elif gap > MAX_GAP:
+            # 빈 곳 바로 앞 단어가 쉼표·마침표 뒤 한두 글자뿐이면 뒷말의 첫 글자를 앞에 잘못 찍은 것
+            # ("これはですね、キ | ラだから": 키라를 キ 20.9초 · ラ 24.7초로 찍었다) → 뒷말로 옮긴다
+            tail = cur[-1][2].strip()
+            lone = len(cur) > 1 and len(tail) <= 2 and END.search(cur[-2][2].strip()) and not END.search(tail)
+            if lone:
+                cur.pop()
             out.append(cur)
-            cur = []
+            cur = [(w[0], w[0], tail)] if lone else []
         cur.append(w)
     out.append(cur)
     return [{"start": ws[0][0], "end": ws[-1][1], "text": "".join(w[2] for w in ws).strip(), "words": ws} for ws in out]
@@ -161,6 +169,13 @@ if __name__ == "__main__":
     one = split_gaps({"start": 37.8, "end": 42, "text": "x", "words": [(37.87, 38.35, " 운"), (40.28, 40.42, " 좋게"), (40.42, 41.0, " 제일")]})
     assert len(one) == 1 and (one[0]["start"], one[0]["text"]) == (40.28, "운 좋게 제일"), one
     assert split_gaps({"start": 1, "end": 2, "text": "t", "words": []})[0]["text"] == "t"
+    # 데스노트 실제 인식: 키라(キラ)의 キ 를 앞말 끝에 찍었다 → 뒷말로
+    kira = [(19.8, 20.28, "これは"), (20.28, 20.6, "ですね、"), (20.86, 21.22, "キ"), (24.72, 24.9, "ラ"), (24.9, 25.16, "だから")]
+    a, b = split_gaps({"start": 19.8, "end": 25.16, "text": "x", "words": kira})
+    assert (a["text"], a["end"], b["text"], b["start"]) == ("これはですね、", 20.6, "キラだから", 24.72), (a, b)
+    # 쉼표 없이 끝난 말은 그대로 나눈다 (진짜 말 끝일 수 있다)
+    a, b = split_gaps({"start": 0, "end": 9, "text": "x", "words": [(0, 1, " 그만"), (1, 2, " 해"), (8, 9, " 너")]})
+    assert (a["text"], b["text"]) == ("그만 해", "너"), (a, b)
     # 박스 다듬기: 0~1초 조용, 1~2초 목소리, 2~3초 조용. 첫 단어가 0.2초부터, 끝 단어가 2.9초까지 늘어나 있다
     db = np.full(300, -60.0)
     db[100:200] = -10
