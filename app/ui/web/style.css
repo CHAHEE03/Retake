@@ -1015,6 +1015,7 @@ kbd + kbd { margin-left: 2px; }
 .popover .menu-grid button { justify-content: center; padding: 6px 10px; white-space: nowrap; }
 .panel-head { min-width: 0; overflow: hidden; }  /* 좁은 창에서 머리 칸이 넘쳐도 목록 전체가 옆으로 밀리지 않게 (넘친 끝만 잘림) */
 .panel-head > * { flex: none; white-space: nowrap; }
+#viewLangs { grid-template-columns: repeat(3, auto); }  /* 칸 셋 (mini 는 둘이 기본) */
 .panel-head > .head-meta { flex: 0 1 auto; min-width: 0; }
 .p-script > .panel-head { gap: 8px; }  /* 좁은 창에서도 오른쪽 버튼이 잘리지 않게 */
 .chip .q { margin-left: 3px; padding: 0 4px; border-radius: 4px; background: #f5c542; color: #1b1b1f; font: 700 10.5px var(--mono); }
@@ -1218,8 +1219,7 @@ kbd + kbd { margin-left: 2px; }
 .orig-only .line .orig { display: block; flex: 1 1 100%; margin: 0; font-size: 14px; line-height: 22px; color: var(--text); }
 .p-script.doc.orig-only .line .orig { display: inline; font-size: 15px; line-height: 1.75; color: #1b1b1f; }
 .line .orig[contenteditable="true"] { display: block; flex-basis: 100%; outline: none; color: var(--text); background: var(--panel-2); box-shadow: 0 0 0 2px var(--accent); border-radius: 4px; padding: 0 4px; }
-.line .retr { display: none; flex-basis: auto; margin: 3px 0 0; padding: 1px 8px; border-radius: 10px; border: 1px solid #c9a86a; background: none; color: #c9a86a; font: inherit; font-size: 11.5px; cursor: pointer; }
-.show-orig .line .retr, .orig-only .line .retr { display: inline-block; }
+.line.stale .txt.has-orig::after { content: " •"; color: #e0a44a; }  /* 원문이 바뀌어 번역이 낡음 (고친 줄의 파란 점처럼 작게) */
 
 /* ── 라이트 모드 (settings.js applyMode): 대사 글자·화자 우선. 데이터는 그대로, 보이는 것만 ── */
 .btn.onoff.on { color: var(--accent-2); background: var(--accent-bg); }  /* 켜고 끄는 글자 버튼 (전문가 모드·원문) */

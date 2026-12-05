@@ -302,6 +302,7 @@ function lineMenu(i, at) {
     "hr",
     ...(line ? [
       isEdited(s) ? { label: "고친 대사에 맞춰 시간 맞추기", fn: () => $("bulkRedo").click() } : { label: "이 구간 다시 인식", fn: () => $("bulkRedo").click() },
+      ...(s.orig != null ? [{ label: s.stale ? "다시 번역 (원문이 바뀜)" : "다시 번역", fn: () => translateRun([i]) }] : []),
       { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start") },
       { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end") },
       { label: "재생 위치에서 나누기", key: "S", fn: cutAtPlayhead, disabled: t <= s.start + 0.1 || t >= s.end - 0.1 },
@@ -433,13 +434,24 @@ function toggleSel(i, range) {
   }
   renderBulk();
 }
-/* ── 다시 인식 고르기: 도구 메뉴 "다시 인식" → 고른 줄이 있으면 바로, 없으면 고르기 모드 ──
-   대본에서 줄을 누르면 고르기(Shift 범위), 타임라인·화자 트랙을 끌면 그 시간에 걸친 줄을 고른다 (timeline.js · tracks.js) */
-const REDO = { on: false };
-function redoStart() {  // 구간 고르기 모드 (메뉴 '구간 골라 다시 인식…')
+/* ── 다시 인식 · 번역 고르기: 버튼을 누르면 고른 줄이 있으면 바로, 없으면 고르기 모드 (+ [전체] 버튼) ──
+   대본에서 줄을 누르면 고르기(Shift 범위), 타임라인·화자 트랙을 끌면 그 시간 (timeline.js · tracks.js)
+   [전체]: 다시 인식 = 글을 고친 뒤 시간을 아직 안 맞춘 줄(needAlign), 번역 = 번역이 없거나 낡은 줄(needTr) */
+const REDO = { on: false, mode: "asr" };
+const PICK = {
+  asr: { msg: "다시 인식할 줄을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 타임라인·트랙에서 끌기", go: "다시 인식", all: "고친 줄 전체", need: needAlign },
+  tr: { msg: "번역할 줄을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 타임라인·트랙에서 끌기", go: "번역", all: "번역 안 된 줄 전체", need: needTr },
+};
+function redoStart(mode = "asr") {
   if (!S.project) return;
-  if (S.sel.size) return $("bulkRedo").click();
+  if (S.sel.size) return mode === "tr" ? translateRun() : $("bulkRedo").click();
   REDO.on = true;
+  REDO.mode = mode;
+  REDO.range = null;
+  const p = PICK[mode], n = segs().filter(p.need).length;
+  $("redoMsg").textContent = p.msg;
+  $("redoAll").textContent = `${p.all} (${n}줄)`;
+  $("redoAll").disabled = !n;
   $("redoHint").hidden = false;
   renderBulk();
 }
@@ -449,23 +461,30 @@ function redoEnd() {
   $("redoHint").hidden = true;
 }
 $("redoCancel").onclick = () => { redoEnd(); clearSel(); };
-// [다시 인식]: 고른 줄이 있으면 그 줄, 없으면 글을 고친 뒤 아직 시간을 안 맞춘 줄만 (붙어 있는 줄끼리 한 번에)
+// 다시 인식 전체: 글을 고친 뒤 아직 시간을 안 맞춘 줄만 (붙어 있는 줄끼리 한 번에)
 async function redoChanged() {
-  if (!S.project) return;
-  if (S.sel.size) return $("bulkRedo").click();
-  const a = segs(), groups = [];
-  a.forEach((s, k) => {
+  const groups = [];
+  segs().forEach((s) => {
     if (s.kind) return;
     if (!needAlign(s)) return groups.at(-1)?.push(null);  // 고치지 않은 줄이 끼면 끊는다
     const g = groups.at(-1);
     g && g.at(-1) ? g.push(s) : groups.push([s]);
   });
   const runs = groups.map((g) => g.filter(Boolean)).filter((g) => g.length);
-  if (!runs.length) return toast("새로 고친 줄이 없어요 · 줄을 고르고 누르면 그 줄을 다시 인식해요");
+  if (!runs.length) return toast("새로 고친 줄이 없어요");
   for (const g of runs) await redoRun(g, g[0].start, g.at(-1).end);
 }
-$("btnAsr").onclick = redoChanged;
-$("redoGo").onclick = () => (redoSpan() ? redoRange(redoSpan()) : $("bulkRedo").click());
+$("btnAsr").onclick = () => redoStart("asr");
+$("btnTrans").onclick = () => redoStart("tr");
+$("redoAll").onclick = () => { const m = REDO.mode; redoEnd(); clearSel(); m === "tr" ? translateRun() : redoChanged(); };
+$("redoGo").onclick = () => {
+  const span = redoSpan();
+  if (REDO.mode === "asr") return span ? redoRange(span) : $("bulkRedo").click();
+  const a = segs(), ks = span ? a.map((s, k) => k).filter((k) => !a[k].kind && a[k].end > span[0] && a[k].start < span[1]) : selList();
+  redoEnd();
+  clearSel();
+  translateRun(ks);
+};
 // 고르기 모드에선 대본 줄을 누르면 재생 대신 고르기
 $("lines").addEventListener("click", (e) => {
   const row = REDO.on && e.target.closest(".line:not(.draft)");
@@ -494,7 +513,8 @@ function renderBulk() {
   $("bulkCnt").textContent = `${S.sel.size}줄 선택`;
   const span = redoSpan();
   $("redoGo").disabled = !S.sel.size && !span;
-  $("redoGo").textContent = span ? `다시 인식 (${fmt(span[0])} ~ ${fmt(span[1])})` : S.sel.size ? `다시 인식 (${S.sel.size}줄)` : "다시 인식";
+  const go = PICK[REDO.mode].go;
+  $("redoGo").textContent = span ? `${go} (${fmt(span[0])} ~ ${fmt(span[1])})` : S.sel.size ? `${go} (${S.sel.size}줄)` : go;
   const ls = [...S.sel].map((k) => segs()[k]).filter((s) => s && !s.kind);
   const nEd = ls.filter(isEdited).length;
   const allEd = ls.length && nEd === ls.length;
@@ -872,7 +892,7 @@ async function translateRun(only, quiet) {  // only: 이 줄들만 ('다시 번�
   if (!localStorage.getItem("origView")) localStorage.setItem("origView", "both");  // 처음엔 원문을 같이 보여 준다
   rerenderAll();
   setDirty(true);
-  toast(`${ks.length}줄을 번역했어요 · [원문]으로 원문 같이 보기를 켜고 꺼요 · Ctrl+Z로 되돌리기`);
+  toast(`${ks.length}줄을 번역했어요 · 보기는 [번역문 | 원문 | 같이] · Ctrl+Z로 되돌리기`);
 }
 // 번역을 버리고 원문으로 (고른 줄, 없으면 모두). 원문을 고친 뒤 다시 번역할 때
 async function revertOrig() {
@@ -886,20 +906,18 @@ async function revertOrig() {
   setDirty(true);
   toast(`${ks.length}줄을 원문으로 되돌렸어요 · Ctrl+Z로 되돌리기`);
 }
-// 번역한 줄 보기: [원문] 켜면 한국어 아래 원문(both), 끄면 한국어만(tr). 원문만(orig)은 편집 메뉴
+// 번역한 줄 보기 [번역문 | 원문 | 같이] (tr / orig / both). 번역 전엔 숨김 (원문만 보인다)
 function setOrigView(v) { localStorage.setItem("origView", v); renderOrigBtns(); }
 function renderOrigBtns() {
   const has = segs().some((s) => s.orig != null), v = has ? localStorage.getItem("origView") || "both" : "tr";
-  $("btnOrig").hidden = !has;
-  $("btnOrig").classList.toggle("on", v !== "tr");
-  $("btnOrig").textContent = v === "orig" ? "원문만" : "원문";
-  const panel = $("btnOrig").closest(".panel");
+  $("viewLangs").hidden = !has;
+  for (const b of $("viewLangs").children) b.classList.toggle("on", b.dataset.v === v);
+  const panel = $("viewLangs").closest(".panel");
   panel.classList.toggle("show-orig", v === "both");
   panel.classList.toggle("orig-only", v === "orig");
   $("btnTrans").hidden = (S.project.language || "ko") === "ko";
 }
-$("btnTrans").onclick = () => translateRun();
-$("btnOrig").onclick = () => { setOrigView((localStorage.getItem("origView") || "both") === "tr" ? "both" : "tr"); $("btnOrig").blur(); };
+$("viewLangs").onclick = (e) => { const b = e.target.closest("button"); if (b) { setOrigView(b.dataset.v); b.blur(); } };
 
 // 고른 줄 다시 인식. 원칙: 사람이 한 것은 절대 덮어쓰지 않는다.
 //  - 고친 글: 글은 그대로, 소리에서 그 글이 나오는 곳을 찾아 시간만 맞춘다

@@ -443,7 +443,7 @@ function renderLines() {
   let n = 0, prev = null;  // prev: 바로 앞 대사의 화자 (대본 보기에서 이어지는 줄은 이름을 안 쓴다)
   segs().forEach((seg, i) => {
     const row = document.createElement("div");
-    row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isEdited(seg) ? " edited" : "") + (seg.ok ? " ok" : "");  // ok: 배역 맞추기에서 확인한 줄
+    row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isEdited(seg) ? " edited" : "") + (seg.stale ? " stale" : "") + (seg.ok ? " ok" : "");  // ok: 배역 맞추기에서 확인한 줄
     row.dataset.i = i;
     const idx = document.createElement("span");
     idx.className = "idx";
@@ -528,13 +528,7 @@ function fillBody(body, seg) {
     o.textContent = seg.orig;
     o.title = "원문 · 두 번 눌러 고치기";
     body.append(o);
-    if (seg.stale) {  // 원문을 고친 뒤 아직 다시 번역 안 함 (번역은 사람이 다듬었을 수 있어 저절로 바꾸지 않는다)
-      const b = document.createElement("button");
-      b.className = "retr";
-      b.textContent = "원문이 바뀜 · 다시 번역";
-      b.title = "이 줄만 고친 원문으로 다시 번역해요 (지금 번역은 바뀌어요)";
-      body.append(b);
-    }
+    if (seg.stale) txt.title = "원문이 바뀌어 번역이 예전 것이에요 (끝의 주황 점) · [번역하기] 또는 오른쪽 클릭 '다시 번역'";
   }
   if (seg.kind === "music" && seg.bgm) body.append(bgmMeta(seg));
   body.append(acts);
@@ -898,7 +892,6 @@ $("lines").addEventListener("click", (e) => {
   if ((e.ctrlKey || e.shiftKey) && !e.target.isContentEditable) { getSelection().removeAllRanges(); return toggleSel(i, e.shiftKey); }
   const chip = e.target.closest(".chip");
   if (chip) return openSpkMenu(i, chip);
-  if (e.target.closest(".retr")) return translateRun([i]);
   const act = e.target.closest(".acts button");
   if (act) {
     if (act.dataset.act === "del") return deleteRows([i]);

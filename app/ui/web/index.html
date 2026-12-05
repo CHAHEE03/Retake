@@ -335,9 +335,10 @@
         <button class="ib xs" id="findClose" title="검색어 지우기 (Esc)" hidden><svg><use href="#i-x"/></svg></button>
       </label>
       <button class="btn ghost sm" id="btnUnsure" hidden title="화자가 애매한 줄로 가서 들려줘요. 맞으면 그 화자 번호를, 틀리면 맞는 번호를 누르세요">?</button>
-      <button class="btn ghost sm" id="btnTrans" title="원문을 한국어로 옮겨요 (소리는 안 들어요) · 고른 줄이 있으면 그 줄, 없으면 아직 안 한 줄과 원문을 고친 줄 · 원문 글자는 그대로 남아요">번역하기</button>
-      <button class="btn ghost sm onoff" id="btnOrig" hidden title="켜면 한국어 아래에 원문을 같이 보여요 · 원문만 보기는 편집 메뉴">원문</button>
-      <button class="btn ghost sm" id="btnAsr" title="소리를 다시 듣고 대사 글자·시간을 새로 뽑아요 (고친 글은 그대로 두고 시간만) · 고른 줄이 있으면 그 줄, 없으면 새로 고친 줄 모두 · 구간 골라 하기는 편집 메뉴">다시 인식</button>
+      <button class="btn ghost sm" id="btnTrans" title="원문을 한국어로 옮겨요 (소리는 안 들어요) · 고른 줄이 있으면 바로, 없으면 줄·구간 고르기 또는 [번역 안 된 줄 전체] · 원문 글자는 그대로 남아요">번역하기</button>
+      <div class="seg mini" id="viewLangs" hidden title="번역한 대본 보기: 번역문만 / 원문만 / 같이 (번역문 아래 원문)">
+        <button data-v="tr">번역문</button><button data-v="orig">원문</button><button data-v="both">같이</button></div>
+      <button class="btn ghost sm" id="btnAsr" title="소리를 다시 듣고 대사 글자·시간을 새로 뽑아요 (고친 글은 그대로 두고 시간만) · 고른 줄이 있으면 바로, 없으면 줄·구간 고르기 또는 [고친 줄 전체]">다시 인식</button>
       <button class="btn ghost sm" id="btnAutoShot" title="장면이 바뀌는 곳마다 사진을 자동으로 넣어요">장면 자동 캡처</button></header>
     <div class="only-note" id="onlyNote" hidden></div>
     <div class="bulkbar" id="bulkBar" hidden>
@@ -411,8 +412,8 @@
 <!-- 배역 나누기 -->
 <!-- 다시 인식 고르기 (edit.js REDO) -->
 <div class="redo-hint" id="redoHint" hidden>
-  <span>다시 인식할 구간을 고르세요 · 대본에서 줄 누르기 (Shift: 범위) · 왼쪽 트랙에서 끌기</span>
-  <button class="btn sm primary" id="redoGo" disabled>다시 인식</button><button class="btn sm ghost" id="redoCancel">취소 <kbd>Esc</kbd></button>
+  <span id="redoMsg"></span>
+  <button class="btn sm primary" id="redoGo" disabled>다시 인식</button><button class="btn sm ghost" id="redoAll"></button><button class="btn sm ghost" id="redoCancel">취소 <kbd>Esc</kbd></button>
 </div>
 
 <div class="modal" id="closeDlg" hidden>
