@@ -1,0 +1,32 @@
+Retake
+Copyright (c) 2026 CHAHEE03 (https://github.com/CHAHEE03). 모든 권리 보유. All rights reserved.
+
+[사용 허락]
+누구나 Retake 프로그램을 무료로 받아 개인적인 용도로 쓸 수 있어요.
+
+저작권자의 허락 없이는 다음을 할 수 없어요.
+  · 프로그램이나 소스 코드를 복사해 다른 곳에 올리거나 나눠 주기 (재배포)
+  · 소스 코드를 고치거나 일부를 가져다 다른 프로그램 만들기
+  · 프로그램을 팔거나 돈을 받는 서비스에 쓰기
+
+Retake 안에 든 다른 프로그램과 모델(FFmpeg, faster-whisper, sherpa-onnx, NLLB-200 등)은
+각자의 라이선스를 따라요. 목록과 전문은 프로그램의 설정 › 정보에 있어요.
+특히 번역 모델 NLLB-200 은 CC-BY-NC 4.0 이라 비상업 용도로만 쓸 수 있어요.
+
+[보증 없음]
+이 프로그램은 있는 그대로 제공되며 어떤 보증도 하지 않아요. 프로그램을 써서 생긴
+손해에 대해 저작권자는 책임지지 않아요. 불러온 영상과 만든 대본·자막의 저작권은
+원래 권리자에게 있어요.
+
+---
+
+[License]
+You may download and use Retake free of charge for personal purposes.
+Without prior written permission from the copyright holder you may not redistribute,
+modify, create derivative works from, sell, or use the software or its source code
+in a paid service. Third-party components keep their own licenses (see Settings > About);
+the NLLB-200 translation model is CC-BY-NC 4.0 (non-commercial only).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE
+USE OF THE SOFTWARE.

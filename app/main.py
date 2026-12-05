@@ -1,4 +1,4 @@
-"""진입점 (Retake.bat이 콘솔 없이 실행). 개발용 명령줄은 python -m app.cli 를 쓴다."""
+"""진입점 (Retake.exe 실행기 · 개발 때 Retake.bat 이 콘솔 없이 실행). 개발용 명령줄은 python -m app.cli 를 쓴다."""
 import sys
 
 from app.core.models import app_dir

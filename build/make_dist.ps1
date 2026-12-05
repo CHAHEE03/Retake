@@ -1,4 +1,4 @@
-﻿# 배포용 폴더와 zip을 만든다: dist\Retake\ (Retake.bat, uv.exe, app\, pyproject.toml, uv.lock, ffmpeg.exe)
+﻿# 배포용 폴더와 zip을 만든다: dist\Retake\ (Retake.exe 실행기, uv.exe, app\, pyproject.toml, uv.lock, ffmpeg.exe)
 # 실행: powershell -ExecutionPolicy Bypass -File build\make_dist.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -17,7 +17,9 @@ if (Test-Path $out) {
 New-Item -ItemType Directory $out | Out-Null
 Copy-Item (Join-Path $root "app") $out -Recurse -Exclude "__pycache__"
 Get-ChildItem $out -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
-foreach ($f in "Retake.bat", "pyproject.toml", "uv.lock") { Copy-Item (Join-Path $root $f) $out }
+foreach ($f in "pyproject.toml", "uv.lock", "LICENSE") { Copy-Item (Join-Path $root $f) $out }
+Copy-Item (Join-Path $PSScriptRoot "처음 읽어 주세요.txt") $out  # 받은 사람용 첫 실행 안내 (README 는 zip 에 안 들어감)
+& (Join-Path $PSScriptRoot "make_launcher.ps1") -Out $out  # Retake.bat 대신 실행기 (진행 창 · 콘솔 없음)
 
 # shortcut: 개발 PC에 깔린 uv.exe와 ffmpeg.exe를 그대로 복사한다. 버전을 고정하려면 릴리스 zip을 받도록 바꾼다
 $uv = (Get-Command uv).Source

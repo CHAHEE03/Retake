@@ -29,7 +29,7 @@ from app.core.models import APP_NAME, app_dir
 WEB = Path(__file__).parent / "web"
 TOKEN = secrets.token_urlsafe(16)  # 다른 프로그램/웹페이지가 영상 주소를 추측하지 못하게
 def _log(msg):
-    """시작이 어디서 멈추는지 찾으려고 단계마다 log.txt 에 남긴다 (밀리초까지. Retake.bat 줄과 시각으로 맞춰 본다)"""
+    """시작이 어디서 멈추는지 찾으려고 단계마다 log.txt 에 남긴다 (밀리초까지. 실행기·bat 줄과 시각으로 맞춰 본다)"""
     print(time.strftime("%Y-%m-%d %H:%M:%S") + f".{int(time.time() * 1000) % 1000:03d}", msg, flush=True)
 
 
@@ -429,7 +429,7 @@ class Api:
         self._initial = initial
 
     def initial_files(self):
-        """Retake.bat 위에 끌어다 놓은 파일들"""
+        """Retake.exe(또는 bat) 위에 끌어다 놓은 파일들"""
         return self._initial
 
     def _dialog(self, kind, types, name="", directory=""):
