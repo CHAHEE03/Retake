@@ -742,7 +742,7 @@ kbd + kbd { margin-left: 2px; }
 .exp .sec .row .seg { width: auto; flex: 1; }
 .exp .sec .row .note { margin-left: 4px; }
 .exp .sec .chk { font-size: 13px; }
-.exp .seg.multi button.on::before { content: "✓ "; color: var(--accent); }  /* 여러 개 켜는 단추: 고르기 칸과 구별 */
+.exp .chk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 2px 0 4px 14px; }
 .exp-foot input { width: 260px; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; outline: none; }
 .exp-foot input:focus { border-color: var(--accent); }
 .exp-dir { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: left; }
@@ -971,6 +971,9 @@ kbd + kbd { margin-left: 2px; }
 .p-script.doc.doc-no-br .line .br { font-size: 0; margin: 0; }
 .p-script.doc.doc-no-br .line .br::after { content: " "; font-size: var(--doc-fs, 15px); }
 .p-script.doc.doc-no-hl .line.me { background: none; }
+/* 내보내기에서 뺀 줄 종류: 고칠 수 있게 숨기지 않고 흐리게 */
+.p-script.doc.doc-no-scene .line.k-scene, .p-script.doc.doc-no-act .line.k-act, .p-script.doc.doc-no-effect .line.k-effect,
+.p-script.doc.doc-no-music .line.k-music, .p-script.doc.doc-no-memo .line.k-memo { opacity: .35; }
 .p-script.doc.doc-times .line:not([class*=" k-"]) .time { display: inline; margin-right: .5em; color: #8a8a94; font: 500 .8em Consolas, monospace; }
 .p-script.doc.doc-times .line .time .dur { display: none; }
 .p-script:not(.doc) .scn-meta.empty { display: none; }

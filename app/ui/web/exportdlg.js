@@ -2,7 +2,8 @@
    옵션은 형식 묶음(doc=pdf·html, video, srt, txt)마다 settings.json 의 exportOpts 에 남는다.
    newdlg.js(scrubby, esc), edit.js(withProgress), settings.js(SET) 다음에 불러온다. */
 const EXP_DEFAULT = {
-  doc: { cast: true, dir: true, shots: true, times: false, highlight: true, breath: true, credit: true,
+  doc: { scene: true, act: true, effect: true, music: true, memo: false,  // 넣을 줄 종류 (dir 은 대사 앞 감정)
+         cast: true, dir: true, shots: true, times: false, highlight: true, breath: true, credit: true,
          size: 15, spacing: 1.75, paper: "A4", margin: 16, range: "all" },
   video: { size: 20, pos: "bottom", outline: 1.6, names: false, quality: "normal", height: 0, range: "all", audio: "orig" },
   srt: { names: true, dirs: false },
@@ -15,13 +16,15 @@ const expKindOk = (k) => (isLite() && !LITE_KINDS.includes(k) ? "pdf" : k || "pd
 const EXP_NAME = { pdf: "인쇄용", docx: "워드", mov: "편집용 영상", mkv: "무손실 영상", html: "웹페이지 대본", md: "마크다운", video: "자막 영상", srt: "자막 파일", txt: "텍스트" };
 
 // 옵션 칸: [종류, 키, 이름, ...]. only: 그 형식에서만 보인다
-// tog: 켜고 끄는 단추 한 줄 (여러 개 같이 켤 수 있다). arg = [[키, 이름, only?], ...]
 const EXP_UI = {
   doc: [
-    ["sec", "내용"],
-    ["tog", null, "앞·뒤", [["cast", "등장인물 · 배역표"], ["credit", "맨 아래 출처"]]],
-    ["tog", null, "대사", [["dir", "지문 ( )"], ["breath", "호흡 /"], ["times", "시간"]]],
-    ["tog", null, "보기", [["shots", "장면 사진"], ["highlight", "내 대사 강조"]], "pdf docx html"],
+    ["sec", "대본에 넣을 줄"],
+    ["chk", "scene", "# 장면"], ["chk", "act", "( ) 지문"], ["chk", "dir", "감정 (웃으며)"],
+    ["chk", "effect", "E. 효과"], ["chk", "music", "M. 음악"], ["chk", "memo", "메모"],
+    ["sec", "그 밖에"],
+    ["chk", "cast", "등장인물표"], ["chk", "shots", "장면 사진", null, "pdf docx html"],
+    ["chk", "times", "대사 앞 시간"], ["chk", "breath", "호흡 표시 /"],
+    ["chk", "highlight", "내 대사 색칠", null, "pdf docx html"], ["chk", "credit", "맨 아래 출처"],
     ["sec", "배경 음악", null, null, "html"], ["bgmbox", null, null, null, "html"],
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄"], ["me", "내 배역 장면"]]],
@@ -45,7 +48,7 @@ const EXP_UI = {
     ["sec", "범위"],
     ["seg", "range", "", [["all", "전체"], ["sel", "고른 줄 구간"]]],
   ],
-  srt: [["sec", "자막"], ["tog", null, "넣기", [["names", "이름"], ["dirs", "지문 ( )"]]]],
+  srt: [["sec", "자막"], ["chk", "names", "이름 붙이기"], ["chk", "dirs", "감정 (웃으며)"]],
   txt: [["sec", "형식"], ["seg", "fmt", "", [["name", "이름: 대사"], ["time", "시간 이름: 대사"], ["text", "대사만"]]],
         ["chk", "credit", "맨 아래 출처 · 저작권 안내 한 줄"]],
 };
@@ -73,7 +76,8 @@ function expSegs(range) {
 }
 // 파이썬에 보낼 작업과 옵션
 function expJob(kind = EXP.kind, o = expO()) {
-  const proj = { ...S.project, segments: langSegs(expSegs(o.range), expLang()) };
+  // 넣을 줄 종류: 옵션이 없는 형식(TXT 등)도 메모는 뺀다 (나만 보는 것)
+  const proj = { ...S.project, segments: langSegs(expSegs(o.range), expLang()).filter((s) => !s.kind || (o[s.kind] ?? s.kind !== "memo")) };
   const send = { ...o };
   if (EXP_GROUP[kind] === "video") {
     send.duration = video.duration || 0;
@@ -127,27 +131,23 @@ function renderExpOpts() {
       continue;
     }
     if (type === "bgmbox") { sec.append(expBgmBox()); continue; }
-    const row = document.createElement("div");
-    row.className = "row";
-    if (type === "chk") {
-      row.innerHTML = `<label class="chk"><input type="checkbox"> ${esc(key === "highlight" && !(S.project.me || []).length ? label + " (내 배역 없음)" : label)}</label>`;
-      const c = row.querySelector("input");
+    if (type === "chk") {  // 켜고 끄는 칸은 두 칸 격자로 모은다
+      if (key === "highlight" && !(S.project.me || []).length) continue;  // 내 배역이 없으면 칠할 게 없다
+      let grid = sec.lastElementChild;
+      if (!grid?.classList.contains("chk-grid")) {
+        grid = document.createElement("div");
+        grid.className = "chk-grid";
+        sec.append(grid);
+      }
+      grid.insertAdjacentHTML("beforeend", `<label class="chk"><input type="checkbox"> ${esc(label)}</label>`);
+      const c = grid.lastElementChild.querySelector("input");
       c.checked = !!o[key];
       c.onchange = () => expSet(key, c.checked);
-    } else if (type === "tog") {
-      const noMe = !(S.project.me || []).length;
-      row.innerHTML = `<span class="k">${label}</span><div class="seg multi"></div>`;
-      const seg = row.querySelector(".seg"), items = arg.filter(([, , on]) => !on || on.split(" ").includes(EXP.kind));
-      seg.style.gridTemplateColumns = `repeat(${items.length}, 1fr)`;
-      for (const [k, t] of items) {
-        const b = document.createElement("button");
-        b.textContent = t;
-        b.classList.toggle("on", !!o[k]);
-        if (k === "highlight" && noMe) b.title = "내 배역을 정하면 내 대사에 색이 칠해져요 (배역 패널 ☆)";
-        b.onclick = () => { b.classList.toggle("on"); expSet(k, b.classList.contains("on")); };
-        seg.append(b);
-      }
-    } else if (type === "seg") {
+      continue;
+    }
+    const row = document.createElement("div");
+    row.className = "row";
+    if (type === "seg") {
       row.innerHTML = (label ? `<span class="k">${label}</span>` : "") + `<div class="seg">${arg.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>`;
       const seg = row.querySelector(".seg");
       seg.style.gridTemplateColumns = `repeat(${arg.length}, 1fr)`;
@@ -228,6 +228,7 @@ async function renderDocParts() {
   panel.classList.toggle("doc-no-br", !o.breath);
   panel.classList.toggle("doc-no-hl", !o.highlight);
   panel.classList.toggle("doc-times", !!o.times);
+  for (const k of ["scene", "act", "effect", "music", "memo"]) panel.classList.toggle("doc-no-" + k, !o[k]);  // 안 나가는 줄은 흐리게
   if (!S.project || !isDocView() || !$("docHead")) return;
   const seq = ++docSeq, r = await api.doc_parts(S.project, o);
   if (seq !== docSeq || !r || r.error) return;
