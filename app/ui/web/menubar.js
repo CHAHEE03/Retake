@@ -44,10 +44,11 @@ function menuItems(name) {
     { label: "끝을 재생 위치로", key: "O", fn: () => setEdge("end"), disabled: np || isLite() },
     "hr",
     { label: S.sel.size ? `다시 인식 (고른 ${S.sel.size}줄)` : "다시 인식…", fn: () => redoStart("asr"), disabled: np },
-    { label: S.sel.size ? `한국어로 번역 (고른 ${S.sel.size}줄)` : "한국어로 번역…", fn: () => redoStart("tr"), disabled: np },
+    { label: S.sel.size ? `번역하기 (고른 ${S.sel.size}줄)` : "번역하기…", fn: () => redoStart("tr"), disabled: np },
     { label: S.sel.size ? `원문으로 되돌리기 (고른 ${S.sel.size}줄)` : "원문으로 되돌리기", fn: revertOrig, disabled: np || !S.project.segments.some((s) => s.orig != null) },
     { label: "배역 나누기…", fn: openCast, disabled: np },
-    { label: "장면 캡처…", fn: () => $("btnAutoShot").click(), disabled: np },
+    { label: "등장인물…", fn: () => $("btnRoles").click(), disabled: np },
+    { label: S.sel.size ? `장면 캡처 (고른 ${S.sel.size}줄)` : "장면 캡처…", fn: () => $("btnAutoShot").click(), disabled: np },
     "hr",
     { label: "설정…", key: "Ctrl+,", fn: () => openSettings() },
   ];
@@ -59,7 +60,7 @@ function menuItems(name) {
     "hr",
     { label: "한 줄 반복", key: "L", fn: toggleLoop, disabled: np },
     { label: "멈추면 제자리로", key: "R", fn: toggleReturn, disabled: np },
-    { label: "자막 보이기", key: "C", fn: toggleCaption, disabled: np },
+    { label: (captionOn ? "✓ " : "") + "영상 위 자막", key: "C", fn: toggleCaption, disabled: np },
     { label: "소리 끄기", key: "M", fn: toggleMute, disabled: np },
     { label: S.voiceOff ? "목소리 빼고 듣기 끄기" : "목소리 빼고 듣기 (MR)", key: "V", fn: toggleVoiceOff, disabled: np },
   ];
@@ -105,6 +106,6 @@ document.addEventListener("keydown", (e) => {
 // 설정 › 단축키: 메뉴에 적힌 단축키를 그대로 표로
 function renderKeys() {
   const rows = ["file", "edit", "play"].flatMap((m) => menuItems(m)).filter((it) => it.key);
-  $("keysList").innerHTML = rows.map((it) => `<li><span>${esc(it.label.replace("…", ""))}</span><kbd>${esc(it.key)}</kbd></li>`).join("")
+  $("keysList").innerHTML = rows.map((it) => `<li><span>${esc(it.label.replace(/^✓ /, "").replace("…", ""))}</span><kbd>${esc(it.key)}</kbd></li>`).join("")
     + "<li><span>대사 시작 / 끝 0.05초 조정</span><kbd>Alt / Ctrl + ← →</kbd></li><li><span>1초 뒤로 / 앞으로</span><kbd>Shift + ← →</kbd></li>";
 }

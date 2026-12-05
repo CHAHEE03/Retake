@@ -29,7 +29,7 @@ const tlTime = (e) => TL.left + (e.clientX - tlCv.getBoundingClientRect().left) 
 
 // 화면 x 근처의 블록 끝 (지금 고른 줄을 먼저)
 function tlEdgeAt(e) {
-  const t = tlTime(e), tol = TL_EDGE / tlPx();
+  const t = tlTime(e), tol = (isLite() ? TL_EDGE * 2 : TL_EDGE) / tlPx();  // 라이트는 시작선이 얇아 잡는 폭을 넓게
   let best = null;
   segs().forEach((s, i) => {
     if (s.kind) return;
@@ -169,6 +169,7 @@ tlCv.addEventListener("pointermove", (e) => {
     if (!S.project) return;
     const edge = e.offsetY > TL_RULER && tlEdgeAt(e);
     TL.hoverHead = !edge && tlOnHead(e);
+    TL.hoverStart = isLite() && edge ? edge.s : null;
     tlCv.style.cursor = tlKindAt(e) ? "grab" : TL.hoverHead ? "ew-resize" : e.offsetY <= TL_RULER ? "grab"
       : edge ? (tlPartner(edge.s, edge.which) ? "col-resize" : "ew-resize")
       : tlBlockAt(e) >= 0 && !isLite() ? "grab" : "default";
@@ -239,7 +240,7 @@ tlCv.addEventListener("pointerup", (e) => {
   commitLine(d.s);
   if (d.body) video.currentTime = d.s.start;
 });
-tlCv.addEventListener("pointerleave", () => { TL.hoverHead = false; });
+tlCv.addEventListener("pointerleave", () => { TL.hoverHead = false; TL.hoverStart = null; });
 tlCv.addEventListener("lostpointercapture", () => { if (TL.drag && !TL.drag.moved) TL.drag = null; });
 function tlSeek(e) {
   const sn = tlSnap(tlTime(e), [], e);
@@ -449,10 +450,13 @@ function tlStarts(g, x, top, bh) {
   a.forEach((s, i) => {
     if (s.kind || s.start < TL.left - 2 || s.start > TL.left + TL.view) return;
     const X = Math.round(x(s.start)), c = color(s.speaker), sel = S.sel.has(i);
-    const on = sel || i === S.active || TL.drag?.s === s;
+    const on = sel || i === S.active || TL.drag?.s === s, hot = on || TL.hoverStart === s;
     g.fillStyle = sel ? "#fff" : c;
-    g.globalAlpha = on ? 1 : 0.75;
-    g.fillRect(X - (on ? 1 : 0), top, on ? 3 : 2, bh);
+    g.globalAlpha = hot ? 1 : 0.75;
+    g.fillRect(X - (hot ? 1 : 0), top, hot ? 3 : 2, bh);
+    g.beginPath();  // 아래 손잡이: 끌어서 시작을 맞추는 곳이라는 표시 (마우스를 올리면 커진다)
+    g.roundRect(X - (hot ? 5 : 3), top + bh - (hot ? 16 : 12), hot ? 11 : 7, hot ? 16 : 12, 3);
+    g.fill();
     g.globalAlpha = 1;
     if (isMe(s.speaker)) { g.fillStyle = "#f5c542"; g.fillRect(X, top, 8, 3); }  // 내 대사
     const nx = a.slice(i + 1).find((n) => !n.kind), room = (nx ? x(nx.start) : Infinity) - X - 8;

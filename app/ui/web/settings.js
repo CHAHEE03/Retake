@@ -17,13 +17,14 @@ async function saveSetting(key, value) {
   await api.set_settings({ [key]: value });
 }
 
-/* ── 전문가 모드 끔(lite) / 켬(pro): 데이터는 그대로, 화면과 몇몇 동작만 바뀐다. 바꾸면 그 자리에서 바로 ── */
+/* ── 일반 모드(lite) / 전문가 모드(pro): 데이터는 그대로, 화면과 몇몇 동작만 바뀐다. 바꾸면 그 자리에서 바로 ── */
 const isLite = () => SET.mode !== "pro";
 const TL_TITLE = $("tl").title;
 function applyMode(announce) {
   const lite = isLite();
   document.body.classList.toggle("lite", lite);
   $("btnMode").classList.toggle("on", !lite);
+  $("btnMode").textContent = lite ? "일반 모드" : "전문가 모드";  // 지금 모드를 보인다
   for (const b of $("setMode").children) b.classList.toggle("on", b.dataset.v === SET.mode);
   $("tl").title = lite ? "세로선 = 대사 시작 · 세로선 끌기: 시작 맞추기 · 누르기: 그 자리로 · 두 번: 그 대사 재생 · 휠: 확대·축소 · 소리는 있는데 세로선이 없으면 놓친 대사예요" : TL_TITLE;
   window.renderExportBtn?.();
@@ -32,8 +33,8 @@ function applyMode(announce) {
   ed.classList.remove("mode-flip");
   void ed.offsetWidth;  // 애니메이션을 처음부터 다시
   ed.classList.add("mode-flip");
-  toast(lite ? "전문가 모드를 껐어요 · 대사 글자·화자 바로잡기에 집중해요 (시간은 시작만)"
-             : "전문가 모드를 켰어요 · 타임라인 블록·끝 맞추기·영상 내보내기");
+  toast(lite ? "일반 모드로 바꿨어요 · 대사 글자·화자 바로잡기에 집중해요 (시간은 시작만)"
+             : "전문가 모드로 바꿨어요 · 타임라인 블록·끝 맞추기·영상 내보내기");
 }
 $("btnMode").onclick = () => { saveSetting("mode", isLite() ? "pro" : "lite"); $("btnMode").blur(); };  // blur: 스페이스가 재생 대신 버튼을 누르지 않게
 

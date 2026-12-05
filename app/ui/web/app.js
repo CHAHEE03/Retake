@@ -530,8 +530,9 @@ function fillBody(body, seg) {
   }
   if (seg.dir) body.append(dirEl(seg));
   const txt = document.createElement("p");
+  // sound: (기침) 같은 소리 대사는 지문처럼 연하게 · has-orig: 원문 보기에서 원문으로 바꿔 보인다
   txt.className = "txt" + (!seg.kind && isSoundLine(seg.text) ? " sound" : "") + (seg.orig && !seg.kind ? " has-orig" : "");
-  if (seg.kind === "scene" && seg.when) txt.dataset.when = seg.when;  // 대본 보기: '# 장소 (시간)' (출력물처럼)  // has-orig: 원문만 보기에서 숨긴다  // (기침) 같은 소리 대사는 지문처럼 연하게
+  if (seg.kind === "scene" && seg.when) txt.dataset.when = seg.when;  // 대본 보기: '# 장소 (시간)' (출력물처럼)
   fillTxt(txt, seg.text);
   // 줄 버튼: 목록에선 오른쪽 위에 뜨고, 대본 보기에선 글 바로 뒤에 연하게
   const acts = document.createElement("span");
@@ -1260,7 +1261,7 @@ document.addEventListener("keydown", (e) => {
   // 한글 입력 상태에서도 되게 e.key 대신 e.code
   if ((e.altKey || e.ctrlKey) && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
     e.preventDefault();  // Alt+← 는 브라우저 뒤로 가기라 막는다
-    if (e.ctrlKey && isLite()) return toast("끝 맞추기는 전문가 모드에서 돼요 (위쪽 오른쪽)");
+    if (e.ctrlKey && isLite()) return toast("끝 맞추기는 전문가 모드에서 돼요 (위쪽 오른쪽 모드 버튼)");
     nudgeEdge(e.altKey ? "start" : "end", e.code === "ArrowLeft" ? -0.05 : 0.05);
     return;
   }
@@ -1277,7 +1278,7 @@ document.addEventListener("keydown", (e) => {
     ArrowLeft: () => nudge(-fine), ArrowRight: () => nudge(fine),
     KeyI: () => setEdge("start"), KeyO: () => setEdge("end"), Insert: addLineHere, KeyN: addLineHere, KeyC: toggleCaption, KeyS: cutAtPlayhead, Enter: confirmGuess, NumpadEnter: confirmGuess, KeyR: toggleReturn, KeyV: toggleVoiceOff,
   }[e.code];
-  if (k && isLite() && ["KeyO", "KeyS"].includes(e.code)) return toast("끝 맞추기·자르기는 전문가 모드에서 돼요 (위쪽 오른쪽)");
+  if (k && isLite() && ["KeyO", "KeyS"].includes(e.code)) return toast("끝 맞추기·자르기는 전문가 모드에서 돼요 (위쪽 오른쪽 모드 버튼)");
   if (k && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); }
 });
 

@@ -41,7 +41,7 @@
   </nav>
   <div class="doc" id="docTitle"></div>
   <nav class="actions">
-    <button class="btn ghost sm onoff" id="btnMode" title="켜면: 타임라인 블록·끝 맞추기·자막 영상 내보내기 · 끄면: 대사 글자·화자 바로잡기에 집중 (시간은 시작만)">전문가 모드</button>
+    <button class="btn ghost sm onoff" id="btnMode" title="일반: 대사 글자·화자 바로잡기에 집중 (시간은 시작만) · 전문가: 타임라인 블록·끝 맞추기·자막 영상 내보내기 · 누르면 바뀌어요">일반 모드</button>
     <button class="ib" id="btnSaveQ" title="저장 (Ctrl+S)"><svg><use href="#i-save"/></svg></button>
     <button class="ib" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled><svg><use href="#i-undo"/></svg></button>
     <button class="ib" id="btnRedo" title="다시 하기 (Ctrl+Y)" disabled><svg><use href="#i-redo"/></svg></button>
@@ -180,9 +180,9 @@
         <div class="prefs-page" data-p="general">
           <div class="row"><span class="k">시작할 때</span>
             <div class="seg" id="setStartup" data-key="startup"><button data-v="home">홈 화면</button><button data-v="last">마지막 작업 열기</button></div></div>
-          <div class="row"><span class="k">전문가 모드</span>
-            <div class="seg" id="setMode" data-key="mode"><button data-v="lite">끄기</button><button data-v="pro">켜기</button></div>
-            <span class="note">끄면 대사 글자와 화자를 바로잡는 데 집중해요. 시간은 시작만 맞추고, 타임라인은 시작선만 보여요. 켜면 타임라인 블록·끝 맞추기·자막 영상 내보내기까지. 위쪽 오른쪽 [전문가 모드] 버튼으로도 바로 바꿔요</span></div>
+          <div class="row"><span class="k">모드</span>
+            <div class="seg" id="setMode" data-key="mode"><button data-v="lite">일반</button><button data-v="pro">전문가</button></div>
+            <span class="note">일반: 대사 글자와 화자를 바로잡는 데 집중해요. 시간은 시작만 맞추고, 타임라인은 시작선만 보여요. 전문가: 타임라인 블록·끝 맞추기·자막 영상 내보내기까지. 위쪽 오른쪽 모드 버튼으로도 바로 바꿔요</span></div>
           <div class="row"><span class="k">복구 사본</span>
             <div class="seg" id="setRecover" data-key="recover"><button data-v="on">켜기</button><button data-v="off">끄기</button></div>
             <span class="note">자동 저장은 하지 않아요. 저장하지 않고 꺼지면(강제 종료·오류) 다음에 켤 때 되살릴 수 있게 따로 사본만 남겨요</span></div>
@@ -316,7 +316,7 @@
     <header class="panel-head"><span class="spk-tabs" id="spkTabs"><button data-v="cast" title="숫자키로 고른 줄 화자 바꾸기 · 화자를 누르면 그 화자 줄만 (↑↓) · Del: 화자 지우기">배역</button><button data-v="tracks" title="화자마다 한 줄씩 · 조각을 다른 트랙으로 끌어 화자 바꾸기">화자 트랙</button><button data-v="tools" title="대사·장면·효과·음악·메모를 끌어 타임라인이나 대본에 넣기">넣기</button></span>
       <button class="btn ghost sm head-btn" id="btnWiz" title="대사 순서대로 들으며 &quot;누구인가요?&quot;에 답해 배역을 맞춰요 · 멈췄다 이어서 할 수 있어요">배역 맞추기</button>
       <button class="btn ghost sm head-btn" id="btnCast" title="제목, 읽는 사람 수, 배역 자동 배정">배역 나누기</button>
-      <button class="btn ghost sm head-btn" id="btnRoles" title="등장인물 사진 · 나이 · 소개 (내보내기의 등장인물 · 배역표에 들어가요)">등장인물</button>
+      <button class="btn ghost sm head-btn" id="btnRoles" title="등장인물 사진 · 나이 · 소개 (내보내기 '넣기'의 등장인물 소개에 들어가요)">등장인물</button>
       <button class="btn ghost sm head-btn" id="btnSpkMenu" title="새 화자 · 내 배역만 강조 · 내 배역 소리 끄기 · 줄 없는 화자 지우기">⋯ 더보기</button></header>
     <div class="spk-list" id="spkList"></div>
     <div class="tools" id="tools" hidden>
@@ -375,7 +375,7 @@
 
 <div class="status" id="status">
   <span id="statusLeft">준비됨</span>
-  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 대사 추가 <kbd>Del</kbd> 지우기 <kbd>1~9</kbd> 화자 <span class="pro-only"><kbd>S</kbd> 나누기 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 </span><span class="lite-only"><kbd>I</kbd> 시작 맞추기 </span><kbd>L</kbd> 반복 <span class="pro-only"><kbd>C</kbd> 자막 </span><kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
+  <span class="status-keys"><kbd>Space</kbd> 재생 <kbd>↑</kbd><kbd>↓</kbd> 대사 이동 <kbd>←</kbd><kbd>→</kbd> 0.1초 <kbd>N</kbd> 대사 추가 <kbd>Del</kbd> 지우기 <kbd>1~9</kbd> 화자 <span class="pro-only"><kbd>S</kbd> 나누기 <kbd>I</kbd><kbd>O</kbd> 시작·끝 맞추기 </span><span class="lite-only"><kbd>I</kbd> 시작 맞추기 </span><kbd>L</kbd> 반복 <kbd>C</kbd> 자막 <kbd>R</kbd> 제자리 <kbd>Ctrl+Z</kbd> 되돌리기</span>
 </div>
 
 <!-- 시작 화면: 소개 슬라이드 + 구성 요소 검사 · 빠진 모델 내려받기 -->
@@ -463,11 +463,11 @@
     </div>
 </div>
 
-<!-- 등장인물 · 배역표 (castphoto.js openRoles) -->
+<!-- 등장인물 소개 (castphoto.js openRoles) -->
 <div class="modal" id="rolesDlg" hidden>
   <section class="cast-card">
-    <header class="dlg-head"><h2>등장인물 · 배역표</h2><button class="ib" id="rolesClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
-    <p class="hint">내보내기에서 '등장인물 · 배역표'를 켜면 대본 맨 앞에 들어가요 (마크다운에는 사진이 빠져요)</p>
+    <header class="dlg-head"><h2>등장인물</h2><button class="ib" id="rolesClose" title="닫기 (Esc)"><svg><use href="#i-x"/></svg></button></header>
+    <p class="hint">내보내기 '넣기'의 [등장인물 소개]를 켜면 대본 맨 앞에 들어가요 (마크다운에는 사진이 빠져요)</p>
     <div class="exp-cast" id="rolesList"></div>
     <div class="cast-foot"><span class="grow"></span><button class="btn primary" id="rolesOk">닫기</button></div>
   </section>

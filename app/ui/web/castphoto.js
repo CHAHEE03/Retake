@@ -129,7 +129,7 @@ $("photoCancel").onclick = $("photoClose").onclick = closePhoto;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("photoDlg").hidden) { e.stopImmediatePropagation(); closePhoto(); } }, true);
 addEventListener("resize", () => { if (!$("photoDlg").hidden && $("photoImg").src) photoResize(+$("photoSize").value); });
 
-// 등장인물 · 배역표 창 (배역 나누기 오른쪽 버튼): 대사가 있는 화자마다 사진 · 나이 · 소개 (배역 패널 소개와 같은 값)
+// 등장인물 창 (배역 나누기 오른쪽 버튼): 대사가 있는 화자마다 사진 · 나이 · 소개 (배역 패널 소개와 같은 값)
 let rolesSnapped = false;
 function openRoles() {
   rolesSnapped = false;
