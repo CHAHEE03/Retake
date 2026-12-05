@@ -1,4 +1,4 @@
-/* ── 위쪽 메뉴 막대 (Adobe식): 파일 · 편집 · 재생 · 도움말. 모든 기능을 단축키와 함께 여기서 찾는다 ──
+/* ── 위쪽 메뉴 막대: 파일 · 보기 · 재생 · 도구 · 도움말 (+ 설정 버튼) ──
    메뉴가 하나 열려 있으면 다른 이름 위로 마우스만 옮겨도 그 메뉴로 바뀐다. 다른 스크립트 다음에 불러온다. */
 const MB = { open: null };
 const noProj = () => !S.project || $("editor").hidden;
@@ -19,61 +19,74 @@ async function openProjectPick() {
   if (p) openProjectPath(p);
 }
 
+/* 메뉴는 켜고 끄는 옵션 · 파일 · 대본 전체에 한 번에 하는 일만. 화면 버튼·단축키로 하는 일(재생, 대사 추가 등)은 넣지 않는다
+   (단축키는 설정 › 단축키 목록 KEYS). 일반 모드에선 전문가 기능을 회색 대신 아예 뺀다 (pro: true), hide: 이 대본엔 없는 기능 */
+const ck = (on, label) => (on ? "✓ " : "") + label;
 function menuItems(name) {
-  const np = noProj();
-  if (name === "file") return [
-    { label: "새 대본 만들기…", key: "Ctrl+N", fn: () => openNew() },
-    { label: "작업 열기…", key: "Ctrl+O", fn: openProjectPick },
-    { label: "작업 관리…", fn: () => openProjects() },
-    "hr",
-    { label: "저장", key: "Ctrl+S", fn: () => save(), disabled: np },
-    { label: "다른 이름으로 저장…", key: "Ctrl+Shift+S", fn: saveAs, disabled: np },
-    "hr",
-    { label: `빠른 내보내기 (${EXP_NAME[expKindOk(SET.exportKind)] || "인쇄용"})`, key: "Ctrl+E", fn: quickExport, disabled: np },
-    { label: "내보내기…", key: "Ctrl+Shift+E", fn: openExport, disabled: np },
-    "hr",
-    { label: "홈으로", fn: () => $("btnHome").click(), disabled: np },
-  ];
-  if (name === "edit") return [
-    { label: "되돌리기", key: "Ctrl+Z", fn: undo, disabled: np || !S.undo.length },
-    { label: "다시 하기", key: "Ctrl+Y", fn: redo, disabled: np || !S.redo.length },
-    "hr",
-    { label: "검색", key: "Ctrl+F", fn: openFind, disabled: np },
-    { label: "대사 추가", key: "N", fn: addLineHere, disabled: np },
-    { label: "시작을 재생 위치로", key: "I", fn: () => setEdge("start"), disabled: np },
-    { label: "끝을 재생 위치로" + (isLite() ? " (전문가)" : ""), key: "O", fn: () => setEdge("end"), disabled: np || isLite() },
-    "hr",
-    { label: S.sel.size ? `다시 인식 (고른 ${S.sel.size}줄)` : "다시 인식…", fn: () => redoStart("asr"), disabled: np },
-    { label: S.sel.size ? `번역하기 (고른 ${S.sel.size}줄)` : "번역하기…", fn: () => redoStart("tr"), disabled: np },
-    { label: S.sel.size ? `원문으로 되돌리기 (고른 ${S.sel.size}줄)` : "원문으로 되돌리기", fn: revertOrig, disabled: np || !S.project.segments.some((s) => s.orig != null) },
-    { label: "배역 나누기…", fn: openCast, disabled: np },
-    { label: "등장인물…", fn: () => $("btnRoles").click(), disabled: np },
-    { label: S.sel.size ? `장면 캡처 (고른 ${S.sel.size}줄)` : "장면 캡처…", fn: () => $("btnAutoShot").click(), disabled: np },
-  ];
-  if (name === "play") return [
-    { label: "재생 / 멈춤", key: "Space", fn: togglePlay, disabled: np },
-    { label: "이전 대사", key: "↑", fn: () => step(-1), disabled: np },
-    { label: "다음 대사", key: "↓", fn: () => step(1), disabled: np },
-    { label: "0.1초 뒤로 / 앞으로", key: "← →", fn: () => {}, disabled: true },
-    "hr",
-    { label: "한 줄 반복", key: "L", fn: toggleLoop, disabled: np },
-    { label: "멈추면 제자리로", key: "R", fn: toggleReturn, disabled: np },
-    { label: (captionOn ? "✓ " : "") + "영상 위 자막", key: "C", fn: toggleCaption, disabled: np },
-    { label: "소리 끄기", key: "M", fn: toggleMute, disabled: np },
-    { label: S.voiceOff ? "목소리 빼고 듣기 끄기" : "목소리 빼고 듣기 (MR)", key: "V", fn: toggleVoiceOff, disabled: np },
-  ];
-  return [
-    { label: "기능 둘러보기", key: "F1", fn: () => openHelp() },
-    { label: "단축키 목록", fn: () => openSettings("keys") },
-    { label: "Retake 정보", fn: () => openSettings("about") },
-  ];
+  const np = noProj(), lite = isLite();
+  const a = np ? [] : segs(), hasOrig = a.some((s) => s.orig != null), view = localStorage.getItem("origView") || "both";
+  const me = np ? [] : S.project.me || [], ko = np || (S.project.language || "ko") === "ko";  // 한국어 대본은 번역 항목을 뺀다
+  const items = {
+    file: [
+      { label: "새 대본 만들기…", key: "Ctrl+N", fn: () => openNew() },
+      { label: "작업 열기…", key: "Ctrl+O", fn: openProjectPick },
+      ...(MB.recent || []).filter((r) => r.exists).slice(0, 5).map((r) => ({ label: r.name, cls: "sub", fn: () => openProjectPath(r.path), disabled: r.path === S.projectPath })),
+      { label: "작업 관리…", fn: () => openProjects() },
+      "hr",
+      { label: "저장", key: "Ctrl+S", fn: () => save(), disabled: np },
+      { label: "다른 이름으로 저장…", key: "Ctrl+Shift+S", fn: saveAs, disabled: np },
+      "hr",
+      { label: `빠른 내보내기 (${EXP_NAME[expKindOk(SET.exportKind)] || "인쇄용"})`, key: "Ctrl+E", fn: quickExport, disabled: np },
+      { label: "내보내기…", key: "Ctrl+Shift+E", fn: openExport, disabled: np },
+      { label: "작업 묶음 내보내기 (다른 PC로)…", fn: () => openExport("pack"), disabled: np },
+    ],
+    view: [
+      { label: ck(lite, "일반 모드"), fn: () => lite || $("btnMode").click() },
+      { label: ck(!lite, "전문가 모드"), fn: () => lite && $("btnMode").click() },
+      "hr",
+      { label: ck(captionOn, "영상 위 자막"), key: "C", fn: toggleCaption, disabled: np },
+      { label: ck(S.meOnly, "내 배역만 강조 · 나머지 대사 흐리게") + (me.length ? "" : " (☆ 로 내 배역부터)"), disabled: np || !me.length, fn: () => { S.meOnly = !S.meOnly; renderSpeakers(); } },
+      ...(hasOrig ? ["hr", ...[["tr", "번역문"], ["orig", "원문"], ["both", "번역문 · 원문 같이"]].map(([v, t]) => ({ label: ck(view === v, t), fn: () => setOrigView(v) }))] : []),
+    ],
+    play: [
+      { label: ck(S.loop, "한 줄 반복"), key: "L", fn: toggleLoop, disabled: np },
+      { label: ck(S.returnOn, "멈추면 제자리로"), key: "R", fn: toggleReturn, disabled: np },
+      "hr",
+      { label: ck(S.voiceOff, "목소리 빼고 듣기 (MR)"), key: "V", fn: toggleVoiceOff, disabled: np },
+      { label: ck(me.length > 0 && me.every((id) => TK.mute.has(id)), "내 배역 목소리 빼기 · 상대 대사만 들으며 연습") + (me.length ? "" : " (☆ 로 내 배역부터)"), disabled: np || !me.length, fn: toggleMeMute },
+      { label: ck(video.muted, "소리 끄기"), key: "M", fn: toggleMute, disabled: np },
+      { label: "화자 트랙 M·S 모두 풀기", pro: true, disabled: np || (!TK.mute.size && !TK.solo.size), fn: () => { TK.mute.clear(); TK.solo.clear(); renderTracks(); } },
+    ],
+    tools: [
+      { label: `고친 줄 전체 시간 맞추기 (${a.filter(needAlign).length}줄)`, disabled: np || !a.some(needAlign), fn: redoChanged },
+      { label: `번역 안 된 줄 전체 번역 (${a.filter(needTr).length}줄)`, hide: ko, disabled: np || !a.some(needTr), fn: () => translateRun(a.flatMap((s, k) => needTr(s) ? [k] : [])) },
+      { label: "원문으로 모두 되돌리기…", hide: ko, disabled: np || !hasOrig, fn: () => { clearSel(); revertOrig(); } },
+      { label: "모든 대사 장면 캡처", disabled: np, fn: () => autoShot() },
+      "hr",
+      { label: "이름 붙인 목소리로 화자 다시 나누기…" + (np || namedSpeakers().length >= 2 ? "" : " (화자 이름을 둘 이상 붙이면)"), disabled: np || namedSpeakers().length < 2, fn: respeak },
+      { label: "줄 없는 화자 지우기", disabled: np || !emptySpeakers().length, fn: dropEmptySpeakers },
+      { label: "배역 맞추기 처음부터 다시…", disabled: np || !a.some((s) => s.ok), fn: () => { wizStart(); $("wizReset").click(); } },
+    ],
+    help: [
+      { label: "기능 둘러보기", key: "F1", fn: () => openHelp() },
+      { label: "단축키 목록", fn: () => openSettings("keys") },
+      "hr",
+      { label: "업데이트 확인 · Retake 정보", fn: () => openSettings("about") },
+      { label: "기록 파일(log.txt) 보기 · 문제 알릴 때", fn: () => api.open_log() },
+    ],
+  }[name];
+  return items.filter((it) => !it.hide && !(lite && it.pro)).filter((it, k, l) => !(it === "hr" && (k === 0 || l[k - 1] === "hr")));
 }
 
-function openMbar(btn) {
+async function openMbar(btn) {
   MB.open = btn.dataset.m;
   for (const b of $("mbar").children) b.classList.toggle("on", b === btn);
   openMenu(btn, menuItems(MB.open));
   $("spkMenu").classList.add("mb");
+  if (MB.open === "file" && window.pywebview) {
+    MB.recent = await api.recent_list();
+    if (MB.open === "file" && !$("spkMenu").hidden) openMenu(btn, menuItems("file"));
+  }
 }
 function closeMbar() {
   MB.open = null;
@@ -103,11 +116,18 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyS" && e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); saveAs(); }
 }, true);
 
-// 설정 › 단축키: 메뉴에 적힌 단축키를 그대로 표로
+// 설정 › 단축키: 모든 단축키 (메뉴에는 옵션만 있어서 여기가 단축키를 찾는 곳). [이름, 키, 전문가만]
+const KEYS = [
+  ["새 대본 만들기", "Ctrl+N"], ["작업 열기", "Ctrl+O"], ["저장", "Ctrl+S"], ["다른 이름으로 저장", "Ctrl+Shift+S"],
+  ["빠른 내보내기", "Ctrl+E"], ["내보내기", "Ctrl+Shift+E"],
+  ["되돌리기", "Ctrl+Z"], ["다시 하기", "Ctrl+Y"], ["검색", "Ctrl+F"],
+  ["재생 / 멈춤", "Space"], ["이전 대사 / 다음 대사", "↑ ↓"], ["0.1초 뒤로 / 앞으로", "← →"], ["1초 뒤로 / 앞으로", "Shift + ← →"],
+  ["한 줄 반복", "L"], ["멈추면 제자리로", "R"], ["영상 위 자막", "C"], ["소리 끄기", "M"], ["목소리 빼고 듣기 (MR)", "V"],
+  ["대사 추가", "N"], ["화자 바꾸기 (0: 새 화자)", "0~9"], ["지우기", "Del"], ["? 줄 화자 맞음 (다음 ? 줄로)", "Enter"],
+  ["시작을 재생 위치로", "I"], ["대사 시작 0.05초 조정", "Alt + ← →"],
+  ["끝을 재생 위치로", "O", 1], ["대사 끝 0.05초 조정", "Ctrl + ← →", 1], ["재생 위치에서 나누기", "S", 1],
+  ["기능 둘러보기", "F1"], ["설정", "Ctrl+,"],
+];
 function renderKeys() {
-  const rows = ["file", "edit", "play"].flatMap((m) => menuItems(m)).filter((it) => it.key);
-  $("keysList").innerHTML = rows.map((it) => `<li><span>${esc(it.label.replace(/^✓ /, "").replace("…", ""))}</span><kbd>${esc(it.key)}</kbd></li>`).join("")
-    + [["화자 바꾸기 (0: 새 화자)", "0~9"], ["지우기", "Del"], ["? 줄 화자 맞음 (다음 ? 줄로)", "Enter"], ["1초 뒤로 / 앞으로", "Shift + ← →"],
-      ["대사 시작 0.05초 조정", "Alt + ← →"], ["대사 끝 0.05초 조정 (전문가)", "Ctrl + ← →"], ["재생 위치에서 나누기 (전문가)", "S"],
-      ["기능 둘러보기", "F1"], ["설정", "Ctrl+,"]].map(([t, k]) => `<li><span>${t}</span><kbd>${k}</kbd></li>`).join("");
+  $("keysList").innerHTML = KEYS.map(([t, k, pro]) => `<li><span>${t}${pro ? " (전문가)" : ""}</span><kbd>${k}</kbd></li>`).join("");
 }

@@ -850,6 +850,7 @@ kbd + kbd { margin-left: 2px; }
 .popover.mb { min-width: 250px; }
 .popover button kbd { margin-left: auto; padding-left: 24px; color: var(--muted); font: 500 11.5px var(--mono); background: none; border: 0; }
 .popover button:disabled { opacity: .38; cursor: default; background: none; }
+.popover button.sub { padding-left: 22px; color: var(--muted); }  /* 파일 › 최근 작업 */
 .keys { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 28px; }
 .keys li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text-2); break-inside: avoid; }
 .keys kbd { font: 500 12px var(--mono); color: var(--text); background: none; border: 0; }

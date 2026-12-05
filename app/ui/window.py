@@ -924,6 +924,10 @@ class Api:
         else:
             _shell_open(os.path.normpath(path if path and os.path.isdir(path) else _projects_dir()))
 
+    def open_log(self):
+        """도움말 › 기록 파일: 탐색기에서 log.txt 를 골라 둔 채로 연다 (문제 알릴 때 보낼 파일)"""
+        _shell_open("/select,", str(app_dir() / "log.txt"))
+
     def about(self):
         """정보 화면: 버전, 개발자, GitHub, 오픈소스 목록"""
         from app.core import licenses

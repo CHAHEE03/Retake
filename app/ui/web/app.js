@@ -872,34 +872,39 @@ function renderSpeakers() {
   renderStatus();
   renderTracks();
 }
-// 배역 칸 "⋯ 더보기": 연습·정리 기능
+// 배역 칸 "⋯ 더보기": 연습·정리 기능 (같은 것이 위쪽 메뉴 보기 · 재생 · 도구에도 있다)
+const emptySpeakers = () => spkIds().filter((id) => !segs().some((s) => !s.kind && s.speaker === id));
+async function toggleMeMute() {
+  const me = S.project.me || [], on = me.length > 0 && me.every((id) => TK.mute.has(id));
+  if (!me.length || (!on && !(await mrLoad()))) return;
+  for (const id of me) on ? TK.mute.delete(id) : TK.mute.add(id);
+  renderTracks();
+  toast(on ? "내 배역 소리를 다시 켰어요" : "내 배역 목소리를 뺐어요 · 배경음은 그대로 · 화자 트랙의 M 과 같아요");
+}
+function dropEmptySpeakers() {
+  const empty = emptySpeakers();
+  if (!empty.length) return;
+  snap();
+  for (const id of empty) { delete S.project.speakers[id]; delete S.project.cast?.[id]; }
+  S.project.me = (S.project.me || []).filter((x) => !empty.includes(x));
+  setDirty(true);
+  rerenderAll();
+  toast(`${empty.length}명 지웠어요 · Ctrl+Z로 되돌리기`);
+}
 $("btnSpkMenu").onclick = () => {
   if (!S.project) return;
-  const me = S.project.me || [], n = {};
-  for (const s of segs()) if (!s.kind) n[s.speaker] = (n[s.speaker] || 0) + 1;
-  const empty = spkIds().filter((id) => !n[id]), meMuted = me.length > 0 && me.every((id) => TK.mute.has(id));
+  const me = S.project.me || [];
+  const empty = emptySpeakers(), meMuted = me.length > 0 && me.every((id) => TK.mute.has(id));
   const why = me.length ? "" : " (☆ 로 내 배역부터)";
   openMenu($("btnSpkMenu"), [
     { label: "+ 새 화자", fn: spkAdd },
     "hr",
     { label: (S.meOnly ? "✓ " : "") + "내 배역만 강조 · 나머지 대사 흐리게" + why, disabled: !me.length, fn: () => { S.meOnly = !S.meOnly; renderSpeakers(); } },
-    { label: (meMuted ? "✓ " : "") + "내 배역 목소리 빼기 · 상대 대사만 들으며 연습" + why, disabled: !me.length, fn: async () => {
-      if (!meMuted && !(await mrLoad())) return;
-      for (const id of me) meMuted ? TK.mute.delete(id) : TK.mute.add(id);
-      renderTracks();
-      toast(meMuted ? "내 배역 소리를 다시 켰어요" : "내 배역 목소리를 뺐어요 · 배경음은 그대로 · 화자 트랙의 M 과 같아요");
-    } },
+    { label: (meMuted ? "✓ " : "") + "내 배역 목소리 빼기 · 상대 대사만 들으며 연습" + why, disabled: !me.length, fn: toggleMeMute },
     { label: "화자 트랙 M·S 모두 풀기", disabled: !TK.mute.size && !TK.solo.size, fn: () => { TK.mute.clear(); TK.solo.clear(); renderTracks(); } },
     "hr",
     { label: "이름 붙인 목소리로 화자 다시 나누기" + (namedSpeakers().length < 2 ? " (화자 이름을 둘 이상 붙이면)" : ""), disabled: namedSpeakers().length < 2, fn: respeak },
-    { label: `줄 없는 화자 지우기 (${empty.length})`, disabled: !empty.length, fn: () => {
-      snap();
-      for (const id of empty) { delete S.project.speakers[id]; delete S.project.cast?.[id]; }
-      S.project.me = me.filter((x) => !empty.includes(x));
-      setDirty(true);
-      rerenderAll();
-      toast(`${empty.length}명 지웠어요 · Ctrl+Z로 되돌리기`);
-    } },
+    { label: `줄 없는 화자 지우기 (${empty.length})`, disabled: !empty.length, fn: dropEmptySpeakers },
   ]);
 };
 

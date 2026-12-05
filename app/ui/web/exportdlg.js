@@ -103,11 +103,11 @@ function expJob(kind = EXP.kind, o = expO()) {
 }
 
 /* ── 열기 ── */
-async function openExport() {
+async function openExport(kind) {  // kind: 이 형식으로 열기 (메뉴 '작업 묶음 내보내기'). 버튼에서 부르면 이벤트가 와서 무시
   if (!S.project) return;
   const saved = SET.exportOpts || {};
   for (const g in EXP_DEFAULT) EXP.opts[g] = { ...EXP_DEFAULT[g], ...saved[g] };
-  EXP.kind = expKindOk(SET.exportKind);
+  EXP.kind = expKindOk(typeof kind === "string" ? kind : SET.exportKind);
   for (const o of $("expKind").options) o.disabled = !!expKindOk(o.value) && expKindOk(o.value) !== o.value;
   EXP.dir = await api.export_dir(S.project.media_path);
   EXP.lang = null;  // 열 때마다 지금 대본 보기에서 시작
