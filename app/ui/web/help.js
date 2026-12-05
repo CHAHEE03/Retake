@@ -108,13 +108,13 @@ const HELP = [
       h.at(3000, () => { h.key("Enter"); tx().removeAttribute("contenteditable"); h.off(tx(), "hx-caret"); h.on(".line:nth-child(4)", "edited"); h.away(); });
       return 5600;
     } },
-  { id: "speaker", t: "화자 바꾸기", d: "줄을 고르고 숫자 키 1~9 로 화자를 바꿔요. 헷갈리면 [배역 맞추기]가 들려주며 물어봐요. 화자 트랙에서 조각을 끌어 옮겨도 돼요.", keys: "1~9 화자 · Ctrl·Shift+클릭 여러 줄",
+  { id: "speaker", t: "화자 바꾸기", d: "줄을 누르고 숫자 키를 누르면 배역 칸의 그 번호 화자로 바뀌어요 (0 은 새 화자). 헷갈리면 [배역 맞추기]가 들려주며 물어봐요. 화자 트랙에서 조각을 끌어 옮겨도 돼요.", keys: "1~9 화자 · Ctrl·Shift+클릭 여러 줄",
     lay: "grid-template-columns: 380px 1fr",
     html: () => hxSpk(0, hxCards()) + hxScript(L3()),
     run(h) {
       h.at(300, () => h.to(".line:nth-child(3) .txt"));
       h.at(1000, () => { h.click(); h.on(".line:nth-child(3)", "active"); h.away(); });
-      h.at(2000, () => h.key("2"));
+      h.at(2000, () => { h.key("2"); h.on(".spk:nth-child(2) .num", "pop"); });  // 숫자 = 배역 칸 번호
       h.at(2100, () => {
         const c = h.q(".line:nth-child(3) .chip");
         c.style.setProperty("--c", SPK.L[1]);
@@ -245,8 +245,10 @@ function hxPlay(stage, sc) {
   hxStop(stage);
   const once = () => {
     stage.innerHTML = `<div class="hx-scr" inert aria-hidden="true" style="${sc.lay || ""}">${sc.html()}<kbd class="hx-key"></kbd><i class="hcur"></i></div>`;
-    const scr = stage.firstChild, k = Math.min(stage.clientWidth / HX_W, stage.clientHeight / HX_H) || 1;
-    Object.assign(scr.style, { transform: `scale(${k})`, left: (stage.clientWidth - HX_W * k) / 2 + "px", top: (stage.clientHeight - HX_H * k) / 2 + "px" });
+    // 무대가 더 길쭉하면 화면도 그만큼 키가 커진다 (빈 띠 없이). 줄이는 비율은 가로로
+    const scr = stage.firstChild, H = Math.max(HX_H, Math.round(HX_W * stage.clientHeight / stage.clientWidth) || 0),
+      k = Math.min(stage.clientWidth / HX_W, stage.clientHeight / H) || 1;
+    Object.assign(scr.style, { height: H + "px", transform: `scale(${k})`, left: (stage.clientWidth - HX_W * k) / 2 + "px", top: (stage.clientHeight - H * k) / 2 + "px" });
     const q = (s) => scr.querySelector(s), el = (s) => (typeof s === "string" ? q(s) : s), cur = q(".hcur"), T = (stage._t = []);
     const h = {
       q, all: (s) => [...scr.querySelectorAll(s)],
