@@ -278,7 +278,8 @@ def _quit():
     _save_placement()
     kids = _child_pids()
     web = [p for p, exe in kids if exe.startswith("msedgewebview2")]
-    for pid in [p for p, _ in kids if p not in web] + [None] + web:
+    keep = {p for p, exe in kids if exe == "retake.exe"}  # 업데이트·지우기 실행기(hand_off)는 앱이 닫혀도 살아 있어야 한다
+    for pid in [p for p, _ in kids if p not in web and p not in keep] + [None] + web:
         if pid is None:
             try:
                 _hide_windows()
