@@ -1453,6 +1453,23 @@ window.addEventListener("unhandledrejection", (e) => {
   console.error(e.reason);
   toast("문제가 생겼어요. 다시 시도해 주세요.", true);
 });
+// 켤 때 조용히 새 버전 확인 → 있으면 알림(누르면 받기·설치·재시작). 설치본에서만, 시작을 막지 않게 await 없이 부른다
+async function checkUpdateOnStart() {
+  try {
+    if (!(await api.install_info()).installed) return;  // 개발 폴더·비설치본은 업데이트 못 함
+    const r = await api.check_update();
+    if (r.error || !r.newer) return;
+    toast(`새 버전 ${r.version} 이 있어요`, false, {
+      label: "지금 업데이트",
+      fn: async () => {
+        if (!(await askSave())) return;  // 프로그램이 닫히니 저장부터
+        const h = await api.hand_off("update");
+        if (h.error) toast(h.error, true);
+        else showClosing();
+      },
+    });
+  } catch {}
+}
 window.addEventListener("pywebviewready", async () => {
   showView("home");
   S.shotBase = await api.shot_base();
@@ -1461,6 +1478,7 @@ window.addEventListener("pywebviewready", async () => {
   const files = await api.initial_files();
   if (files.length) onDropFiles(files);
   else if (!(await offerRecover())) startupOpen();
+  checkUpdateOnStart();  // 마지막에 조용히 (await 없이 — 시작을 막지 않게)
 });
 showView("home");
 $("btnSaveQ").onclick = () => save();
