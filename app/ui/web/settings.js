@@ -94,9 +94,10 @@ async function renderAbout() {
     <div class="row"><span class="k">업데이트</span><span class="ab-upd" id="abUpd"></span></div>
     <div class="row"><span class="k">지우기</span><span class="ab-upd" id="abDel"></span></div>
     <details class="sec" open><summary>면책 고지</summary>
-      <p class="ab-legal">이 프로그램은 있는 그대로 제공되며, 어떤 보증도 하지 않아요. 사용으로 생긴 손해에 대해 개발자는 책임지지 않아요.<br>
-      불러온 영상과 만든 대본·자막의 저작권은 원래 권리자에게 있어요. 개인 연습 용도로 쓰고, 공개·배포할 때는 권리자의 허락을 받으세요.<br>
-      음성 인식과 화자 구분은 자동이라 틀릴 수 있어요.</p></details>
+      <p class="ab-legal">Retake 는 성우·배우 지망생의 <b>개인 연습·소장</b>을 돕는 도구예요.<br>
+      불러온 영상·음성과 거기서 만든 대본·자막의 저작권은 각 원저작자·권리자에게 있고, 제작자는 그 콘텐츠에 어떤 권리도 갖지 않아요.<br>
+      결과물의 무단 복제·온라인 업로드·재배포·영리적 이용 등 저작권법 위반에 대한 책임은 전적으로 사용자에게 있으며, 제작자는 이에 대해 책임지지 않아요. 개인 연습·소장 범위에서만 쓰고, 공개·배포할 땐 권리자의 허락을 받으세요.<br>
+      이 프로그램은 있는 그대로 제공되며 어떤 보증도 하지 않고, 사용으로 생긴 손해에 대해 제작자는 책임지지 않아요. 음성 인식·화자 구분은 자동이라 틀릴 수 있어요.</p></details>
     <details class="sec" open><summary>사용 허락</summary>
       <p class="ab-legal">Retake 는 누구나 무료로 개인 용도로 쓸 수 있어요. 프로그램·소스의 재배포·수정·판매는 개발자의 허락이 필요해요 (프로그램 폴더의 LICENSE).<br>
       아래 오픈소스는 각자의 라이선스를 따라요. 번역 모델 NLLB-200 은 비상업 용도로만 쓸 수 있어요.</p></details>

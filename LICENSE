@@ -18,6 +18,14 @@ Retake 안에 든 다른 프로그램과 모델(FFmpeg, faster-whisper, sherpa-o
 손해에 대해 저작권자는 책임지지 않아요. 불러온 영상과 만든 대본·자막의 저작권은
 원래 권리자에게 있어요.
 
+[콘텐츠 · 결과물]
+Retake 는 성우·배우 지망생의 개인 연습·소장을 돕는 도구예요.
+불러온 영상·음성과 거기서 만든 대본·자막의 저작권은 각 원저작자·권리자에게 있고,
+제작자는 그 콘텐츠에 대해 어떠한 권리도 갖지 않아요.
+만든 결과물의 무단 복제·온라인 업로드·재배포·영리적 이용 등 저작권법 위반 행위에 대한
+책임은 전적으로 사용자에게 있으며, 제작자는 이에 대해 책임지지 않아요.
+개인 연습·소장 범위에서만 쓰고, 공개·배포할 때는 권리자의 허락을 받으세요.
+
 ---
 
 [License]
@@ -30,3 +38,11 @@ the NLLB-200 translation model is CC-BY-NC 4.0 (non-commercial only).
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IN NO EVENT SHALL THE
 COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE
 USE OF THE SOFTWARE.
+
+[Content / Output]
+Retake is a tool to help aspiring voice/stage actors practice and keep scripts for personal use.
+Copyright in the videos/audio you load and in the scripts/subtitles produced from them belongs to
+the respective original authors and rights holders; the author of this tool claims no rights to that content.
+You are solely responsible for any copyright infringement — unauthorized copying, online upload,
+redistribution, or commercial use of the output — and the author is not liable for it.
+Use the output only for personal practice and keeping; obtain the rights holder's permission before publishing or distributing.

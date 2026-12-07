@@ -1326,6 +1326,10 @@ kbd + kbd { margin-left: 2px; }
 .close-card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 660; }
 .close-card p { margin: 0 0 18px; color: var(--text-2); font-size: 13px; }
 .close-btns { display: flex; gap: 6px; justify-content: flex-end; }
+.agree-card { width: 440px; }
+.agree-body { max-height: 46vh; overflow: auto; margin: 0 0 14px; }
+.agree-body p { margin: 0 0 10px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.agree-chk { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 13px; cursor: pointer; }
 .ask { z-index: 60; }
 .ask .close-card p { white-space: pre-line; }
 .ask-in { width: 100%; height: 32px; margin: 0 0 16px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; outline: none; }

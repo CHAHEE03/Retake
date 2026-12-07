@@ -65,10 +65,8 @@ def to_srt(project, names=True, burn=False, dirs=False, shift=0.0) -> str:
 
 
 def credit():
-    """출력물 맨 아래 한 줄: 만든 프로그램 · 만든이 · GitHub · 저작권 안내"""
-    from app.core.licenses import AUTHOR, GITHUB
-    who = " · ".join(x for x in ("Retake", AUTHOR and f"만든이 {AUTHOR}", GITHUB.removeprefix("https://")) if x)
-    return f"{who} · 원작의 저작권은 권리자에게 있으며, 개인 연습용으로 만든 대본이에요."
+    """출력물 맨 아래 한 줄: 개인 연습·소장용 안내 (프로그램·만든이는 넣지 않는다)"""
+    return "성우 지망생의 개인 연습·소장용 대본입니다. 상업적으로 이용되지 않으며, 원작의 저작권은 권리자에게 있습니다."
 
 
 def to_txt(project, fmt="name", footer=False) -> str:
@@ -668,11 +666,11 @@ if __name__ == "__main__":
     assert "(OL, 웃으며)</span> 나" in h and "(OL)" not in h, h
     assert "**(OL, 웃으며)** 나" in to_md(q), to_md(q)
     assert to_txt(p, "time").startswith("[61:01] 지수: 안녕") and to_txt(p, "text").startswith("안녕\n")
-    assert "class=\"credit\">Retake" in to_html(p) and "credit\">" not in to_html(p, opts={"credit": False}), "credit"
-    assert to_txt(p, footer=True).rstrip().endswith("개인 연습용으로 만든 대본이에요.") and "Retake" not in to_txt(p)
+    assert "class=\"credit\">" in to_html(p) and "credit\">" not in to_html(p, opts={"credit": False}), "credit"
+    assert to_txt(p, footer=True).rstrip().endswith("원작의 저작권은 권리자에게 있습니다.") and "Retake" not in to_txt(p, footer=True)
     m = to_md(p, {"times": True})
     assert m.startswith("# ") and "## 등장인물" in m and "### # 집 안" in m and "**ㄱa) 지수 :** 왔어" in m, m
-    assert "`00:02` **ㄴb) 민지 :** **(웃으며)** 응 / 그래" in m and "<sub>Retake" in m, m
+    assert "`00:02` **ㄴb) 민지 :** **(웃으며)** 응 / 그래" in m and "<sub>성우" in m, m
     assert "응 그래" in to_md(p, {"breath": False}) and to_md({"speakers": {}, "segments": [], "title": "a*b"}).startswith("# a\\*b")
     ph = {**p, "cast": {"SPEAKER_0": {"desc": "주인공", "photo": "data:image/jpeg;base64,QUJD"},
                         "SPEAKER_1": {"photo": "javascript:x"}}}
