@@ -1481,7 +1481,7 @@ $("btnSaveQ").onclick = () => save();
   t("처음 글로 되돌리면 고친 줄 아님", !isEdited(s) && !needAlign(s));
   s = L({ text: "x", speaker: "A" });
   setSpeaker(s, "B");
-  t("화자 바꾼 줄 → 손댄 줄, 원래 화자 기억", isSpkEdited(s) && isTouched(s) && s.ok === 1 && s.asrSpk === "A");
+  t("화자 바꾼 줄 → 손댄 줄, 원래 화자 기억 (시간 맞추기 대상은 아님)", isSpkEdited(s) && isTouched(s) && !needAlign(s) && s.ok === 1 && s.asrSpk === "A");
   setSpeaker(s, "A");
   t("화자 되돌리면 손댄 줄 아님", !isSpkEdited(s) && !isTouched(s));
   s = L({ text: "あ", fix: { start: true, end: true } });
