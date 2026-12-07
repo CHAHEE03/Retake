@@ -1447,25 +1447,6 @@ function showClosing() {
   document.body.append(d);
 }
 
-// 처음 실행 때 한 번: 저작권·면책 동의를 받고서야 쓸 수 있다 (localStorage 에 기억)
-function agreeGate() {
-  return new Promise((resolve) => {
-    let ok = false;
-    try { ok = localStorage.getItem("agreed") === "1"; } catch {}
-    if (ok) return resolve();
-    const dlg = $("agreeDlg"), chk = $("agreeChk"), go = $("agreeGo");
-    chk.checked = false;
-    go.disabled = true;
-    chk.onchange = () => (go.disabled = !chk.checked);
-    go.onclick = () => {
-      try { localStorage.setItem("agreed", "1"); } catch {}
-      dlg.hidden = true;
-      resolve();
-    };
-    dlg.hidden = false;
-  });
-}
-
 /* ── 시작 ── */
 // 파이썬 쪽 오류가 조용히 묻히지 않게
 window.addEventListener("unhandledrejection", (e) => {
@@ -1474,7 +1455,6 @@ window.addEventListener("unhandledrejection", (e) => {
 });
 window.addEventListener("pywebviewready", async () => {
   showView("home");
-  await agreeGate();
   S.shotBase = await api.shot_base();
   await runSetup();  // 실패하면 시작 화면에 다시 시도 버튼이 남는다
   await loadSettings();
