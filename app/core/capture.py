@@ -4,13 +4,14 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 from .audio import ffmpeg_path
 
 _NO_WINDOW = 0x08000000
 GIF_MAX = 4.0  # 초. 길면 파일이 너무 커진다
-NAME = re.compile(r"L\d+(_[12])?\.(jpg|gif)")
+NAME = re.compile(r"L\d+(_[12])?\.(jpg|png|gif)")
 MAX_SHOTS = 3  # 한 줄에 가로로 놓는 사진 수
 CUT_SCORE = 0.3  # ffmpeg scene 값. 높을수록 확실한 컷만
 CUT_GAP = 8.0  # 사진 사이 최소 간격(초)
@@ -33,24 +34,30 @@ def shot_file(project_path, name):
 
 
 def capture(media, project_path, seg_id, kind, t=0.0, start=0.0, end=0.0, slot=0) -> str:
-    """kind: 'jpg' 는 t초 한 장, 'gif' 는 start~end(최대 GIF_MAX초). slot: 한 줄의 몇 번째 사진(0~2). 파일 이름을 돌려준다."""
+    """kind: 'png' 는 t초 한 장, 'gif' 는 start~end(최대 GIF_MAX초). slot: 한 줄의 몇 번째 사진(0~2). 파일 이름을 돌려준다."""
     d = shot_dir(project_path)
     d.mkdir(exist_ok=True)
     name = f"L{int(seg_id)}{f'_{int(slot)}' if slot else ''}.{kind}"
-    out = d / name
-    if kind == "jpg":
+    if kind == "png":
         args = ["-ss", f"{max(t, 0):.3f}", "-i", str(media), "-frames:v", "1",
-                "-vf", "scale='min(1280,iw)':-2", "-q:v", "2"]
-    else:
+                "-c:v", "png", "-update", "1"]
+    elif kind == "gif":
         dur = min(max(end - start, 0.5) + 0.2, GIF_MAX)
+        # 프레임별 팔레트로 원본 크기 프레임을 구간 끝까지 메모리에 쌓지 않는다.
         args = ["-ss", f"{max(start, 0):.3f}", "-t", f"{dur:.3f}", "-i", str(media),
-                "-vf", "fps=12,scale='min(480,iw)':-2:flags=lanczos,split[a][b];"
-                       "[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a", "-loop", "0"]
-    r = subprocess.run([ffmpeg_path(), "-nostdin", "-v", "error", "-y", *args, str(out)],
-                       creationflags=_NO_WINDOW, capture_output=True)
-    if r.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
-        out.unlink(missing_ok=True)
-        raise RuntimeError("장면을 캡처하지 못했어요. 영상이 없는 파일이거나 원본 위치가 바뀌었을 수 있어요.")
+                "-vf", "split[a][b];[a]palettegen=stats_mode=single[p];"
+                       "[b][p]paletteuse=new=1:dither=sierra2_4a",
+                "-fps_mode", "passthrough", "-loop", "0"]
+    else:
+        raise ValueError(f"지원하지 않는 캡처 형식: {kind}")
+    # 변환에 실패하거나 용량이 모자라도 기존 파일은 그대로 둔다.
+    with tempfile.TemporaryDirectory(dir=d.parent) as tmp:
+        out = Path(tmp) / name
+        r = subprocess.run([ffmpeg_path(), "-nostdin", "-v", "error", "-y", *args, str(out)],
+                           creationflags=_NO_WINDOW, capture_output=True)
+        if r.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
+            raise RuntimeError("장면을 캡처하지 못했어요. 영상이 없는 파일이거나 원본 위치가 바뀌었을 수 있어요.")
+        out.replace(d / name)
     return name
 
 
@@ -155,6 +162,7 @@ if __name__ == "__main__":
           {"kind": "effect", "start": 9, "end": 9}, {"kind": "scene", "start": 9, "end": 9}, {"start": 9, "end": 10}]
     assert auto_targets(sc) == [0, 4], auto_targets(sc)
     assert shot_file("C:/a/b.json", "L3.jpg") == Path("C:/a/b_캡처/L3.jpg")
+    assert shot_file("C:/a/b.json", "L3.png") == Path("C:/a/b_캡처/L3.png")
     assert shot_file("C:/a/b.json", "../x.jpg") is None
     assert shot_file("C:/a/b.json", "L3_2.jpg") and shot_file("C:/a/b.json", "L3_3.jpg") is None
     # 컷 규칙: 대사 0~2, 3~5(컷 2.5), 20~22(컷 10, 12, 14, 16 → 3장), 23~24(8초 안 됨)

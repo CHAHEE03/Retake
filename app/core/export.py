@@ -87,6 +87,7 @@ def to_txt(project, fmt="name", footer=False) -> str:
 # num: 대사 번호 (seg["no"], 화면이 전체 대본 기준으로 매겨 보낸다 → 범위를 골라도 번호가 같다)
 DOC_OPTS = {"cast": True, "dir": True, "shots": True, "times": False, "num": False, "highlight": True,
             "breath": True, "credit": True, "size": 15, "spacing": 1.75, "paper": "A4", "margin": 16}
+SHOT_EXTENSIONS = {".jpg": "jpeg", ".png": "png", ".gif": "gif"}
 
 DOC_CSS = """
 body { font-family: "Pretendard", "Malgun Gothic", sans-serif; color: #1b1b1f;
@@ -305,7 +306,7 @@ def to_html(project, shots_dir=None, highlight=True, opts=None) -> str:
                 out.append(f"<p class=\"memo\">(* {t})</p>")
         if shots:  # 한 줄에 3장까지 가로로
             close()
-            imgs = "".join(f"<img class=\"s\" src=\"data:{'image/gif' if f.suffix == '.gif' else 'image/jpeg'};base64,"
+            imgs = "".join(f"<img class=\"s\" src=\"data:image/{SHOT_EXTENSIONS.get(f.suffix.lower(), 'jpeg')};base64,"
                            f"{base64.b64encode(f.read_bytes()).decode()}\" alt=\"\">" for f in shots)
             out.append(f"<figure class=\"n{len(shots)}\">{imgs}</figure>")
         if kind:
@@ -406,7 +407,9 @@ FONT = "Malgun Gothic"
 
 
 def _img_size(b):
-    """jpg·gif 가로세로 픽셀. 모르면 16:9"""
+    """jpg·png·gif 가로세로 픽셀. 모르면 16:9"""
+    if len(b) >= 24 and b.startswith(b"\x89PNG\r\n\x1a\n") and b[12:16] == b"IHDR":
+        return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
     if b[:6] in (b"GIF87a", b"GIF89a"):
         return int.from_bytes(b[6:8], "little"), int.from_bytes(b[8:10], "little")
     i = 2
@@ -515,7 +518,7 @@ def to_docx(project, path, shots_dir=None, opts=None):
         if shots:  # 한 줄에 3장까지 가로로
             turn = None
             w = 5.4  # 한 장이어도 여러 장일 때와 같은 크기
-            body.append(_para([img(f.read_bytes(), "gif" if f.suffix == ".gif" else "jpeg", w) + '<w:r><w:t xml:space="preserve"> </w:t></w:r>'
+            body.append(_para([img(f.read_bytes(), SHOT_EXTENSIONS.get(f.suffix.lower(), "jpeg"), w) + '<w:r><w:t xml:space="preserve"> </w:t></w:r>'
                                for f in shots], before=300, after=140, keep=True))
         if kind:
             continue
@@ -556,7 +559,7 @@ def to_docx(project, path, shots_dir=None, opts=None):
                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                    '<Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>'
-                   '<Default Extension="gif" ContentType="image/gif"/>'
+                   '<Default Extension="gif" ContentType="image/gif"/><Default Extension="png" ContentType="image/png"/>'
                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
                    '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')
         z.writestr("_rels/.rels", rel_head + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')

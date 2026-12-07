@@ -512,7 +512,7 @@ class Api:
             progress("장면 사진 넣는 중", n / max(len(plan), 1))
             s = segs[i]
             try:
-                s["shots"] = [capture.capture(media, project_path, s["id"], "jpg", t=t, slot=k) for k, t in enumerate(times)]
+                s["shots"] = [capture.capture(media, project_path, s["id"], "png", t=t, slot=k) for k, t in enumerate(times)]
                 s.pop("shot", None)
             except RuntimeError:
                 return  # 소리만 있는 파일 등
@@ -661,7 +661,7 @@ class Api:
         try:
             if not project_path:
                 raise RuntimeError("먼저 저장한 뒤에 캡처할 수 있어요.")
-            name = capture.capture(media, project_path, seg["id"], "gif" if kind == "gif" else "jpg",
+            name = capture.capture(media, project_path, seg["id"], "gif" if kind == "gif" else "png",
                                    t=t, start=seg["start"], end=seg["end"], slot=int(slot or 0) % capture.MAX_SHOTS)
         except RuntimeError as e:
             return {"error": str(e)}

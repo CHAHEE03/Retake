@@ -547,8 +547,8 @@ function fillBody(body, seg) {
   const acts = document.createElement("span");
   acts.className = "acts";
   // 대본 보기는 사진 · GIF, 목록 보기는 사진 · GIF · 지우기. 고치기는 글을 두 번 눌러 (장면·효과 줄은 한 번)
-  acts.innerHTML = '<button data-act="jpg" title="지금 영상 화면(멈춘 자리)을 이 줄 사진으로">사진</button>'
-    + (seg.kind && seg.kind !== "scene" ? "" : `<button data-act="gif" title="${seg.kind ? "이 장면 첫머리(다음 줄까지, 4초까지)를" : "이 대사 구간을"} 움직이는 GIF로">GIF</button>`)
+  acts.innerHTML = '<button data-act="png" title="지금 영상 화면(멈춘 자리)을 이 줄 사진으로">사진</button>'
+    + (seg.kind && seg.kind !== "scene" ? "" : '<button data-act="gif" title="지금 영상 위치부터 움직이는 GIF로 (4초까지, 이 줄 끝을 넘지 않아요)">GIF</button>')
     + '<button data-act="del" class="x" title="이 줄 지우기 (Del)">×</button>';
   body.append(txt);
   if (seg.orig && !seg.kind) {  // 번역한 줄의 원문 (대사 글 바로 뒤: 원문만 보기에서 그 자리에)
@@ -754,16 +754,17 @@ async function shoot(i, kind, t) {
   if (have.length >= MAX_SHOTS) { toast("한 줄에 사진은 3장까지예요. 하나를 빼고 넣어 주세요", true); return false; }
   const [a, b] = shotSpan(i), now = video.currentTime;
   const used = seg.shotT || [], free = (x) => used.every((u) => Math.abs(u - x) > 0.3);
-  if (t == null && kind === "jpg") {  // 사진 버튼: 늘 지금 영상 위치 (그 줄 구간 밖이어도 보이는 화면 그대로)
+  if (t == null && kind === "png") {  // 사진 버튼: 늘 지금 영상 위치 (그 줄 구간 밖이어도 보이는 화면 그대로)
     if (!free(now)) { toast("이 자리 사진은 이미 있어요. 영상을 조금 옮겨서 찍어 주세요"); return false; }
     t = now;
   }
   t ??= [0.5, 0.2, 0.8, 0.35, 0.65].map((f) => a + (b - a) * f).find(free) ?? (a + b) / 2;  // GIF · 자동 캡처
   const slot = [0, 1, 2].find((k) => !have.some((f) => f.replace(/\.\w+$/, "") === `L${seg.id}${k ? "_" + k : ""}`));
-  const r = await api.capture(S.projectPath, { id: seg.id, start: a, end: b }, kind, t, slot);  // 장면 줄은 시점뿐이라 다음 줄까지를 구간으로
+  const gifA = kind === "gif" ? now : a;  // GIF 는 지금 영상(타임라인) 위치에서 시작, 그 줄 끝까지 (최대 4초는 capture 가 자른다)
+  const r = await api.capture(S.projectPath, { id: seg.id, start: gifA, end: b }, kind, t, slot);
   if (r.error) { toast(r.error, true); return false; }
   snap();
-  addShot(seg, r.file, kind === "gif" ? a : +t.toFixed(2));
+  addShot(seg, r.file, kind === "gif" ? gifA : +t.toFixed(2));
   S.shotVer[seg.id] = Date.now();
   fillBody(rowBody(i), seg);
   setDirty(true);
@@ -786,7 +787,7 @@ async function autoShot(only) {
   out: for (const [i, times] of plan) {
     for (const t of times) {
       btn.textContent = `캡처 중 ${++n}/${total}`;
-      if (!(await shoot(i, "jpg", t))) break out;
+      if (!(await shoot(i, "png", t))) break out;
     }
     ok++;
   }

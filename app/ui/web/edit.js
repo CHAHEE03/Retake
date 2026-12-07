@@ -335,7 +335,7 @@ function lineMenu(i, at) {
       } }] : []),
       "hr",
     ] : []),
-    { label: "사진 넣기 (지금 화면)", fn: () => shoot(i, "jpg") },
+    { label: "사진 넣기 (지금 화면)", fn: () => shoot(i, "png") },
     ...(line || s.kind === "scene" ? [{ label: "GIF 넣기", fn: () => shoot(i, "gif") }] : []),
     ...(isLite() ? [] : [{ label: "뒤에 넣기…", fn: () => insertMenu(at, Math.max(s.end ?? s.start, s.start), i + 1, line ? s.speaker : undefined) }]),  // 일반 모드는 넣기 없음
     "hr",
