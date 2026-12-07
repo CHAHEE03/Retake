@@ -404,15 +404,16 @@ kbd {
 kbd + kbd { margin-left: 2px; }
 
 /* 진행률 */
-.overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8,8,10,.72); backdrop-filter: blur(6px); }
-.progress-card { width: 420px; padding: 24px 24px 18px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
-.pc-file { margin: 0 0 2px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pc-stage { margin: 0 0 16px; font-size: 16px; font-weight: 620; }
-.bar { height: 6px; border-radius: 3px; background: var(--raise); overflow: hidden; }
+/* 로딩: 화면 전체 입력만 막고(마우스는 로딩 커서) 상단에 얇은 진행 막대 — 흐림·팝업 없음 */
+.overlay { position: fixed; inset: 0; z-index: 40; cursor: progress; }
+.progress-card { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 7px 16px; background: var(--panel); border-bottom: 1px solid var(--line-2); box-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.pc-file { margin: 0; color: var(--muted); font-size: 12px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-stage { margin: 0; font-size: 13px; font-weight: 620; white-space: nowrap; }
+.bar { flex: 1; height: 5px; border-radius: 3px; background: var(--raise); overflow: hidden; }
 .bar-fill { height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--accent), #7b5cff); transition: width .25s ease; }
 .bar.indet .bar-fill { width: 35%; transition: none; animation: indet 1.2s ease-in-out infinite; }
 @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
-.pc-pct { margin: 8px 0 0; text-align: right; color: var(--text-2); font: 500 12px var(--mono); }
+.pc-pct { margin: 0; min-width: 42px; text-align: right; color: var(--text-2); font: 500 12px var(--mono); }
 
 .toast {
   position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 50;
@@ -706,11 +707,9 @@ kbd + kbd { margin-left: 2px; }
 .spk .codes:hover { background: var(--raise); }
 
 /* 대사 인식 중: 뒤에 작업 화면이 흐리게 보이도록 */
-.overlay.soft { background: rgba(8,8,10,.38); backdrop-filter: blur(10px) saturate(.8); }
-.overlay.wait { opacity: 0; cursor: progress; }
-.overlay.soft:not(.wait) { animation: fade-in .15s ease-out; }
-@keyframes fade-in { from { opacity: 0; } }
-.overlay.soft .progress-card { box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+.overlay.wait .progress-card { display: none; }  /* 0.8초 전 짧은 작업: 마우스만 로딩, 막대는 아직 */
+.overlay:not(.wait) .progress-card { animation: fade-in .15s ease-out; }
+@keyframes fade-in { from { opacity: 0; transform: translateY(-100%); } }
 
 /* 영상 위 자막 */
 .caption { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); max-width: 86%; z-index: 2;

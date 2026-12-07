@@ -83,6 +83,15 @@ const isEdited = (s) => !s.kind && s.asr !== undefined && srcOf(s) !== s.asr;  /
 const needAlign = (s) => !s.kind && isEdited(s) && s.al !== srcOf(s);  // 고친 글에 시간을 아직 안 맞춤
 const needTr = (s) => !s.kind && !!srcOf(s).trim() && (s.orig == null || !!s.stale);  // 번역이 없거나 낡음
 const keepText = (s) => isEdited(s) || !!s.trEd;  // 다시 인식이 글을 바꾸면 안 되는 줄 (고친 번역의 원문도 지킨다)
+const isSpkEdited = (s) => !s.kind && s.asrSpk !== undefined && s.speaker !== s.asrSpk;  // 사람이 화자를 바꾼 줄
+const isTouched = (s) => isEdited(s) || isSpkEdited(s);  // 사람이 손댄 줄 (글 또는 화자) → 번호 옆 점
+// 화자를 사람이 바꾼다: 원래(인식/직전) 화자를 asrSpk 에 남겨 두면 되돌릴 때 표시도 사라진다. 다시 나누기·다시 인식은 ok 를 지킨다
+function setSpeaker(s, id) {
+  if (s.asrSpk === undefined) s.asrSpk = s.speaker;
+  s.speaker = id;
+  s.ok = 1;
+  delete s.unsure;
+}
 function setSrc(s, t) {  // 원문 글을 고침
   if (!s.kind && s.asr === undefined) s.asr = srcOf(s);
   if (s.orig == null) s.text = t;
@@ -454,7 +463,7 @@ function renderLines() {
   let n = 0, prev = null;  // prev: 바로 앞 대사의 화자 (대본 보기에서 이어지는 줄은 이름을 안 쓴다)
   segs().forEach((seg, i) => {
     const row = document.createElement("div");
-    row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isEdited(seg) ? " edited" : "") + (seg.stale ? " stale" : "") + (seg.ok ? " ok" : "");  // ok: 배역 맞추기에서 확인한 줄
+    row.className = seg.kind ? `line k-${seg.kind}${seg.text.trim() === "■" ? " stop" : ""}` : "line" + (isTouched(seg) ? " edited" : "") + (seg.stale ? " stale" : "") + (seg.ok ? " ok" : "");  // edited: 손댄 줄(글·화자) 점 · ok: 배역 맞추기에서 확인한 줄
     row.dataset.i = i;
     const idx = document.createElement("span");
     idx.className = "idx";
@@ -1031,7 +1040,7 @@ function openSpkMenu(i, anchor) {
   const many = S.sel.has(i) && S.sel.size > 1 ? [...S.sel].filter((k) => !segs()[k].kind) : [i];
   const pick = (id) => {
     snap();
-    for (const k of many) { segs()[k].speaker = id; segs()[k].ok = 1; delete segs()[k].unsure; }  // ok: 사람이 정한 화자 (다시 나누기가 지킨다)
+    for (const k of many) setSpeaker(segs()[k], id);  // ok: 사람이 정한 화자 (다시 나누기가 지킨다)
     menu.hidden = true;
     renderSpeakers();
     renderLines();
@@ -1470,6 +1479,11 @@ $("btnSaveQ").onclick = () => save();
   t("또 고치면 다시 맞춤", needAlign(s));
   setSrc(s, "あ");
   t("처음 글로 되돌리면 고친 줄 아님", !isEdited(s) && !needAlign(s));
+  s = L({ text: "x", speaker: "A" });
+  setSpeaker(s, "B");
+  t("화자 바꾼 줄 → 손댄 줄, 원래 화자 기억", isSpkEdited(s) && isTouched(s) && s.ok === 1 && s.asrSpk === "A");
+  setSpeaker(s, "A");
+  t("화자 되돌리면 손댄 줄 아님", !isSpkEdited(s) && !isTouched(s));
   s = L({ text: "あ", fix: { start: true, end: true } });
   t("시간만 고친 줄: 글은 다시 인식해도 됨, 시간 맞출 것 없음", !isEdited(s) && !needAlign(s) && !keepText(s));
   s = L({ text: "あ" });

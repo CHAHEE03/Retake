@@ -247,6 +247,28 @@ function sortSegs() {
   return true;
 }
 
+/* ── 장면 번호 다시 매기기: 제목 앞 번호(1, S#1, #1, 1., 1)…)를 순서대로. 번호 없는 장면은 그대로 (도구 메뉴) ──
+   shortcut: 번호 뒤에 공백·./) 가 있어야 번호로 본다 ('1. 교실', 'S#1 옥상'). '1교실'·'101호' 는 안 건드림 */
+function renumberSceneTexts(texts) {
+  const re = /^(\s*(?:s\s*#?\s*|#\s*|씬\s*|장면\s*)?)(\d+)(\s*[.)]\s*|\s+|\s*$)/i;
+  let n = 0;
+  return texts.map((t) => { const m = t.match(re); return m ? m[1] + ++n + m[3] + t.slice(m[0].length) : t; });
+}
+console.assert(JSON.stringify(renumberSceneTexts(["1. 교실", "102호", "S#5 옥상", "복도", "3) 운동장"]))
+  === JSON.stringify(["1. 교실", "102호", "S#2 옥상", "복도", "3) 운동장"]), "renumberSceneTexts");
+function renumberScenes() {
+  const scenes = segs().filter((s) => s.kind === "scene");
+  const next = renumberSceneTexts(scenes.map((s) => s.text));
+  if (!scenes.length || next.every((t, i) => t === scenes[i].text))
+    return toast(scenes.length ? "장면 번호가 이미 순서대로예요 (제목 앞 번호 기준)" : "장면이 없어요");
+  snap();
+  scenes.forEach((s, i) => (s.text = next[i]));
+  renderLines();
+  renderScrubSegs();
+  setDirty(true);
+  toast("장면 번호를 다시 매겼어요 · Ctrl+Z로 되돌리기");
+}
+
 /* ── 배역 정보 ── */
 function castOf(id) {
   S.project.cast ??= {};
@@ -474,7 +496,7 @@ async function redoChanged() {
   });
   const runs = groups.map((g) => g.filter(Boolean)).filter((g) => g.length);
   if (!runs.length) return toast("새로 고친 줄이 없어요");
-  for (const g of runs) await redoRun(g, g[0].start, g.at(-1).end);
+  for (const g of runs) await redoRun(g, ...padSpan(g[0].start, g.at(-1).end, g));
 }
 $("btnAsr").onclick = () => redoStart("asr");
 $("btnTrans").onclick = () => redoStart("tr");
@@ -931,8 +953,17 @@ $("bulkRedo").onclick = () => {
   const ks = selList().filter((k) => !segs()[k].kind);
   if (!ks.length) return toast("대사 줄을 골라 주세요");
   const old = ks.map((k) => segs()[k]);
-  redoRun(old, Math.min(...old.map((s) => s.start)), Math.max(...old.map((s) => s.end)));
+  redoRun(old, ...padSpan(Math.min(...old.map((s) => s.start)), Math.max(...old.map((s) => s.end)), old));
 };
+// 대본에서 고른 줄은 시작·끝이 딱 붙어 인식이 약하다. 앞뒤로 여유를 주되 이웃 대사·영상 경계는 넘지 않는다
+// shortcut: 여유 0.4초 고정, 더 세밀히 필요하면 설정으로
+const REDO_PAD = 0.4;
+function padSpan(start, end, group) {
+  const a = segs().filter((s) => !s.kind && !group.includes(s));
+  const prev = Math.max(0, ...a.filter((s) => s.end <= start + 0.01).map((s) => s.end));
+  const next = Math.min(tlDur() || end + REDO_PAD, ...a.filter((s) => s.start >= end - 0.01).map((s) => s.start));
+  return [Math.min(start, Math.max(start - REDO_PAD, prev)), Math.max(end, Math.min(end + REDO_PAD, next))];
+}
 // 끈 구간 그대로 다시 인식 (줄 단위로 넓히지 않는다): 구간에 절반 넘게 든 줄은 위와 같이 다시 인식,
 // 조금만 걸친 줄은 구간 밖으로 잘라 내고 남는 게 0.2초도 안 되면 지운다
 function redoRange([t0, t1]) {
@@ -1188,7 +1219,7 @@ function speakerKey(n) {
   snap();
   const id = n ? ids[n - 1] : newSpeaker();
   const wasUnsure = ks.some((k) => segs()[k].unsure);
-  for (const k of ks) { segs()[k].speaker = id; segs()[k].ok = 1; delete segs()[k].unsure; }  // 같은 번호를 눌러도 "?" 는 확인한 것으로
+  for (const k of ks) setSpeaker(segs()[k], id);  // 같은 번호를 눌러도 "?" 는 확인한 것으로 (손댄 줄로)
   rerenderAll();
   setDirty(true);
   toast(`${ks.length > 1 ? ks.length + "줄을 " : ""}${spkName(id)}(으)로`);

@@ -62,6 +62,7 @@ function menuItems(name) {
       { label: `번역 안 된 줄 전체 번역 (${a.filter(needTr).length}줄)`, hide: ko, disabled: np || !a.some(needTr), fn: () => translateRun(a.flatMap((s, k) => needTr(s) ? [k] : [])) },
       { label: "원문으로 모두 되돌리기…", hide: ko, disabled: np || !hasOrig, fn: () => { clearSel(); revertOrig(); } },
       { label: "모든 대사 장면 캡처", disabled: np, fn: () => autoShot() },
+      { label: "장면 번호 다시 매기기", disabled: np || !a.some((s) => s.kind === "scene"), fn: renumberScenes },
       "hr",
       { label: "이름 붙인 목소리로 화자 다시 나누기…" + (np || namedSpeakers().length >= 2 ? "" : " (화자 이름을 둘 이상 붙이면)"), disabled: np || namedSpeakers().length < 2, fn: respeak },
       { label: "줄 없는 화자 지우기", disabled: np || !emptySpeakers().length, fn: dropEmptySpeakers },
